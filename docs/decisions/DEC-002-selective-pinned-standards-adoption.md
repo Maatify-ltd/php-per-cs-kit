@@ -4,7 +4,7 @@
 - **Title:** Selective pinned adoption of the Maatify engineering standards
 - **Status:** `ACTIVE`
 - **Date:** `2026-12-01`
-- **Decision Authority:** The Project Owner [approved Roadmap R1.1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7293428286), whose Phase 1 adopts the central standards at `18dec6dd08b9dfb46cc51873b70e66a61d6541b5`, and directed Phase 1 to start on 2026-12-01. This record becomes effective when its pull request is merged with the Owner's explicit authorization.
+- **Decision Authority:** The Project Owner [approved Roadmap R1.1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7293428286), whose Phase 1 adopts the central standards at `18dec6dd08b9dfb46cc51873b70e66a61d6541b5`. The Owner [directed Phase 1 to start](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7294208347) on 2026-12-01 after the adoption and freeze consequences were disclosed. This record becomes effective when its pull request is merged with the Owner's explicit authorization.
 - **Scope / Concern:** The local Selective Pinned Adoption for the standalone `maatify/php-per-cs-kit` package at `/`.
 - **Supersedes:** —
 - **Superseded By:** —

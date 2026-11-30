@@ -65,15 +65,21 @@ jobs:
           fi
       - name: Whitespace
         run: composer whitespace
+      - name: Negative and positive controls for the verification gates
+        run: composer test:gates
 
   compat:
-    name: Compat PHP ${{ matrix.php }}
+    name: Compat PHP ${{ matrix.php }} (${{ matrix.dependencies }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.4", "8.5"]
+        php: ["8.4", "8.5", "8.6"]
+        dependencies: [highest]
+        include:
+          - php: "8.4"
+            dependencies: lowest
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -84,12 +90,20 @@ jobs:
           php-version: ${{ matrix.php }}
       - name: Composer validate --strict
         run: composer validate --strict
+      - name: Dependency policy is exact before resolution
+        run: composer verify:policy
       - name: Resolve dependencies (no committed lock file)
-        run: composer update --prefer-stable --no-progress
+        env:
+          DEPENDENCIES: ${{ matrix.dependencies }}
+        run: |
+          set -euo pipefail
+          flags=(--prefer-stable --no-progress)
+          if [[ "$DEPENDENCIES" == lowest ]]; then flags+=(--prefer-lowest); fi
+          composer update "${flags[@]}"
       - name: Platform requirements (nothing ignored)
         run: composer check-platform-reqs
-      - name: Composer dependency policy audit
-        run: composer verify:dependency-policy
+      - name: Composer dependency audit
+        run: composer verify:audit
 
   ci-gate:
     name: CI gate

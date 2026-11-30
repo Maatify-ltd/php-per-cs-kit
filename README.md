@@ -32,7 +32,7 @@ This repository makes no claim of PER Coding Style conformance or of a supported
 
 ## Engineering standards
 
-The repository adopts the Maatify engineering standards at a pinned upstream commit. The adoption record is [STANDARDS_MANIFEST.md](docs/php-engineering-standards/STANDARDS_MANIFEST.md), and durable decisions are indexed in [DECISIONS_INDEX.md](docs/decisions/DECISIONS_INDEX.md). Agent instructions are in [AGENTS.md](AGENTS.md).
+The repository adopts the Maatify engineering standards at a pinned upstream commit. The adoption record is [STANDARDS_MANIFEST.md](docs/php-engineering-standards/STANDARDS_MANIFEST.md), and durable decisions are indexed in [DECISIONS_INDEX.md](docs/decisions/DECISIONS_INDEX.md). Agent instructions are in [AGENTS.md](AGENTS.md). Local verification and contribution rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

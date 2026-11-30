@@ -1,12 +1,12 @@
 name: Set up PHP and Composer
 description: >-
-  Installs the requested PHP minor (8.4 or 8.5), proves that the CLI is a real stable build that meets the
+  Installs the requested PHP minor (8.4, 8.5 or 8.6), proves that the CLI is a real stable build that meets the
   applicable security patch floor, and installs Composer 2.10.3 (pinned version, SHA-256 verified).
   Composer 2.10 is the first release with the dependency-policy model (config.policy) that the pinned
-  CI Workflow Standard requires. PHP 8.6 is not set up here: the package makes no support claim for it yet.
+  CI Workflow Standard requires. PHP 8.6 is admitted by the declared constraint and verified at foundation level only; no support claim is made.
 inputs:
   php-version:
-    description: PHP minor to install (8.4 or 8.5)
+    description: PHP minor to install (8.4, 8.5 or 8.6)
     required: true
 runs:
   using: composite
@@ -26,28 +26,7 @@ runs:
         PHP_MINOR: ${{ inputs.php-version }}
       run: |
         set -euo pipefail
-        actual="$(php -r 'echo PHP_VERSION;')"
-        version_id="$(php -r 'echo PHP_VERSION_ID;')"
-        echo "PHP_VERSION=$actual PHP_VERSION_ID=$version_id SAPI=$(php -r 'echo PHP_SAPI;') ZTS=$(php -r 'echo PHP_ZTS;') machine=$(uname -m)"
-        case "$actual" in
-          "$PHP_MINOR".[0-9]|"$PHP_MINOR".[0-9][0-9]) ;;
-          *) echo "PHP $actual is not a stable release of the requested minor $PHP_MINOR" >&2; exit 1 ;;
-        esac
-        if [[ ! "$version_id" =~ ^[0-9]{5}$ ]]; then
-          echo "Cannot verify the patch level for PHP $actual: invalid PHP_VERSION_ID" >&2
-          exit 1
-        fi
-        # Security patch floors owned by the pinned Composer Package Standard section 15.1.1.
-        case "$PHP_MINOR" in
-          8.4) floor=80428 ;;
-          8.5) floor=80513 ;;
-          *) echo "PHP $PHP_MINOR has no qualified setup in this repository" >&2; exit 1 ;;
-        esac
-        if (( 10#$version_id < floor )); then
-          echo "PHP $actual is below the security patch floor for $PHP_MINOR (PHP_VERSION_ID >= $floor)" >&2
-          exit 1
-        fi
-        test "$(php -r 'echo PHP_SAPI;')" = cli
+        bash "$GITHUB_WORKSPACE/scripts/check-php-floor.sh" "$PHP_MINOR"
         test "$(uname -m)" = x86_64
     - name: Install Composer 2.10.3 (pinned, checksum verified)
       shell: bash
