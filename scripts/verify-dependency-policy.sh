@@ -6,11 +6,13 @@ set -euo pipefail
 #   verify-dependency-policy.sh policy   Before resolution: the fail-closed policy is exactly as required, in the
 #                                        manifest and in Composer's effective configuration, and nothing in the
 #                                        environment weakens it.
-#   verify-dependency-policy.sh audit    After `composer update`: composer.lock is structurally valid and fresh,
-#                                        and the resolved set is audited. A resolved set with no packages has
-#                                        nothing to audit, because `composer audit` exits non-zero for it. That
-#                                        case is decided from Composer's own reading of the lock file, never from
-#                                        a flag, so adding the first dependency activates the audit by itself.
+#   verify-dependency-policy.sh audit    After `composer update`: the policy above again (the entry point is
+#                                        self-sufficient), composer.lock is structurally valid and fresh, the
+#                                        installed set equals the locked set, and that set is audited. An empty
+#                                        set has nothing to audit, because `composer audit` exits non-zero for it.
+#                                        That case is decided from Composer's own reading of the lock file and the
+#                                        installed state, never from a flag, so adding the first dependency
+#                                        activates the audit by itself.
 #   verify-dependency-policy.sh          Both, in that order.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 mode="${1:-all}"
@@ -53,7 +55,7 @@ verify_policy() {
 }
 
 verify_audit() {
-  local lock="$root/composer.lock" count shown
+  local lock="$root/composer.lock" locked installed
 
   [[ -f "$lock" ]] || { echo 'FAIL: composer.lock is missing: run composer update first' >&2; exit 1; }
   if ! jq -e '(.packages | type == "array") and (.["packages-dev"] | type == "array") and (.["content-hash"] | type == "string")' \
@@ -64,19 +66,37 @@ verify_audit() {
   composer --working-dir="$root" --no-interaction validate --strict --quiet \
     || { echo 'FAIL: composer validate --strict failed (a stale lock file fails here)' >&2; exit 1; }
 
-  shown="$(composer --working-dir="$root" --no-interaction show --locked --format=json)" \
-    || { echo 'FAIL: Composer cannot read the locked package set' >&2; exit 1; }
-  count="$(jq -er 'if type == "array" then length else .locked | length end' <<<"$shown")" \
-    || { echo 'FAIL: unexpected output when listing the locked package set' >&2; exit 1; }
-
-  if [[ "$count" == 0 ]]; then
-    echo 'PASS: Composer reports no locked packages, so there is nothing to audit'
+  locked="$(package_names locked --locked)" || exit 1
+  installed="$(package_names installed)" || exit 1
+  if [[ "$locked" != "$installed" ]]; then
+    printf 'FAIL: the installed package set differs from composer.lock\n  locked: %s\n  installed: %s\n' \
+      "${locked:-<none>}" "${installed:-<none>}" >&2
+    exit 1
+  fi
+  if [[ -z "$locked" ]]; then
+    echo 'PASS: composer.lock and the installed state are both coherently empty, so there is nothing to audit'
     return
   fi
-  printf 'Auditing %s locked package(s)\n' "$count"
+  printf 'Auditing %s locked package(s)\n' "$(wc -l <<<"$locked" | tr -d ' ')"
   composer --working-dir="$root" --no-interaction audit --locked --abandoned=fail
   composer --working-dir="$root" --no-interaction audit --abandoned=fail
 }
 
-[[ "$mode" == audit ]] || verify_policy
+# Print the sorted package names of Composer's own view (locked or installed). Composer prints the empty
+# set as [] and a non-empty set as an object with one array key. Anything else is unrecognized evidence and fails.
+package_names() {
+  local key="$1" output
+  shift
+  output="$(composer --working-dir="$root" --no-interaction show "$@" --format=json)" \
+    || { echo "FAIL: Composer cannot list the $key package set" >&2; return 1; }
+  jq -r --arg key "$key" '
+    if . == [] then empty
+    elif type == "object" and keys == [$key] and (.[$key] | type == "array") and (.[$key] | length > 0)
+         and all(.[$key][]; type == "object" and (.name | type == "string") and (.name | length > 0))
+    then [.[$key][].name] | sort | .[]
+    else error("unrecognized Composer output") end' <<<"$output" \
+    || { echo "FAIL: unrecognized Composer output while listing the $key package set" >&2; return 1; }
+}
+
+verify_policy
 [[ "$mode" == policy ]] || verify_audit

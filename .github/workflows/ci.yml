@@ -67,6 +67,8 @@ jobs:
         run: composer whitespace
       - name: Negative and positive controls for the verification gates
         run: composer test:gates
+      - name: Regression controls for the local scripts
+        run: composer test:local-scripts
 
   compat:
     name: Compat PHP ${{ matrix.php }} (${{ matrix.dependencies }})

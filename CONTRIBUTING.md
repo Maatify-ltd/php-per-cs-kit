@@ -10,7 +10,7 @@ Open an issue to discuss a change, then a pull request from a branch. Pull reque
 
 ## Local verification
 
-Prerequisites: PHP 8.4.28 or later 8.4, or 8.5.13 or later, with `mbstring`, `json`, `tokenizer` and `ctype`; Composer 2.10 or later; `jq`; `git`; `bash`. `actionlint` is optional locally (CI always runs it).
+Prerequisites for the full gate: PHP 8.4.28 or later 8.4, or 8.5.13 or later (8.6 is verified at foundation level), with `mbstring`, `json`, `tokenizer` and `ctype`; Composer 2.10 or later; `jq`; `git`; `bash`; and `actionlint` 1.7.12 ([releases](https://github.com/rhysd/actionlint/releases/tag/v1.7.12), the version CI pins). A missing prerequisite fails the run.
 
 Run every CI gate in CI order on the PHP minor on `PATH`:
 
@@ -18,20 +18,21 @@ Run every CI gate in CI order on the PHP minor on `PATH`:
 composer verify:local
 ```
 
-Use `bash scripts/verify-local.sh --lowest` for the lowest-dependency run. Each CI gate has its own command:
+Exit status `0` means every CI gate passed. The script refuses to start, changing nothing, when `composer.lock` or `vendor/` already exists, and it removes only the files that run created. `bash scripts/verify-local.sh --lowest` runs the lowest-dependency lane. `bash scripts/verify-local.sh --without-lint` runs every gate except the workflow lint, prints `REDUCED RUN` and exits `3`, so it cannot be mistaken for full parity. Each CI gate has its own command:
 
 | CI gate | Local command |
 | --- | --- |
 | Workflow lint | `actionlint .github/workflows/*.yml` |
 | PHP version and security patch floor | `composer verify:php-floor -- <8.4\|8.5\|8.6>` |
 | Declared `require.php` boundaries | `composer verify:php-constraint` |
-| Whitespace (tracked, staged and untracked files) | `composer whitespace` |
-| Negative and positive controls of the gates | `composer test:gates` |
+| Whitespace (committed tree, index, working tree and untracked files) | `composer whitespace` |
+| Negative and positive controls of the dependency gate | `composer test:gates` |
+| Regression controls of the local scripts | `composer test:local-scripts` |
 | Manifest validity | `composer validate --strict` |
 | Dependency policy before resolution | `composer verify:policy` |
 | Resolution without a committed lock file | `composer update --prefer-stable` (add `--prefer-lowest` for the lowest run) |
 | Platform requirements | `composer check-platform-reqs` |
-| Dependency audit | `composer verify:audit` |
+| Dependency audit (also re-checks the policy and the installed set) | `composer verify:audit` |
 
 There is no test suite or source code yet, so there are no unit or integration requirements at this stage. The first PHP source introduces its test, static-analysis and style requirements together with the standards that govern them.
 

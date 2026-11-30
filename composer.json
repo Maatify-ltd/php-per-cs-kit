@@ -33,7 +33,8 @@
     "verify:php-floor": "bash scripts/check-php-floor.sh",
     "test:gates": "bash scripts/tests/test-verification-gates.sh",
     "whitespace": "bash scripts/check-whitespace.sh",
-    "verify:local": "bash scripts/verify-local.sh"
+    "verify:local": "bash scripts/verify-local.sh",
+    "test:local-scripts": "bash scripts/tests/test-local-scripts.sh"
   },
   "config": {
     "optimize-autoloader": true,

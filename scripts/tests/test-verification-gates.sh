@@ -72,4 +72,46 @@ d="$(fresh abandoned-package)"; add_package "$d" true; resolve "$d"
 expect_fail 'abandoned package makes the audit fail' "$d" audit
 grep -qi 'abandoned' "$d/out.txt" || { echo 'FAIL: the abandoned-package case failed for a reason other than the audit' >&2; cat "$d/out.txt" >&2; failed=1; }
 
+# Direct audit entry point preserves the policy
+d="$(fresh audit-env-override)"; resolve "$d"
+if COMPOSER_NO_AUDIT=1 bash "$d/scripts/verify-dependency-policy.sh" audit >"$d/out.txt" 2>&1; then
+  echo 'FAIL: audit mode accepted a weakening environment override' >&2; failed=1
+elif grep -q 'environment override' "$d/out.txt"; then echo 'PASS: audit mode rejects an environment override'
+else echo 'FAIL: audit mode failed for an unexpected reason' >&2; cat "$d/out.txt" >&2; failed=1; fi
+d="$(fresh audit-weak-policy)"; resolve "$d"
+jq '.config.policy.abandoned.audit = "report"' "$d/composer.json" > "$d/c.json" && mv "$d/c.json" "$d/composer.json"
+expect_fail 'audit mode rejects a weakened policy' "$d" audit
+grep -q 'config.policy' "$d/out.txt" || { echo 'FAIL: weakened-policy case failed for an unexpected reason' >&2; failed=1; }
+
+# Empty lock with a non-empty installed state
+d="$(fresh empty-lock-installed)"; add_package "$d" false; resolve "$d"
+jq 'del(.require["vendor/probe"])' "$d/composer.json" > "$d/c.json" && mv "$d/c.json" "$d/composer.json"
+composer --working-dir="$d" --no-interaction --no-progress --quiet update --no-install >/dev/null 2>&1
+expect_fail 'empty lock with installed packages fails' "$d" audit
+grep -q 'differs from composer.lock' "$d/out.txt" || { echo 'FAIL: installed/locked mismatch was not reported' >&2; cat "$d/out.txt" >&2; failed=1; }
+d="$(fresh no-vendor)"; add_package "$d" false; resolve "$d"; rm -rf "$d/vendor"
+expect_fail 'locked packages that are not installed fail' "$d" audit
+
+# Unrecognized Composer output must fail, never read as an empty set. A stub composer returns the payload.
+stub="$workspace/stub"; mkdir -p "$stub"
+real="$(command -v composer)"
+cat > "$stub/composer" <<STUB
+#!/usr/bin/env bash
+for argument in "\$@"; do
+  if [[ "\$argument" == show ]]; then printf '%s\n' "\$STUB_SHOW_OUTPUT"; exit 0; fi
+done
+exec "$real" "\$@"
+STUB
+chmod +x "$stub/composer"
+for payload in '{}' '{"locked":null}' '{"locked":{}}' '{"locked":""}' '{"locked":[]}' '{"installed":[]}' 'null' '""' 'garbage'; do
+  n=$((n + 1)); d="$(fresh "bad-show-$n")"; resolve "$d"
+  if PATH="$stub:$PATH" STUB_SHOW_OUTPUT="$payload" bash "$d/scripts/verify-dependency-policy.sh" audit >"$d/out.txt" 2>&1; then
+    echo "FAIL: unrecognized show output $payload was accepted" >&2; failed=1
+  elif grep -q 'unrecognized Composer output' "$d/out.txt"; then echo "PASS: unrecognized show output $payload fails"
+  else echo "FAIL: show output $payload failed for an unexpected reason" >&2; cat "$d/out.txt" >&2; failed=1; fi
+done
+d="$(fresh good-show)"; resolve "$d"
+if PATH="$stub:$PATH" STUB_SHOW_OUTPUT='[]' bash "$d/scripts/verify-dependency-policy.sh" audit >"$d/out.txt" 2>&1; then
+  echo 'PASS: recognized empty output [] passes'; else echo 'FAIL: recognized empty output rejected' >&2; cat "$d/out.txt" >&2; failed=1; fi
+
 exit "$failed"
