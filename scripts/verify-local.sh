@@ -33,8 +33,8 @@ if ((lint)); then
     exit 1
   }
 fi
-if [[ -e composer.lock || -e vendor ]]; then
-  echo 'Refusing to run: composer.lock or vendor/ already exists. Remove them yourself, or run this in a clean checkout.' >&2
+if [[ -e composer.lock || -L composer.lock || -e vendor || -L vendor ]]; then
+  echo 'Refusing to run: composer.lock or vendor/ already exists (a dangling symlink counts). Remove them yourself, or run this in a clean checkout.' >&2
   exit 1
 fi
 

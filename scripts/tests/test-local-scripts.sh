@@ -66,6 +66,16 @@ for artifact in composer.lock vendor; do
   else bad "pre-existing $artifact was not preserved (status $status)"; cat "$d.out" >&2; fi
 done
 
+# Dangling symlinks count as pre-existing state too
+for artifact in composer.lock vendor; do
+  d="$(new_repo "local-dangling-$artifact" full)"
+  ln -s "$workspace/does-not-exist" "$d/$artifact"
+  status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?
+  if [[ "$status" == 1 && -L "$d/$artifact" && "$(readlink "$d/$artifact")" == "$workspace/does-not-exist" ]] && grep -q 'Refusing to run' "$d.out"; then
+    ok "pre-existing dangling $artifact symlink is refused and preserved"
+  else bad "dangling $artifact symlink was not preserved (status $status)"; cat "$d.out" >&2; fi
+done
+
 # An early gate failure leaves no disposable state behind and claims no success
 d="$(new_repo local-early-failure full)"; printf 'x \n' > "$d/bad.txt"; git -C "$d" add bad.txt; git -C "$d" commit -q -m bad
 status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?

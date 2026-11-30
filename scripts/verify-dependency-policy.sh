@@ -89,6 +89,9 @@ package_names() {
   shift
   output="$(composer --working-dir="$root" --no-interaction show "$@" --format=json)" \
     || { echo "FAIL: Composer cannot list the $key package set" >&2; return 1; }
+  # Empty or non-JSON output is absent evidence, never an empty package set.
+  jq -e . <<<"$output" >/dev/null 2>&1 \
+    || { echo "FAIL: unrecognized Composer output while listing the $key package set (empty or not JSON)" >&2; return 1; }
   jq -r --arg key "$key" '
     if . == [] then empty
     elif type == "object" and keys == [$key] and (.[$key] | type == "array") and (.[$key] | length > 0)
