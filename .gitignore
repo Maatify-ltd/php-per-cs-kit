@@ -1,0 +1,23 @@
+# Dependencies and package-manager state
+/vendor/
+composer.lock
+/node_modules/
+
+# Credentials and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+auth.json
+
+# Caches and tool output
+.php-cs-fixer.cache
+.phpstan/
+.phpstan.cache/
+/coverage/
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
