@@ -2,9 +2,9 @@
 
 - **Decision ID:** `DEC-006`
 - **Title:** Workaround strategy and fall-through comment rule
-- **Status:** `PROPOSED`
+- **Status:** `ACTIVE`
 - **Date:** `2026-12-01`
-- **Decision Authority:** Phase 3 of [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1), started by the Project Owner's instruction [recorded here](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7314141438). The Roadmap reserves the workaround strategy and the fall-through comment rule for a decision after evidence. This record stays `PROPOSED` and is not implementation authority until the Owner approves specific choices and it is marked `ACTIVE` through an authorized merge.
+- **Decision Authority:** Phase 3 of [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1), started by the Project Owner's instruction [recorded here](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7314141438). The Roadmap reserves the workaround strategy and the fall-through comment rule for a decision after evidence. The Owner approved the two design choices below ([Owner decision record](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7329988312), 2026-12-02, after the [Lead acceptance for design decision](https://github.com/Maatify-ltd/php-per-cs-kit/pull/5#pullrequestreview-6142332209) of head `85c8d561482e993814051d18196aa5a58758a751`). This record becomes `ACTIVE` only when its pull request is merged with the Owner's separate explicit authorization; until then `main` carries it as absent and the status in this candidate is not in effect. It records a design decision and the normative contract only: it is not an approval of the prototype, of production proof, or of a merge, and it authorizes no code, release or consumer change.
 - **Scope / Concern:** How the kit handles the three confirmed false positives of the base preset (`no_break_comment`, `class_definition`, `method_argument_space`) so that every displaced obligation stays verified, and how a "clear" fall-through comment is decided without a natural-language parser.
 - **Supersedes:** —
 - **Superseded By:** —
@@ -58,10 +58,14 @@ The decision has three separate parts: the architectural recommendation, the nor
 
 Each record is requalified on the lowest and latest tool version of the range chosen in `DEC-005`.
 
-## Open for the Owner (to be presented after the Lead's acceptance of the evidence)
+## Owner decision (recorded)
 
-- Approve the per-rule strategy (A for `no_break_comment`, B for `class_definition` and `method_argument_space`), or choose B for all three or A for another rule, knowing the displaced obligations above and the prior-art evidence.
-- Approve the normative fall-through contract of part 2 of the Decision (clear wording, position, the three outcomes with exit 3 as a non-success gate, a record that never overrides a contradiction, no record needed for ordinary neighbors). It adds no convention beyond PER-CS 3.1. The prototype does not yet meet it (part 3), so approving it approves the contract and the per-rule architecture, not the prototype.
+Authority: the [Owner decision record](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7329988312) (Owner text of 2026-12-02, Cairo time, "اعتمد وربنا يستر"), given after the [Lead review of `85c8d56`](https://github.com/Maatify-ltd/php-per-cs-kit/pull/5#pullrequestreview-6142332209). Two choices were approved:
+
+1. **Architecture per rule.** Strategy A for `no_break_comment`: the replacement is token-aware and owns the full displaced obligation, reusing suitable existing library mechanisms and regressions. Strategy B for `class_definition` and `method_argument_space`: the obligations are retained and only proven structurally valid whitespace edits are suppressed, with exact non-whitespace token kind and content equality and complete edit accounting.
+2. **The fall-through contract of part 2 above.** A clear deliberate continuation; ordinary unrelated comments need no record; no record overrides an actual contradiction, uncertainty or invalid position; unusual genuinely clear wording is supported by exact-context evidence; unresolved is a distinct non-success, not a proven violation.
+
+**What this approval is not.** It approves the design and the contract only. It is not an approval of the prototype, of production proof, or of a merge. Remain mandatory and unwaived: the four prototype witnesses ([known-limitations.sh](../evidence/phase-3/known-limitations.sh)), the donor-relative non-success burden (15 accepted, 44 unresolved, 2 violations), the seven baseline gaps, and every Phase 4 and Phase 5 proof obligation of part 3. Phase 4, production implementation, a tag or release, and any consumer, central or donor change are not authorized. `#223` stays open and `P5-04` on hold. The final pull request acceptance and the Owner's merge authorization are separate.
 
 ## Consequences
 
