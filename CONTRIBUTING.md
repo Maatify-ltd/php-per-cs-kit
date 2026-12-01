@@ -8,6 +8,8 @@
 
 Propose a change with a pull request from a branch. Opening an issue first is welcome for anything that needs discussion, but it is not required. Pull requests are reviewed independently before any merge, and nothing is merged, tagged, released or published without the owner's explicit approval. Architecture-level changes (new gates, support matrix, adoption of further standards) need a decision record in `docs/decisions/` first.
 
+All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Local verification
 
 Prerequisites for the full gate: a stable PHP 8.4, 8.5 or 8.6 CLI that meets the security patch floor of the pinned PHP Runtime Security Standard (8.6 is qualified through recorded official evidence and is verified at foundation level only), with `mbstring`, `json`, `tokenizer` and `ctype`; Composer 2.10 or later; `jq`; `git`; `bash`; and `actionlint` 1.7.12 ([releases](https://github.com/rhysd/actionlint/releases/tag/v1.7.12), the version CI pins). A missing prerequisite fails the run.
