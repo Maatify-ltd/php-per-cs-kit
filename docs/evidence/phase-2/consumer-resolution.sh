@@ -37,6 +37,14 @@ if [[ "$lane" == highest ]]; then
   jq --arg v "$qualified" '.config.platform.php = $v' "$work/composer.json" > "$work/c.json" && mv "$work/c.json" "$work/composer.json"
 fi
 
+# lowest: when the consumer declares no config.platform.php, resolve against the lowest version its require.php admits
+# (the technical minimum), never against the host interpreter. The first version in the constraint is that lower bound.
+if [[ "$lane" == lowest ]] && ! jq -e '.config.platform.php' "$work/composer.json" >/dev/null 2>&1; then
+  minimum="$(jq -r '.require.php' "$work/composer.json" | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)"
+  [[ "$minimum" == *.*.* ]] || minimum="$minimum.0"
+  jq --arg v "$minimum" '.config.platform.php = $v' "$work/composer.json" > "$work/c.json" && mv "$work/c.json" "$work/composer.json"
+fi
+
 flags=(--no-install --no-scripts --no-plugins --no-audit --no-progress --no-interaction --no-ansi --ignore-platform-req='ext-*')
 [[ "$lane" == lowest ]] && flags+=(--prefer-lowest)
 

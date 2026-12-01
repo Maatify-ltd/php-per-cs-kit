@@ -1,0 +1,40 @@
+Found 7 security vulnerability advisories affecting 1 package:
++-------------------+----------------------------------------------------------------------------------+
+| Package           | twig/twig                                                                        |
+| Severity          |                                                                                  |
+| Advisory ID       | PKSA-tfq6-ydd8-dhbf                                                              |
+| CVE               | CVE-2026-133764                                                                  |
+| Title             | CVE-2026-133764: Sandbox `__toString()` policy bypass via the input of custom    |
+|                   | tests                                                                            |
+| URL               | https://symfony.com/cve-2026-133764                                              |
+| Affected versions | >=1.0.0,<2.0.0|>=2.0.0,<3.0.0|>=3.0.0,<3.31.1                                    |
+| Reported at       | 2026-11-24T12:48:46+00:00                                                        |
++-------------------+----------------------------------------------------------------------------------+
++-------------------+----------------------------------------------------------------------------------+
+| Package           | twig/twig                                                                        |
+| Severity          |                                                                                  |
+| Advisory ID       | PKSA-v6ry-d7gg-9dnc                                                              |
+| CVE               | CVE-2026-133770                                                                  |
+| Title             | CVE-2026-133770: Sandboxed templates can rewrite application-owned `Markup`      |
+|                   | objects through their constructor                                                |
+| URL               | https://symfony.com/cve-2026-133770                                              |
+| Affected versions | >=1.0.0,<2.0.0|>=2.0.0,<3.0.0|>=3.0.0,<3.31.1                                    |
+| Reported at       | 2026-11-24T12:48:46+00:00                                                        |
++-------------------+----------------------------------------------------------------------------------+
++-------------------+----------------------------------------------------------------------------------+
+| Package           | twig/twig                                                                        |
+| Severity          |                                                                                  |
+| Advisory ID       | PKSA-pkw5-3qxt-b654                                                              |
+| CVE               | CVE-2026-133766                                                                  |
+| Title             | CVE-2026-133766: Sandbox `__toString()` policy bypass via spread arguments       |
+| URL               | https://symfony.com/cve-2026-133766                                              |
+| Affected versions | >=3.28.0,<3.31.1                                                                 |
+| Reported at       | 2026-11-24T12:48:46+00:00                                                        |
++-------------------+----------------------------------------------------------------------------------+
++-------------------+----------------------------------------------------------------------------------+
+| Package           | twig/twig                                                                        |
+| Severity          |                                                                                  |
+| Advisory ID       | PKSA-dq27-x2jc-ksbp                                                              |
+| CVE               | CVE-2026-133763                                                                  |
+| Title             | CVE-2026-133763: Sandbox `__toString()` policy bypass via the `is true` test     |
+| URL               | https://symfony.com/cve-2026-133763                                              |

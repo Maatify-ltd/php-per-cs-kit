@@ -1,0 +1,150 @@
+consumer	php	step	result	detail
+C04	8.5.13	A-declared-audit	exit 0	-
+C04	8.5.13	A-declared-lock-diff	{"added":36,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C04	8.5.13	A-declared-require	exit 0	Installing dependencies from lock file (including require-dev)
+C04	8.5.13	A-declared-tool-rules	exit 8	Found 15 of 27 files that can be fixed in 0.227 seconds, 68.00 MB memory used
+C04	8.5.13	A-highest-audit	exit 0	-
+C04	8.5.13	A-highest-lock-diff	{"added":36,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C04	8.5.13	A-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C04	8.5.13	A-highest-tool-rules	exit 8	Found 15 of 27 files that can be fixed in 0.164 seconds, 68.00 MB memory used
+C04	8.5.13	B-highest-audit	exit 0	-
+C04	8.5.13	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C04	8.5.13	B-highest-tool-rules	exit 8	Found 15 of 27 files that can be fixed in 0.241 seconds, 64.00 MB memory used
+C04	8.5.13	B-lowest-audit	exit 0	-
+C04	8.5.13	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C04	8.5.13	baseline-lock	resolved	35 packages
+C04	8.5.13	baseline-update	exit 0	Installing dependencies from lock file (including require-dev)
+C04	8.5.13	consumer-tree	sha256-16 920f7e57123f05ae	read-only mount
+C04	8.5.13	consumer-tree-after	identical	sha256-16 920f7e57123f05ae
+C07	8.5.13	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C07	8.5.13	A-highest-audit	exit 0	-
+C07	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C07	8.5.13	A-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C07	8.5.13	A-highest-tool-existing-config	exit 0	Found 0 of 65 files that can be fixed in 0.373 seconds, 144.00 MB memory used
+C07	8.5.13	A-highest-tool-rules	exit 8	Found 39 of 47 files that can be fixed in 0.221 seconds, 108.00 MB memory used
+C07	8.5.13	B-highest-audit	exit 0	-
+C07	8.5.13	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C07	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 65 files that can be fixed in 0.321 seconds, 128.00 MB memory used
+C07	8.5.13	B-highest-tool-rules	exit 8	Found 39 of 47 files that can be fixed in 0.247 seconds, 96.00 MB memory used
+C07	8.5.13	B-lowest-audit	exit 0	-
+C07	8.5.13	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C07	8.5.13	baseline-lock	resolved	72 packages
+C07	8.5.13	baseline-update	exit 0	Installing dependencies from lock file (including require-dev)
+C07	8.5.13	consumer-tree	sha256-16 afa02ac33a512984	read-only mount
+C07	8.5.13	consumer-tree-after	identical	sha256-16 afa02ac33a512984
+C08	8.5.13	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C08	8.5.13	A-highest-audit	exit 1	-
+C08	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C08	8.5.13	A-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C08	8.5.13	A-highest-tool-existing-config	exit 8	Found 3 of 73 files that can be fixed in 0.973 seconds, 154.00 MB memory used
+C08	8.5.13	A-highest-tool-rules	exit 8	Found 22 of 38 files that can be fixed in 0.509 seconds, 92.00 MB memory used
+C08	8.5.13	B-highest-audit	exit 0	-
+C08	8.5.13	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C08	8.5.13	B-highest-tool-existing-config	exit 8	Found 3 of 73 files that can be fixed in 0.847 seconds, 142.00 MB memory used
+C08	8.5.13	B-highest-tool-rules	exit 8	Found 22 of 38 files that can be fixed in 0.354 seconds, 84.00 MB memory used
+C08	8.5.13	B-lowest-audit	exit 0	-
+C08	8.5.13	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C08	8.5.13	baseline-install	exit 0	Installing dependencies from lock file (including require-dev)
+C08	8.5.13	baseline-lock	existing	72 packages
+C08	8.5.13	consumer-tree	sha256-16 76c107c09932bd02	read-only mount
+C08	8.5.13	consumer-tree-after	identical	sha256-16 76c107c09932bd02
+C12	8.4.28	A-declared-audit	exit 0	-
+C12	8.4.28	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.4.28	A-declared-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.4.28	A-declared-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 1.230 seconds, 158.00 MB memory used
+C12	8.4.28	A-declared-tool-rules	exit 0	Found 0 of 57 files that can be fixed in 0.495 seconds, 126.00 MB memory used
+C12	8.4.28	A-highest-audit	exit 0	-
+C12	8.4.28	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.4.28	A-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.4.28	A-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 1.259 seconds, 158.00 MB memory used
+C12	8.4.28	A-highest-tool-rules	exit 0	Found 0 of 57 files that can be fixed in 0.408 seconds, 126.00 MB memory used
+C12	8.4.28	B-highest-audit	exit 0	-
+C12	8.4.28	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.4.28	B-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 0.798 seconds, 150.00 MB memory used
+C12	8.4.28	B-highest-tool-rules	exit 0	Found 0 of 57 files that can be fixed in 0.352 seconds, 126.00 MB memory used
+C12	8.4.28	B-lowest-audit	exit 0	-
+C12	8.4.28	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.4.28	baseline-install	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.4.28	baseline-lock	existing	65 packages
+C12	8.4.28	consumer-tree	sha256-16 279cd9474b8372ff	read-only mount
+C12	8.4.28	consumer-tree-after	identical	sha256-16 279cd9474b8372ff
+C12	8.5.13	A-declared-audit	exit 0	-
+C12	8.5.13	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.5.13	A-declared-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.5.13	A-declared-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 2.074 seconds, 158.00 MB memory used
+C12	8.5.13	A-declared-tool-rules	exit 0	Found 0 of 57 files that can be fixed in 0.839 seconds, 126.00 MB memory used
+C12	8.5.13	A-highest-audit	exit 0	-
+C12	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.5.13	A-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.5.13	A-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 1.561 seconds, 158.00 MB memory used
+C12	8.5.13	A-highest-tool-rules	exit 0	Found 0 of 57 files that can be fixed in 0.811 seconds, 126.00 MB memory used
+C12	8.5.13	B-highest-audit	exit 0	-
+C12	8.5.13	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 2.259 seconds, 150.00 MB memory used
+C12	8.5.13	B-highest-tool-rules	exit 0	Found 0 of 57 files that can be fixed in 0.763 seconds, 126.00 MB memory used
+C12	8.5.13	B-lowest-audit	exit 0	-
+C12	8.5.13	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.5.13	baseline-install	exit 0	Installing dependencies from lock file (including require-dev)
+C12	8.5.13	baseline-lock	existing	65 packages
+C12	8.5.13	consumer-tree	sha256-16 279cd9474b8372ff	read-only mount
+C12	8.5.13	consumer-tree-after	identical	sha256-16 279cd9474b8372ff
+C14	8.5.13	A-declared-audit	exit 0	-
+C14	8.5.13	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C14	8.5.13	A-declared-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.5.13	A-declared-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 1.241 seconds, 154.00 MB memory used
+C14	8.5.13	A-declared-tool-rules	exit 8	Found 1 of 113 files that can be fixed in 0.690 seconds, 146.00 MB memory used
+C14	8.5.13	A-highest-audit	exit 0	-
+C14	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C14	8.5.13	A-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.5.13	A-highest-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 2.167 seconds, 154.00 MB memory used
+C14	8.5.13	A-highest-tool-rules	exit 8	Found 1 of 113 files that can be fixed in 0.865 seconds, 146.00 MB memory used
+C14	8.5.13	B-highest-audit	exit 0	-
+C14	8.5.13	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 1.322 seconds, 144.00 MB memory used
+C14	8.5.13	B-highest-tool-rules	exit 8	Found 1 of 113 files that can be fixed in 0.641 seconds, 132.00 MB memory used
+C14	8.5.13	B-lowest-audit	exit 0	-
+C14	8.5.13	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.5.13	baseline-install	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.5.13	baseline-lock	existing	69 packages
+C14	8.5.13	consumer-tree	sha256-16 353e0d8655c2cfd4	read-only mount
+C14	8.5.13	consumer-tree-after	identical	sha256-16 353e0d8655c2cfd4
+C14	8.6.0	A-declared-audit	exit 0	-
+C14	8.6.0	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C14	8.6.0	A-declared-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.6.0	A-declared-tool-existing-config	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Conf
+C14	8.6.0	A-declared-tool-rules	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Conf
+C14	8.6.0	A-highest-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C14	8.6.0	B-highest-audit	exit 0	-
+C14	8.6.0	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.6.0	B-highest-tool-existing-config	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Conf
+C14	8.6.0	B-highest-tool-rules	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Conf
+C14	8.6.0	B-lowest-audit	exit 0	-
+C14	8.6.0	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.6.0	baseline-install	exit 0	Installing dependencies from lock file (including require-dev)
+C14	8.6.0	baseline-lock	existing	69 packages
+C14	8.6.0	consumer-tree	sha256-16 353e0d8655c2cfd4	read-only mount
+C14	8.6.0	consumer-tree-after	identical	sha256-16 353e0d8655c2cfd4
+C18	8.4.28	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.4.28	A-highest-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.4.28	B-highest-audit	exit 0	-
+C18	8.4.28	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C18	8.4.28	B-highest-tool-existing-config	exit 0	Found 0 of 27 files that can be fixed in 0.542 seconds, 68.00 MB memory used
+C18	8.4.28	B-highest-tool-rules	exit 0	Found 0 of 11 files that can be fixed in 0.334 seconds, 48.00 MB memory used
+C18	8.4.28	B-lowest-audit	exit 0	-
+C18	8.4.28	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C18	8.4.28	baseline-install	exit 4	Installing dependencies from lock file (including require-dev)
+C18	8.4.28	baseline-lock	existing	30 packages
+C18	8.4.28	consumer-tree	sha256-16 60f036a6129410c2	read-only mount
+C18	8.4.28	consumer-tree-after	identical	sha256-16 60f036a6129410c2
+C18	8.5.13	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.5.13	A-highest-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.5.13	B-highest-audit	exit 0	-
+C18	8.5.13	B-highest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C18	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 27 files that can be fixed in 0.675 seconds, 68.00 MB memory used
+C18	8.5.13	B-highest-tool-rules	exit 0	Found 0 of 11 files that can be fixed in 0.340 seconds, 48.00 MB memory used
+C18	8.5.13	B-lowest-audit	exit 0	-
+C18	8.5.13	B-lowest-require	exit 0	Installing dependencies from lock file (including require-dev)
+C18	8.5.13	baseline-install	exit 4	Installing dependencies from lock file (including require-dev)
+C18	8.5.13	baseline-lock	existing	30 packages
+C18	8.5.13	consumer-tree	sha256-16 60f036a6129410c2	read-only mount
+C18	8.5.13	consumer-tree-after	identical	sha256-16 60f036a6129410c2
