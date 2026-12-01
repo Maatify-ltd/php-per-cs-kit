@@ -13,7 +13,8 @@
 # label counts only directly inside the body of a `switch` (brace depth of a switch body), so enum cases, match arms and
 # nested blocks are not labels. A comment is a claim candidate only when it is a PHP line comment (// or #, not #[ ) or a
 # one-line block comment that sits at the top level of a case body. A claim in a multi-line block comment is an
-# unsupported form and is a violation. Whatever the scanner cannot place is NOT suppressed (fail closed).
+# unsupported form: it is reported as UNRESOLVED (the prototype does not decide it), never as a proven violation. Whatever the
+# scanner cannot place is NOT suppressed (fail closed).
 
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function stripcode(s) { gsub(/'[^']*'/, "", s); gsub(/"[^"]*"/, "", s); sub(/\/\/.*$/, "", s); sub(/#([^\[].*)?$/, "", s); return s }
@@ -157,6 +158,8 @@ function opposingword(t) {
   t = " " tolower(t) " "
   return (t ~ /[^a-z](skip|skips|skipped|prevent|prevents|stop|halt|abort|bypass|exit|return)[^a-z]/ || t ~ /will not|won.t|cannot|can.t|must not|do not|don.t|never|not (execute|enter|run|reach|continue|proceed)|from running/)
 }
+# a claim inside a multi-line block comment is an unsupported form: the lines that precede `lineno` inside that comment
+function unsupportedClaimNear(lineno,   j) { j = lineno; while (j >= 1 && data[j] == 2) { if (keyword(L[j])) return 1; j-- } return 0 }
 function msg(id, verdict, text) { regN[id]++; regV[id, regN[id]] = verdict; regT[id, regN[id]] = text }
 function evalRegion(id,   rs, re, nxt, boundary, j, k, kwn, rcn, c, claimlines, nc, neighbor, grp, gtext, gfirst, flagged, o, text, resolved, ownerLine) {
   rs = rstart[id]; re = rend[id]; nxt = re + 1; ownerLine = owner[rs]
@@ -236,6 +239,7 @@ function flush(   i, why) {
     else if (nrem == 1 && nadd == 1 && trim(add[1]) == "// no break" && rem[1] ~ /^[ \t]*\/\// && startline > 0 && data[startline] == 0) at = startline
     # the fixer also rewrites a comment that starts with a differently cased "no break" and keeps the rest of the text: a case-only edit
     else if (nrem == 1 && nadd == 1 && rem[1] ~ /^[ \t]*\/\// && tolower(trim(rem[1])) == tolower(trim(add[1])) && startline > 0 && data[startline] == 0) at = startline
+    if (at == 0 && nrem == 0 && nadd == 1 && trim(add[1]) == "// no break" && beforeno > 0 && data[beforeno] == 2 && unsupportedClaimNear(beforeno)) { verdict = "UNRESOLVED"; why = "the fall-through claim sits in a multi-line block comment, an unsupported form the prototype does not decide" }
     if (at > 0 && (at in regOf)) {
       st = regStatus[regOf[at]]
       if (st == "ok") { verdict = "suppressed"; why = "the case-boundary region satisfies the claim contract" }
@@ -252,7 +256,7 @@ BEGIN {
   buildRegions()
   if (mode == "claims") {
     for (i = 1; i <= N; i++) {
-      if (data[i] == 2 && owner[i] != 0 && keyword(L[i])) printf "claims\t%s\tclaim at original line %d\tVIOLATION\tunsupported form: a fall-through claim inside a multi-line block comment\n", file, i
+      if (data[i] == 2 && owner[i] != 0 && keyword(L[i])) printf "claims\t%s\tclaim at original line %d\tUNRESOLVED\tunsupported form: a fall-through claim inside a multi-line block comment; the prototype does not decide it\n", file, i
     }
     for (id = 1; id <= nreg; id++) for (k = 1; k <= regN[id]; k++) printf "claims\t%s\tcase-boundary region at original lines %d-%d\t%s\t%s\n", file, rstart[id], rend[id], regV[id, k], regT[id, k]
     exit 0

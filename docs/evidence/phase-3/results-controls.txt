@@ -77,7 +77,7 @@ PASS: the upstream fixer is silent on "# no break?" (exit 0)
 PASS: a hash comment claim with a question is rejected by the claim check (exit 8)
 PASS: a clear hash comment claim at a valid position is accepted (exit 0)
 PASS: a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid) (exit 8)
-PASS: a fall-through claim in a multi-line block comment is refused as an unsupported form (exit 8)
+PASS: a fall-through claim in a multi-line block comment is an unsupported form: unresolved (exit 3), not a proven violation (exit 3)
 PASS: a clear claim next to an ordinary unrelated comment is accepted (exit 0)
 PASS: a clear claim next to an unrelated question is accepted (only the claim itself must not be a question) (exit 0)
 PASS: a quotation of the case's own string literal is not a contradiction (exit 0)
@@ -89,18 +89,15 @@ PASS: a contradiction wrapped across comment lines is unresolved (exit 3)
 PASS: a blank line does not hide a contradiction (exit 3)
 PASS: a record for the claim alone does not waive the contradictory neighbor (exit 3)
 PASS: an isolated record for the neighbor alone does not waive it (exit 3)
-PASS: a context record naming the claim and the neighbor at that occurrence resolves it (exit 0)
 PASS: a context record with a different neighbor text is stale and resolves nothing (exit 3)
 PASS: a context record for another case line is stale and resolves nothing (exit 3)
 PASS: an unrelated comment that happens to name control flow words is unresolved, not a violation (a review is needed) (exit 3)
-PASS: its context record resolves it (exit 0)
 PASS: two clear claims are not a violation (exit 0)
 PASS: a comment that is only a quotation of the case's own literal is not an attribution: it is judged (unresolved) (exit 3)
 PASS: a question about whether the case continues is a control-flow neighbor (unresolved), unlike an unrelated question (exit 3)
 PASS: an unusual explicit wording that starts with a capital No break (the fixer rewrites its case) is rejected without a record (exit 8)
 PASS: and accepted with its exact record (exit 0)
 PASS: a recorded claim whose own wording opposes the next case (skip, prevent, not execute) is unresolved: the record attests the wording, not its consistency (exit 3)
-PASS: a context record whose neighbor is the claim itself resolves it (an explicit attestation) (exit 0)
 exit=0
 ## structure-controls
 PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
@@ -179,7 +176,7 @@ PASS: the upstream fixer is silent on "# no break?" (exit 0)
 PASS: a hash comment claim with a question is rejected by the claim check (exit 8)
 PASS: a clear hash comment claim at a valid position is accepted (exit 0)
 PASS: a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid) (exit 8)
-PASS: a fall-through claim in a multi-line block comment is refused as an unsupported form (exit 8)
+FAIL: a fall-through claim in a multi-line block comment is an unsupported form: unresolved (exit 3), not a proven violation: expected exit 3, got 8
 FAIL: a clear claim next to an ordinary unrelated comment is accepted: expected exit 0, got 8
 FAIL: a clear claim next to an unrelated question is accepted (only the claim itself must not be a question): expected exit 0, got 8
 FAIL: a quotation of the case's own string literal is not a contradiction: expected exit 0, got 8
@@ -191,18 +188,15 @@ FAIL: a contradiction wrapped across comment lines is unresolved: expected exit 
 FAIL: a blank line does not hide a contradiction: expected exit 3, got 0
 FAIL: a record for the claim alone does not waive the contradictory neighbor: expected exit 3, got 8
 FAIL: an isolated record for the neighbor alone does not waive it: expected exit 3, got 0
-FAIL: a context record naming the claim and the neighbor at that occurrence resolves it: expected exit 0, got 2
 FAIL: a context record with a different neighbor text is stale and resolves nothing: expected exit 3, got 2
 FAIL: a context record for another case line is stale and resolves nothing: expected exit 3, got 2
 FAIL: an unrelated comment that happens to name control flow words is unresolved, not a violation (a review is needed): expected exit 3, got 8
-FAIL: its context record resolves it: expected exit 0, got 2
 FAIL: two clear claims are not a violation: expected exit 0, got 8
 FAIL: a comment that is only a quotation of the case's own literal is not an attribution: it is judged (unresolved): expected exit 3, got 8
 FAIL: a question about whether the case continues is a control-flow neighbor (unresolved), unlike an unrelated question: expected exit 3, got 8
 PASS: an unusual explicit wording that starts with a capital No break (the fixer rewrites its case) is rejected without a record (exit 8)
 FAIL: and accepted with its exact record: expected exit 0, got 8
 FAIL: a recorded claim whose own wording opposes the next case (skip, prevent, not execute) is unresolved: the record attests the wording, not its consistency: expected exit 3, got 0
-FAIL: a context record whose neighbor is the claim itself resolves it (an explicit attestation): expected exit 0, got 2
 ### structure-controls
 PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
 PASS: a deleted blank line before #[ OUTSIDE a parameter list (class members) is a violation (exit 8)
@@ -239,6 +233,10 @@ FAIL: a file with a NUL byte is refused: expected exit 2, got 0
 ## known limitations (witnesses, not controls)
 KNOWN-LIMITATION 1 (multi-line string literal joined): the prototype exits 0; a correct checker exits 8 or refuses the shape.
     class_definition L.php block at original line 6: suppressed (anonymous-class attribute joined as the expected join of line breaks and indentation (token preservation is NOT proven: see known-limitations.sh))
+
+KNOWN-LIMITATION 2 (contradiction waived by a matching context record): the prototype exits 0; a correct checker must NOT exit 0 for a known contradiction with any record.
+KNOWN-LIMITATION 3 (an opposing claim attested by its own context record): the prototype exits 0; a correct checker must NOT exit 0.
+MEASURED NON-SUCCESS BURDEN (witness 4): an unrelated comment that merely contains a flow word exits 3 without a record (unresolved) and 0 with one. The contract says such a neighbor needs no record; the prototype cannot tell it from a contradiction, so it is non-success until reworded or recorded. This is not a solved false positive.
 
 Production negative controls still required (not implemented in the prototype): an edit inside any literal, heredoc or
 nowdoc; token kind changes that keep the text (1 . 2 and 1.2); a recognized diff whose blocks are not all accounted for;
