@@ -1,82 +1,97 @@
-# Study classifier for differential-b.sh. Two modes, selected by -v mode=...
-#   mode=blocks  : read `diff -U1 original fixed` from stdin; print one verdict line per changed block.
-#   mode=claims  : read nothing (BEGIN only); print a VIOLATION line for every fall-through CLAIM comment of the
-#                  original file that breaks the wording and position policy, independently of any tool diff.
+# Study classifier for differential-b.sh (research artifact; the production design is a PhpToken-based checker).
+#   mode=blocks : read `diff -U1 original fixed` and print one verdict line per changed block. Every input line must be
+#                 a recognized diff line; anything else (a "Binary files ... differ" notice, "\ No newline at end of
+#                 file", truncated output) is an error (exit 3), never an accept.
+#   mode=claims : print a VIOLATION line for every fall-through CLAIM comment of the original that breaks the wording
+#                 and position policy, independently of any tool diff.
 # Variables: rule, file (relative path), orig (original file path), review (record file or empty), usedfile (where
 # consumed review records are appended, or empty).
-# The original file is loaded once; structural questions (which case owns a comment, whether a blank line is inside a
-# parameter list, whether an attribute belongs to an anonymous class) are answered from it, never from the diff alone.
-# Brace and parenthesis scanning ignores quoted strings and // comments. Anything it cannot place is not suppressed.
+#
+# What it can place, and what it refuses. The original file is loaded once. Lines inside heredoc and nowdoc bodies and
+# inside multi-line block comments are DATA: they are never counted for braces and never treated as comments. A case
+# label counts only directly inside the body of a `switch` (brace depth of a switch body), so enum cases, match arms and
+# nested blocks are not labels. A comment is a claim candidate only when it is a PHP line comment (// or #, not #[ ) or a
+# one-line block comment that sits at the top level of a case body. A claim in a multi-line block comment is an
+# unsupported form and is a violation. Whatever the scanner cannot place is NOT suppressed (fail closed).
 
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-function stripquoted(s) { gsub(/'[^']*'/, "", s); gsub(/"[^"]*"/, "", s); sub(/\/\/.*$/, "", s); return s }
-# whitespace is removed OUTSIDE quoted strings only, so a changed string literal never compares equal
-function normalize(s,   out, i, c, q) {
-  out = ""; q = ""
-  for (i = 1; i <= length(s); i++) {
-    c = substr(s, i, 1)
-    if (q != "") { out = out c; if (c == "\\") { i++; out = out substr(s, i, 1) } else if (c == q) q = ""; continue }
-    if (c == "'" || c == "\"") { q = c; out = out c; continue }
-    if (c != " " && c != "\t") out = out c
-  }
-  return out
-}
-# a question has a question mark (ASCII, Arabic or full-width) OUTSIDE quoted text, or starts with a quote. A question
-# mark that is itself quoted ("the ? token") does not make a sentence a question.
-function question(c,   t) { t = trim(c); sub(/^\/\/[ \t]*/, "", t)
+function stripcode(s) { gsub(/'[^']*'/, "", s); gsub(/"[^"]*"/, "", s); sub(/\/\/.*$/, "", s); sub(/#([^\[].*)?$/, "", s); return s }
+function islabel(s) { return (s ~ /^[ \t]*case .*:[ \t]*$/ || s ~ /^[ \t]*default[ \t]*:[ \t]*$/) }
+function linecomment(s) { return (s ~ /^[ \t]*\/\// || s ~ /^[ \t]*#([^\[]|$)/ || s ~ /^[ \t]*\/\*.*\*\/[ \t]*$/) }
+function commenttext(s) { s = trim(s); sub(/^(\/\/|#)[ \t]*/, "", s); sub(/^\/\*+[ \t]*/, "", s); sub(/[ \t]*\*+\/$/, "", s); return trim(s) }
+
+# uncertainty is never made clear, by wording or by a record: a question mark outside quoted text (ASCII, Arabic or
+# full-width), a leading quote, or a word of the closed marker list (uncertainty and negation). Not an NLP project.
+function uncertain(c,   t) { t = commenttext(c)
   if (t ~ /^("|\047|“)/) return 1
   gsub(/“[^”]*”/, "", t); gsub(/"[^"]*"/, "", t); gsub(/\047[^\047]*\047/, "", t)
-  return (t ~ /\?/ || t ~ /؟/ || t ~ /？/) }
-function clear(c,   t) { t = tolower(trim(c)); sub(/^\/\/[ \t]*/, "", t); sub(/[.!]+$/, "", t)
+  if (t ~ /\?/ || t ~ /؟/ || t ~ /？/ || t ~ /ربما|لعل|غير متأكد/) return 1
+  t = " " tolower(t) " "
+  return (t ~ /[^a-z](maybe|perhaps|possibly|probably|might|could|unsure|unclear|not sure|todo|fixme|do not|don.t|never|shouldn.t|should not|unintentional)[^a-z]/) }
+function clear(c,   t) { t = tolower(commenttext(c)); sub(/[.!]+$/, "", t)
   return (t ~ /^(deliberate |intentional |intentionally )?(fall[- ]?through|falls through|falling through)( intentionally| on purpose)?$/ || t == "no break") }
-function islabel(s) { return (s ~ /^[ \t]*case .*:[ \t]*$/ || s ~ /^[ \t]*default[ \t]*:[ \t]*$/) }
-function iscomment(s) { return (s ~ /^[ \t]*\/\// || s ~ /^[ \t]*\/\*.*\*\/[ \t]*$/) }
 
-# owner[i] = line number of the case or default label that owns line i (same brace depth, same switch), or 0
-function load(   line, i, d, k, code, ch, n) {
+function load(   line, i, d, k, code, ch, n, ind, id, opener, pend, inb) {
   N = 0
   while ((getline line < orig) > 0) L[++N] = line
   close(orig)
-  d = 0
+  d = 0; ind = ""; pend = 0; inb = 0
   for (i = 1; i <= N; i++) {
-    code = stripquoted(L[i])
-    depthAt[i] = d
-    if (islabel(L[i])) cur[d] = i
-    owner[i] = (d in cur) ? cur[d] : 0
+    depthAt[i] = d; data[i] = 0
+    if (ind != "") {                              # inside a heredoc or nowdoc body
+      if (L[i] ~ ("^[ \t]*" ind "([^A-Za-z0-9_]|$)")) ind = ""; else data[i] = 1
+      owner[i] = 0; continue
+    }
+    if (inb) { data[i] = 2; if (L[i] ~ /\*\//) inb = 0; owner[i] = (d in cur && (d in sw)) ? cur[d] : 0; continue }
+    if (match(L[i], /<<<[ \t]*['"]?[A-Za-z_][A-Za-z0-9_]*/)) {
+      opener = substr(L[i], RSTART + 3, RLENGTH - 3); gsub(/[ \t'"]/, "", opener); ind = opener
+    }
+    if (L[i] ~ /\/\*/ && L[i] !~ /\/\*.*\*\//) { inb = 1; data[i] = 2 }
+    code = stripcode(L[i])
+    if (code ~ /(^|[^A-Za-z0-9_$])switch[ \t]*\(/) pend = 1
+    if ((d in sw) && islabel(L[i]) && data[i] == 0) { label[i] = 1; cur[d] = i }
+    owner[i] = ((d in sw) && (d in cur)) ? cur[d] : 0
     n = length(code)
-    for (k = 1; k <= n; k++) { ch = substr(code, k, 1); if (ch == "{") d++; else if (ch == "}") { d--; for (j in cur) if (j + 0 > d) delete cur[j] } }
+    for (k = 1; k <= n; k++) {
+      ch = substr(code, k, 1)
+      if (ch == "{") { d++; if (pend) { sw[d] = 1; pend = 0 } }
+      else if (ch == "}") { delete sw[d]; delete cur[d]; d-- }
+    }
   }
   if (review != "") {
     while ((getline rl < review) > 0) { split(rl, p, "\t"); if (p[1] == file) rec[p[2] SUBSEP p[3] SUBSEP p[4]] = 1 }
     close(review)
   }
 }
-function reviewed(c, lineno,   o) {
+function recordFor(c, lineno,   o) {
   if (review == "" || owner[lineno] == 0) return 0
   o = owner[lineno]
-  if ((o SUBSEP trim(L[o]) SUBSEP substr(trim(c), 4)) in rec) {
-    if (usedfile != "") printf "%s\t%d\t%s\t%s\n", file, o, trim(L[o]), substr(trim(c), 4) >> usedfile
-    return 1 }
-  return 0
+  return ((o SUBSEP trim(L[o]) SUBSEP commenttext(c)) in rec)
+}
+function reviewed(c, lineno,   o) {
+  if (!recordFor(c, lineno)) return 0
+  o = owner[lineno]
+  if (usedfile != "") printf "%s\t%d\t%s\t%s\n", file, o, trim(L[o]), commenttext(c) >> usedfile
+  return 1
 }
 function nextSignificant(lineno,   n) {
-  for (n = lineno + 1; n <= N; n++) { if (L[n] ~ /^[ \t]*$/ || iscomment(L[n])) continue; return n }
+  for (n = lineno + 1; n <= N; n++) { if (L[n] ~ /^[ \t]*$/ || (data[n] == 0 && linecomment(L[n])) || data[n] == 2) continue; return n }
   return 0
 }
-function beforeNextCase(lineno,   n) { n = nextSignificant(lineno); return (n > 0 && islabel(L[n])) }
+# the next significant line is a real case label of the SAME switch (same body depth) and the comment is not on a final case
+function beforeNextCase(lineno,   n) { n = nextSignificant(lineno); return (n > 0 && label[n] == 1 && depthAt[n] == depthAt[lineno]) }
 
-# is the blank line at `lineno` directly inside a function or fn parameter list?
 function inParameterList(lineno,   i, k, ch, code, sp, stack, n, top) {
   sp = 0
   for (i = 1; i < lineno; i++) {
-    code = stripquoted(L[i]); n = length(code)
+    if (data[i]) continue
+    code = stripcode(L[i]); n = length(code)
     for (k = 1; k <= n; k++) { ch = substr(code, k, 1); if (ch == "(") stack[++sp] = i; else if (ch == ")" && sp > 0) sp-- }
   }
   if (sp == 0) return 0
   top = L[stack[sp]]
   return (top ~ /(^|[^A-Za-z0-9_])(function|fn)[ \t]*[A-Za-z0-9_&]*[ \t]*\(/)
 }
-# does the attribute block that starts at `first` and ends at `last` belong to an anonymous class?
 function anonymousClassAttribute(first, last,   n) {
   n = first - 1
   while (n >= 1 && L[n] ~ /^[ \t]*#\[/) n--
@@ -85,20 +100,29 @@ function anonymousClassAttribute(first, last,   n) {
   while (n <= N && L[n] ~ /^[ \t]*#\[/) n++
   return (n <= N && L[n] ~ /^[ \t]*class([ \t({]|$)/)
 }
+# The text that joining the removed lines produces, BY CONSTRUCTION: only the line break and the next line's leading
+# indentation change (to nothing after an opening ( or [, to one space otherwise). Every byte inside a line, strings,
+# comments, numbers and operator spacing included, is kept exactly, so a changed token (1 . 2 -> 1.2) cannot match.
+function expectedJoin(   s, i, sep) {
+  s = rem[1]
+  for (i = 2; i <= nrem; i++) { sep = (rem[i - 1] ~ /[(\[][ \t]*$/) ? "" : " "; s = s sep trim(rem[i]) }
+  return s
+}
 
-function flush(   joined, i, v, why) {
+function flush(   i, why) {
   if (nrem == 0 && nadd == 0) return
   verdict = "VIOLATION"; why = "no pattern matches"
   if (rule == "method_argument_space") {
-    if (nrem == 1 && trim(rem[1]) == "" && nadd == 0 && after ~ /^[ \t]*#\[/ && before ~ /,[ \t]*$/ && inParameterList(startline)) { verdict = "suppressed"; why = "blank line before a parameter attribute" }
+    # a whitespace-only edit (one blank line); no token changes
+    if (nrem == 1 && trim(rem[1]) == "" && nadd == 0 && after ~ /^[ \t]*#\[/ && before ~ /,[ \t]*$/ && inParameterList(startline)) { verdict = "suppressed"; why = "blank line before a parameter attribute in a parameter list" }
   } else if (rule == "class_definition") {
-    if (nrem >= 2 && nadd == 1 && rem[1] ~ /^[ \t]*#\[/ && rem[nrem] ~ /\)\][ \t]*$/ && anonymousClassAttribute(startline, startline + nrem - 1)) {
-      joined = ""; for (i = 1; i <= nrem; i++) joined = joined rem[i]
-      if (normalize(joined) == normalize(add[1])) { verdict = "suppressed"; why = "multi-line anonymous-class attribute joined, tokens preserved" } }
+    # a line-break and indentation edit of an anonymous-class attribute, exact by construction (see expectedJoin)
+    if (nrem >= 2 && nadd == 1 && rem[1] ~ /^[ \t]*#\[/ && rem[nrem] ~ /\)\][ \t]*$/ && anonymousClassAttribute(startline, startline + nrem - 1) && add[1] == expectedJoin()) { verdict = "suppressed"; why = "anonymous-class attribute joined; only line breaks and indentation changed" }
   } else if (rule == "no_break_comment") {
-    if (nrem == 0 && nadd == 1 && trim(add[1]) == "// no break" && before ~ /^[ \t]*\/\//) {
-      if (!question(before) && (clear(before) || reviewed(trim(before), beforeno)) && beforeNextCase(beforeno)) { verdict = "suppressed"; why = "clear or reviewed comment before the next case" } }
-    else if (nrem == 1 && nadd == 1 && trim(add[1]) == "// no break" && rem[1] ~ /^[ \t]*\/\// && !question(rem[1]) && clear(rem[1]) && beforeNextCase(startline)) { verdict = "suppressed"; why = "case-only difference of a clear comment" }
+    # a comment-only edit: it adds or rewrites one comment line; it is NOT a token-preserving edit and is specified separately
+    if (nrem == 0 && nadd == 1 && trim(add[1]) == "// no break" && beforeno > 0 && data[beforeno] == 0 && linecomment(before) && owner[beforeno] > 0) {
+      if (!uncertain(before) && (clear(before) || reviewed(before, beforeno)) && beforeNextCase(beforeno)) { verdict = "suppressed"; why = "clear or reviewed claim comment before the next case of the same switch" } }
+    else if (nrem == 1 && nadd == 1 && trim(add[1]) == "// no break" && rem[1] ~ /^[ \t]*\/\// && startline > 0 && data[startline] == 0 && owner[startline] > 0 && !uncertain(rem[1]) && clear(rem[1]) && beforeNextCase(startline)) { verdict = "suppressed"; why = "case-only difference of a clear claim comment" }
   }
   printf "%s\t%s\tblock at original line %d\t%s\t%s\n", rule, file, startline, verdict, why
   nrem = 0; nadd = 0
@@ -108,22 +132,31 @@ BEGIN {
   load()
   if (mode == "claims") {
     for (i = 1; i <= N; i++) {
-      if (!iscomment(L[i]) || tolower(L[i]) !~ /(no break|fall(s|ing)?[- ]?through)/) continue
-      if (!beforeNextCase(i)) { printf "claims\t%s\tfall-through claim at original line %d\tVIOLATION\tnot directly before another case (final case or misplaced)\n", file, i; continue }
-      if (question(L[i])) { printf "claims\t%s\tfall-through claim at original line %d\tVIOLATION\tquestion wording is never clear\n", file, i; continue }
-      if (clear(L[i]) || reviewed(trim(L[i]), i)) continue
-      printf "claims\t%s\tfall-through claim at original line %d\tVIOLATION\twording is neither clear nor reviewed\n", file, i
+      if (data[i] == 1 || owner[i] == 0) continue
+      if (data[i] == 2) {
+        if (tolower(L[i]) ~ /(no break|fall(s|ing)?[- ]?through)/) printf "claims\t%s\tclaim at original line %d\tVIOLATION\tunsupported form: a fall-through claim inside a multi-line block comment\n", file, i
+        continue
+      }
+      if (!linecomment(L[i])) continue
+      t = commenttext(L[i])
+      if (!(tolower(t) ~ /(no break|fall(s|ing)?[- ]?through)/) && !recordFor(L[i], i)) continue
+      w = "owner label line " owner[i]
+      if (!beforeNextCase(i)) { printf "claims\t%s\tclaim at original line %d\tVIOLATION\tnot directly before another case of the same switch (final case or misplaced); %s\n", file, i, w; continue }
+      w = w "; next case label line " nextSignificant(i)
+      if (uncertain(L[i])) { printf "claims\t%s\tclaim at original line %d\tVIOLATION\tuncertain, question or negated wording is never clear, even with a record; %s\n", file, i, w; continue }
+      if (clear(L[i]) || reviewed(L[i], i)) continue
+      printf "claims\t%s\tclaim at original line %d\tVIOLATION\twording is neither clear nor reviewed; %s\n", file, i, w
     }
-    for (k in used) { printf "record\t%s\tused\n", k > "/dev/stderr" }
     exit 0
   }
 }
 mode == "blocks" {
-  if ($0 ~ /^@@/) { flush(); split($0, h, /[ ,+-]+/); lineno = h[2] - 1; before = ""; beforeno = 0; next }
-  if ($0 ~ /^---|^\+\+\+/) next
+  if ($0 ~ /^@@ /) { flush(); split($0, h, /[ ,+-]+/); lineno = h[2] - 1; before = ""; beforeno = 0; next }
+  if ($0 ~ /^--- / || $0 ~ /^\+\+\+ /) next
   c = substr($0, 1, 1); text = substr($0, 2)
   if (c == " ") { if (nrem || nadd) { after = text; flush() } lineno++; before = text; beforeno = lineno; next }
   if (c == "-") { if (!nrem && !nadd) startline = lineno + 1; rem[++nrem] = text; lineno++; next }
   if (c == "+") { if (!nrem && !nadd) startline = lineno + 1; add[++nadd] = text; next }
+  printf "unrecognized diff line: %s\n", $0 > "/dev/stderr"; bad = 1
 }
-END { if (mode == "blocks") { after = ""; flush() } }
+END { if (mode == "blocks") { after = ""; flush(); if (bad) exit 3 } }

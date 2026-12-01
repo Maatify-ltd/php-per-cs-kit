@@ -22,8 +22,11 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 fixer="${PHP_CS_FIXER:?set PHP_CS_FIXER to the pinned php-cs-fixer binary}"
 fail() { echo "differential-b: $*" >&2; exit 2; }
 [[ -d "$dir/src" && ! -L "$dir/src" ]] || fail "no src directory (or src is a symlink) in $dir"
-[[ -z "$(find "$dir/src" -type l -print -quit)" ]] || fail "src contains a symbolic link: only regular files are supported"
 work="$(mktemp -d "${TMPDIR:-/tmp}/p3-diffb.XXXXXXXX")"; trap 'rm -rf -- "$work"' EXIT
+# Bounded inputs: only directories and regular files with plain names. A symbolic link, a special file, a name with a
+# newline or a tab, or a file with a NUL byte is refused (exit 2), and a failing traversal is an error, not an empty tree.
+find "$dir/src" \( ! -type f ! -type d -o -name $'*\n*' -o -name $'*\t*' \) -print > "$work/unsupported" 2>"$work/ferr" || fail "traversal of src failed: $(head -c 200 "$work/ferr")"
+[[ ! -s "$work/unsupported" ]] || fail "unsupported entry in src (symlink, special file, or a name with a newline or tab): $(head -n 1 "$work/unsupported")"
 tool() { php "$fixer" "$@"; }
 violations=0
 
@@ -35,9 +38,12 @@ if [[ -n "$review" ]]; then
 fi
 : > "$work/used"
 
-universe() { (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort); }
-universe "$dir/src" > "$work/universe"
+universe() { (cd "$1" && find . -type f | sed 's|^\./||' | LC_ALL=C sort; exit "${PIPESTATUS[0]}"); }
+universe "$dir/src" > "$work/universe" || fail "cannot list src"
 [[ -s "$work/universe" ]] || fail "src contains no regular file"
+while IFS= read -r f; do
+  tr -d '\000' < "$dir/src/$f" 2>/dev/null | cmp -s - "$dir/src/$f" || fail "unsupported file (unreadable or containing a NUL byte): $f"
+done < "$work/universe"
 
 run_tool() { # run_tool <label> <rules-json> -> $work/<label> holds the tool's result on a copy of src
   local label="$1" json="$2" st=0
@@ -61,8 +67,11 @@ classify_blocks() { # classify_blocks <rule> <fixed-dir>
   while IFS= read -r f; do
     ds=0; diff -U1 "$dir/src/$f" "$fixed/$f" > "$work/d.txt" 2>"$work/derr" || ds=$?
     case "$ds" in 0) continue ;; 1) ;; *) fail "diff failed on $f (exit $ds)" ;; esac
-    awk -v mode=blocks -v rule="$rule" -v file="$f" -v orig="$dir/src/$f" -v review="$review" -v usedfile="$work/used" -f "$here/classify.awk" "$work/d.txt" > "$work/v.txt" \
-      || fail "the classifier failed on $f"
+    # diff status 1 must come with at least one recognized hunk and at least one classified block
+    grep -q '^@@ ' "$work/d.txt" || fail "diff reported a change on $f without a recognized hunk (binary or unsupported content)"
+    awk -v mode=blocks -v rule="$rule" -v file="$f" -v orig="$dir/src/$f" -v review="$review" -v usedfile="$work/used" -f "$here/classify.awk" "$work/d.txt" > "$work/v.txt" 2>"$work/aerr" \
+      || fail "the classifier failed on $f: $(head -c 200 "$work/aerr")"
+    [[ -s "$work/v.txt" ]] || fail "diff reported a change on $f but no block was classified"
     while IFS=$'\t' read -r r ff b v why; do
       echo "$r $ff $b: $v ($why)"; [[ "$v" == suppressed ]] || violations=1
     done < "$work/v.txt"

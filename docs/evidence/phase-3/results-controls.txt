@@ -27,6 +27,13 @@ PASS: a file added by the tool is an error (exit 2)
 PASS: a file removed by the tool is an error (exit 2)
 PASS: a comparison failure on the other-rules copy is an error, not a style violation (exit 2)
 PASS: a diff failure on a rule lane is an error (exit 2)
+PASS: a diff that reports only a binary-file notice (status 1) is an error (exit 2)
+PASS: a diff status 1 with no recognized hunk is an error (exit 2)
+PASS: a diff with an unrecognized line (no-newline marker) is an error (exit 2)
+PASS: a traversal failure (unreadable subdirectory) is an error (exit 2)
+PASS: a special file (named pipe) is refused (exit 2)
+PASS: a file name with a newline is refused (exit 2)
+PASS: a file with a NUL byte is refused (exit 2)
 exit=0
 ## review-controls
 PASS: an unusual comment without a record is a violation (exit 8)
@@ -53,9 +60,24 @@ PASS: the upstream fixer is silent on "// no break?" (exit 0)
 PASS: the independent claim check rejects "// no break?" (exit 8)
 PASS: the upstream fixer is silent on "// no break maybe" (exit 0)
 PASS: the independent claim check rejects "// no break maybe" (exit 8)
-PASS: a reviewer-confirmed record authorizes unusual non-question wording even when the fixer is silent (exit 0)
+PASS: a record cannot make uncertain wording (maybe) clear (exit 8)
+PASS: a record cannot make uncertain or negated wording clear: no break, perhaps (exit 8)
+PASS: a record cannot make uncertain or negated wording clear: no break since this might be wanted (exit 8)
+PASS: a record cannot make uncertain or negated wording clear: we don't fall through here (exit 8)
+PASS: a record cannot make uncertain or negated wording clear: ربما نترك break هنا (exit 8)
+PASS: the upstream fixer is silent on an unusual explicit wording that starts with no break (exit 0)
+PASS: the claim check rejects the unusual explicit wording without a record (exit 8)
+PASS: a record authorizes the unusual explicit wording at a valid position (exit 0)
 PASS: a record cannot make '// no break?' clear (exit 8)
 PASS: a fall-through claim on the final case is a violation even though the fixer reports nothing about it (exit 8)
+PASS: an ordinary documentation comment outside any switch is not a claim (exit 0)
+PASS: a line inside a nowdoc body is data, not a comment (exit 0)
+PASS: enum cases are not switch labels and a comment between them is not a claim (exit 0)
+PASS: the upstream fixer is silent on "# no break?" (exit 0)
+PASS: a hash comment claim with a question is rejected by the claim check (exit 8)
+PASS: a clear hash comment claim at a valid position is accepted (exit 0)
+PASS: a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid) (exit 8)
+PASS: a fall-through claim in a multi-line block comment is refused as an unsupported form (exit 8)
 exit=0
 ## structure-controls
 PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
@@ -64,10 +86,92 @@ PASS: positive (real tool): the multi-line anonymous-class attribute is accepted
 PASS: a joined attribute on a NAMED class (not an anonymous class) is a violation (exit 8)
 PASS: a join that changes a string literal (spaces inside quotes) is a violation (exit 8)
 PASS: the same join that keeps the string literal is accepted (exit 0)
+PASS: positive (real tool): a multi-line attribute with 1 . 2 is joined and accepted (exit 0)
+PASS: a join that fuses 1 . 2 into the float 1.2 is a violation (exit 8)
+PASS: positive (real tool): a multi-line attribute with a block comment is joined and accepted (exit 0)
+PASS: a join that changes whitespace inside a comment is a violation (exit 8)
+PASS: a join that changes operator spacing inside the line is a violation (exact, not normalized) (exit 8)
 PASS: an extra change in the same block as the permitted deletion is a violation (exit 8)
 PASS: a project configuration that disables a rule does not hide a violation (exit 8)
 exit=0
-## traversal-controls against the R0 script (RED)
+## RED: the same controls against the R1 classifier (head a929e07)
+### traversal-controls
+PASS: a violation in the LAST file is reported after a suppressed block in an earlier file (exit 8)
+PASS: a violation in the FIRST file is reported when a later file only has a permitted pattern (exit 8)
+PASS: a violation in the middle file is reported (exit 8)
+PASS: several files with only permitted patterns are accepted (exit 0)
+PASS: an unreadable source file is an error (exit 2)
+PASS: a symbolic link inside src is refused (exit 2)
+PASS: a src directory that is a symbolic link is refused (exit 2)
+PASS: a file added by the tool is an error (exit 2)
+PASS: a file removed by the tool is an error (exit 2)
+PASS: a comparison failure on the other-rules copy is an error, not a style violation (exit 2)
+PASS: a diff failure on a rule lane is an error (exit 2)
+FAIL: a diff that reports only a binary-file notice (status 1) is an error: expected exit 2, got 0
+FAIL: a diff status 1 with no recognized hunk is an error: expected exit 2, got 0
+FAIL: a diff with an unrecognized line (no-newline marker) is an error: expected exit 2, got 8
+FAIL: a traversal failure (unreadable subdirectory) is an error: expected exit 2, got 1
+FAIL: a special file (named pipe) is refused: expected exit 2, got 0
+PASS: a file name with a newline is refused (exit 2)
+FAIL: a file with a NUL byte is refused: expected exit 2, got 0
+### review-controls
+PASS: an unusual comment without a record is a violation (exit 8)
+PASS: the record bound to file, case label line, label text and comment is accepted (exit 0)
+PASS: a stale record (the case label moved by one line) is rejected (exit 8)
+PASS: a record for another file is rejected (exit 8)
+PASS: a record with different comment text is rejected (exit 8)
+PASS: a record with a different label text is rejected (exit 8)
+PASS: one record does not authorize an unreviewed second comment with the same label text (exit 8)
+PASS: a record per occurrence authorizes both (exit 0)
+PASS: a record naming the OUTER case label does not authorize an inner-switch comment (exit 8)
+PASS: a record naming the inner owning label is accepted (exit 0)
+PASS: a duplicate record is an error (exit 2)
+PASS: a record with three fields is an error (exit 2)
+PASS: a record with a non-numeric line is an error (exit 2)
+PASS: a question is not made clear by a record: Does this continue? (exit 8)
+PASS: a question is not made clear by a record: Does this continue？ (exit 8)
+PASS: a question is not made clear by a record: هل نكمل؟ (exit 8)
+PASS: a question is not made clear by a record: "Continue" (exit 8)
+PASS: a question is not made clear by a record: Does this continue?! (exit 8)
+PASS: a question is not made clear by a record: Does this continue? (yes) (exit 8)
+PASS: a question is not made clear by a record: Does this continue?” (exit 8)
+PASS: the upstream fixer is silent on "// no break?" (exit 0)
+PASS: the independent claim check rejects "// no break?" (exit 8)
+PASS: the upstream fixer is silent on "// no break maybe" (exit 0)
+PASS: the independent claim check rejects "// no break maybe" (exit 8)
+FAIL: a record cannot make uncertain wording (maybe) clear: expected exit 8, got 0
+FAIL: a record cannot make uncertain or negated wording clear: no break, perhaps: expected exit 8, got 0
+FAIL: a record cannot make uncertain or negated wording clear: no break since this might be wanted: expected exit 8, got 0
+FAIL: a record cannot make uncertain or negated wording clear: we don't fall through here: expected exit 8, got 0
+FAIL: a record cannot make uncertain or negated wording clear: ربما نترك break هنا: expected exit 8, got 0
+PASS: the upstream fixer is silent on an unusual explicit wording that starts with no break (exit 0)
+PASS: the claim check rejects the unusual explicit wording without a record (exit 8)
+PASS: a record authorizes the unusual explicit wording at a valid position (exit 0)
+PASS: a record cannot make '// no break?' clear (exit 8)
+PASS: a fall-through claim on the final case is a violation even though the fixer reports nothing about it (exit 8)
+FAIL: an ordinary documentation comment outside any switch is not a claim: expected exit 0, got 8
+FAIL: a line inside a nowdoc body is data, not a comment: expected exit 0, got 8
+FAIL: enum cases are not switch labels and a comment between them is not a claim: expected exit 0, got 8
+PASS: the upstream fixer is silent on "# no break?" (exit 0)
+FAIL: a hash comment claim with a question is rejected by the claim check: expected exit 8, got 0
+FAIL: a clear hash comment claim at a valid position is accepted: expected exit 0, got 8
+FAIL: a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid): expected exit 8, got 0
+PASS: a fall-through claim in a multi-line block comment is refused as an unsupported form (exit 8)
+### structure-controls
+PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
+PASS: a deleted blank line before #[ OUTSIDE a parameter list (class members) is a violation (exit 8)
+PASS: positive (real tool): the multi-line anonymous-class attribute is accepted (exit 0)
+PASS: a joined attribute on a NAMED class (not an anonymous class) is a violation (exit 8)
+PASS: a join that changes a string literal (spaces inside quotes) is a violation (exit 8)
+PASS: the same join that keeps the string literal is accepted (exit 0)
+PASS: positive (real tool): a multi-line attribute with 1 . 2 is joined and accepted (exit 0)
+FAIL: a join that fuses 1 . 2 into the float 1.2 is a violation: expected exit 8, got 0
+PASS: positive (real tool): a multi-line attribute with a block comment is joined and accepted (exit 0)
+FAIL: a join that changes whitespace inside a comment is a violation: expected exit 8, got 0
+FAIL: a join that changes operator spacing inside the line is a violation (exact, not normalized): expected exit 8, got 0
+PASS: an extra change in the same block as the permitted deletion is a violation (exit 8)
+PASS: a project configuration that disables a rule does not hide a violation (exit 8)
+## RED: traversal-controls against the R0 script (head 06e28b2)
 FAIL: a violation in the LAST file is reported after a suppressed block in an earlier file: expected exit 8, got 0
 PASS: a violation in the FIRST file is reported when a later file only has a permitted pattern (exit 8)
 FAIL: a violation in the middle file is reported: expected exit 8, got 0
@@ -79,4 +183,11 @@ FAIL: a file added by the tool is an error: expected exit 2, got 8
 FAIL: a file removed by the tool is an error: expected exit 2, got 8
 FAIL: a comparison failure on the other-rules copy is an error, not a style violation: expected exit 2, got 8
 FAIL: a diff failure on a rule lane is an error: expected exit 2, got 0
+FAIL: a diff that reports only a binary-file notice (status 1) is an error: expected exit 2, got 0
+FAIL: a diff status 1 with no recognized hunk is an error: expected exit 2, got 0
+FAIL: a diff with an unrecognized line (no-newline marker) is an error: expected exit 2, got 8
+FAIL: a traversal failure (unreadable subdirectory) is an error: expected exit 2, got 1
+FAIL: a special file (named pipe) is refused: expected exit 2, got 0
+FAIL: a file name with a newline is refused: expected exit 2, got 0
+FAIL: a file with a NUL byte is refused: expected exit 2, got 0
 CTL-DONE

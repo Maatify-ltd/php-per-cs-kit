@@ -38,4 +38,26 @@ FIXER="$tmp/tool-locks-output" expect "a comparison failure on the other-rules c
 project "$tmp/diff-error" A.php "$clear_switch"
 stub tool-locks-rule-output '$d = end($argv); if (str_contains(implode(" ", $argv), "no_break_comment\":true")) { chmod($d . "/A.php", 0); }'
 FIXER="$tmp/tool-locks-rule-output" expect "a diff failure on a rule lane is an error" 2 "$tmp/diff-error"
+
+# unclassifiable diff output and unsupported inputs are errors, never accepts
+realdiff="$(command -v diff)"; mkdir -p "$tmp/bin"
+make_diff_stub() { # make_diff_stub <body for -U1 calls>
+  printf '#!/usr/bin/env bash\nif [[ " $* " == *" -U1 "* ]]; then\n%s\nelse exec %s "$@"; fi\n' "$1" "$realdiff" > "$tmp/bin/diff"; chmod +x "$tmp/bin/diff"
+}
+project "$tmp/unclass" A.php "$clear_switch"
+make_diff_stub 'echo "Binary files a and b differ"; exit 1'
+PATH="$tmp/bin:$PATH" expect "a diff that reports only a binary-file notice (status 1) is an error" 2 "$tmp/unclass"
+make_diff_stub 'printf -- "--- a\n+++ b\n"; exit 1'
+PATH="$tmp/bin:$PATH" expect "a diff status 1 with no recognized hunk is an error" 2 "$tmp/unclass"
+make_diff_stub 'printf -- "--- a\n+++ b\n@@ -1,1 +1,1 @@\n-x\n+y\n\\ No newline at end of file\n"; exit 1'
+PATH="$tmp/bin:$PATH" expect "a diff with an unrecognized line (no-newline marker) is an error" 2 "$tmp/unclass"
+rm -f "$tmp/bin/diff"
+project "$tmp/unreadable-dir" A.php "$clear_switch"; mkdir "$tmp/unreadable-dir/src/sub"; printf 'x\n' > "$tmp/unreadable-dir/src/sub/a.txt"; chmod 000 "$tmp/unreadable-dir/src/sub"
+expect "a traversal failure (unreadable subdirectory) is an error" 2 "$tmp/unreadable-dir"; chmod 755 "$tmp/unreadable-dir/src/sub"
+project "$tmp/fifo" A.php "$clear_switch"; mkfifo "$tmp/fifo/src/pipe"
+expect "a special file (named pipe) is refused" 2 "$tmp/fifo"
+project "$tmp/newline-name" A.php "$clear_switch"; : > "$tmp/newline-name/src/$(printf 'bad\nname').php"
+expect "a file name with a newline is refused" 2 "$tmp/newline-name"
+project "$tmp/binary" A.php "$clear_switch"; printf 'a\000b\n' > "$tmp/binary/src/Data.bin"
+expect "a file with a NUL byte is refused" 2 "$tmp/binary"
 exit "$failed"

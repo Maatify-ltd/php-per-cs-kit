@@ -46,6 +46,24 @@ $pattern = '~#\[Marker\(\s+name: \'a  b\',\s+\)\]~'; $replacement = "#[Marker(na
 PHP
 FIXER="$tmp/stub-cd-keeps-token" expect "the same join that keeps the string literal is accepted" 0 "$tmp/strings"
 
+# 3b. numeric token fusion and comment whitespace: removing whitespace is not token preservation
+project "$tmp/num" Num.php "$H"$'$a = new\n    #[Marker(\n        value: 1 . 2,\n    )]\n    class {\n        public int $value = 1;\n    };'
+expect "positive (real tool): a multi-line attribute with 1 . 2 is joined and accepted" 0 "$tmp/num"
+write_stub stub-cd-fuses-number class_definition <<'PHP'
+$pattern = '~#\[Marker\(\s+value: 1 \. 2,\s+\)\]~'; $replacement = "#[Marker(value: 1.2, )]";
+PHP
+FIXER="$tmp/stub-cd-fuses-number" expect "a join that fuses 1 . 2 into the float 1.2 is a violation" 8 "$tmp/num"
+project "$tmp/cmt" Cmt.php "$H"$'$a = new\n    #[Marker(\n        value: 1, /* a  b */\n    )]\n    class {\n        public int $value = 1;\n    };'
+expect "positive (real tool): a multi-line attribute with a block comment is joined and accepted" 0 "$tmp/cmt"
+write_stub stub-cd-changes-comment class_definition <<'PHP'
+$pattern = '~#\[Marker\(\s+value: 1, /\* a  b \*/\s+\)\]~'; $replacement = "#[Marker(value: 1, /* a b */ )]";
+PHP
+FIXER="$tmp/stub-cd-changes-comment" expect "a join that changes whitespace inside a comment is a violation" 8 "$tmp/cmt"
+write_stub stub-cd-squeezes-spaces class_definition <<'PHP'
+$pattern = '~#\[Marker\(\s+value: 1 \. 2,\s+\)\]~'; $replacement = "#[Marker(value: 1. 2, )]";
+PHP
+FIXER="$tmp/stub-cd-squeezes-spaces" expect "a join that changes operator spacing inside the line is a violation (exact, not normalized)" 8 "$tmp/num"
+
 # 4. the expected edit only: an extra change in the same block as the permitted deletion is not suppressed
 write_stub stub-mas-extra method_argument_space <<'PHP'
 $pattern = '~,\n\n(\s*#\[Load\]\n\s*string \$bar)~'; $replacement = ",\n\$1 /* extra */";

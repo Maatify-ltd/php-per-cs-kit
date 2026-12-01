@@ -62,9 +62,72 @@ for c in 'no break?' 'no break maybe'; do
   expect "the independent claim check rejects \"// $c\"" 8 "$tmp/silent"
 done
 project "$tmp/silent2" S.php "$H$(sw 'no break maybe')"; ls2="$(lineof "$tmp/silent2/src/S.php")"; rec S.php "$ls2" 'case 1:' 'no break maybe' > "$tmp/s2.tsv"
-expect "a reviewer-confirmed record authorizes unusual non-question wording even when the fixer is silent" 0 "$tmp/silent2" "$tmp/s2.tsv"
+expect "a record cannot make uncertain wording (maybe) clear" 8 "$tmp/silent2" "$tmp/s2.tsv"
+for u in 'no break, perhaps' 'no break since this might be wanted' "we don't fall through here" 'ربما نترك break هنا'; do
+  project "$tmp/unc" U.php "$H$(sw "$u")"; lu="$(lineof "$tmp/unc/src/U.php")"; rec U.php "$lu" 'case 1:' "$u" > "$tmp/unc.tsv"
+  expect "a record cannot make uncertain or negated wording clear: $u" 8 "$tmp/unc" "$tmp/unc.tsv"
+done
+explicit='no break because the next case continues the same work'
+project "$tmp/explicit" E.php "$H$(sw "$explicit")"; le="$(lineof "$tmp/explicit/src/E.php")"; rec E.php "$le" 'case 1:' "$explicit" > "$tmp/explicit.tsv"
+st=0; (cd "$tmp/explicit" && php "$real" check --rules='{"no_break_comment":true}' --using-cache=no --no-ansi --show-progress=none src) >/dev/null 2>&1 || st=$?
+[[ "$st" == 0 ]] && ok "the upstream fixer is silent on an unusual explicit wording that starts with no break (exit 0)" || bad "the upstream fixer reported the explicit wording (exit $st)"
+expect "the claim check rejects the unusual explicit wording without a record" 8 "$tmp/explicit"
+expect "a record authorizes the unusual explicit wording at a valid position" 0 "$tmp/explicit" "$tmp/explicit.tsv"
 project "$tmp/silent3" S.php "$H$(sw 'no break?')"; ls3="$(lineof "$tmp/silent3/src/S.php")"; rec S.php "$ls3" 'case 1:' 'no break?' > "$tmp/s3.tsv"
 expect "a record cannot make '// no break?' clear" 8 "$tmp/silent3" "$tmp/s3.tsv"
 project "$tmp/final" F.php "$H"$'switch ($value) {\n    case 1:\n        echo 1;\n        break;\n    case 2:\n        echo 2;\n        // Deliberate fall-through\n}'
 expect "a fall-through claim on the final case is a violation even though the fixer reports nothing about it" 8 "$tmp/final"
+
+# scope: only real comments at the top level of a real case body are claims
+project "$tmp/doc" D.php "$H"$'// Explain the fall-through policy in our documentation.
+function documented(): void
+{
+    echo 1;
+}'
+expect "an ordinary documentation comment outside any switch is not a claim" 0 "$tmp/doc"
+project "$tmp/nowdoc" N.php "$H"$'switch ($value) {
+    case 1:
+        $text = <<<'TEXT'
+        // no break
+        TEXT;
+        echo $text;
+        break;
+    case 2:
+        break;
+}'
+expect "a line inside a nowdoc body is data, not a comment" 0 "$tmp/nowdoc"
+project "$tmp/enum" EN.php "$H"$'enum Status: string
+{
+    case Active = 'active';
+    // no break needed for enum cases
+    case Inactive = 'inactive';
+}'
+expect "enum cases are not switch labels and a comment between them is not a claim" 0 "$tmp/enum"
+project "$tmp/hash-bad" H.php "$H$(switch '')"; sed -i.bak 's|^        echo 1;$|        echo 1;\n        # no break?|' "$tmp/hash-bad/src/H.php"; rm -f "$tmp/hash-bad/src/H.php.bak"
+st=0; (cd "$tmp/hash-bad" && php "$real" check --rules='{"no_break_comment":true}' --using-cache=no --no-ansi --show-progress=none src) >/dev/null 2>&1 || st=$?
+[[ "$st" == 0 ]] && ok 'the upstream fixer is silent on "# no break?" (exit 0)' || bad "the upstream fixer reported the hash form (exit $st)"
+expect "a hash comment claim with a question is rejected by the claim check" 8 "$tmp/hash-bad"
+project "$tmp/hash-ok" H2.php "$H$(switch '')"; sed -i.bak 's|^        echo 1;$|        echo 1;\n        # Deliberate fall-through|' "$tmp/hash-ok/src/H2.php"; rm -f "$tmp/hash-ok/src/H2.php.bak"
+expect "a clear hash comment claim at a valid position is accepted" 0 "$tmp/hash-ok"
+project "$tmp/final-reviewed" FR.php "$H"$'switch ($value) {
+    case 1:
+        echo 1;
+        break;
+    case 2:
+        echo 2;
+        // نتعمّد تجاوز break حتى تكمل الحالة التالية.
+}'
+lf="$(grep -n '^    case 2:' "$tmp/final-reviewed/src/FR.php" | cut -d: -f1)"; rec FR.php "$lf" 'case 2:' 'نتعمّد تجاوز break حتى تكمل الحالة التالية.' > "$tmp/fr.tsv"
+expect "a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid)" 8 "$tmp/final-reviewed" "$tmp/fr.tsv"
+project "$tmp/blockc" B.php "$H"$'switch ($value) {
+    case 1:
+        echo 1;
+        /*
+         * no break
+         */
+    case 2:
+        echo 2;
+        break;
+}'
+expect "a fall-through claim in a multi-line block comment is refused as an unsupported form" 8 "$tmp/blockc"
 exit "$failed"
