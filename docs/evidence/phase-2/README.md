@@ -32,6 +32,8 @@ Everywhere it resolved, the tool resolved to `3.95.32`. No conflict with an exis
 
 Raw results: [results-real-install.tsv](results-real-install.tsv) and [raw/](raw/). Every row records the exit status and the first informative line.
 
+**Fail-closed route B.** The route is [b-route.sh](b-route.sh): a failed pre-resolution policy gate stops the case before resolution, and a failed post-installation gate or actual-platform check stops it before any tool run is recorded as a positive result. [b-route-control.sh](b-route-control.sh) proves both with stubs (no Docker): it fails against a mutant that continues after a failed gate. The nine recorded positive B cases passed every gate (exit 0), so the change does not alter them: the evidence was produced at head `b8539d9` and remains valid for the unchanged success path under `DEC-033`, since only the failure path changed. Baseline and route A cases remain diagnostic and report failures without being treated as qualification.
+
 **Route B (9 of 9 combinations per lane).**
 
 | | highest | lowest |
@@ -48,7 +50,7 @@ The one combination in which the tool did not run is native PHP 8.6.0 (exit 1: t
 
 - Where it installs, only the kit is added: for C07, C08, C12 and C14 the lock comparison shows 1 package added and 0 changed, removed or unrelated; for C04, which had no tool, 36 packages were added, all inside the tool's dependency closure.
 - C07 and C08 (declared platform 8.2.0): A with the declared platform fails (exit 2), the unsupported-route control. B installs.
-- **The kit's exact policy is not established through A for any studied consumer.** None of the 9 baselines declares exactly the required fail-closed policy, so the pinned policy gate fails for the baseline and for A (9 of 9 and 6 of 6). That is a baseline limitation. This study did not change a consumer's policy, so A qualifies installation and execution but not the policy contract.
+- **The kit's exact policy is not established through A for any studied consumer.** None of the 9 baselines declares exactly the required fail-closed policy, so the pinned policy gate fails for the baseline and for A (9 of 9 and 6 of 6). That is a baseline limitation. This study did not change a consumer's policy, so A qualifies installation and execution but not the policy contract. A final qualified proof of direct consumption (exact policy, graph, config and tool host) is an explicit prerequisite of Phase 5; route A is optional and is not a currently qualified route.
 - **`composer install` is not a platform check.** C14 on 8.6.0 installs under its declared platform override of 8.4.27, yet `check-platform-reqs` against the actual 8.6.0 fails, for the baseline too, because its own published constraint excludes 8.6.
 - C08's `composer audit` reports 7 advisories on `twig/twig`, already locked in the consumer's own lock: an existing locked-dependency issue, retained as a failing audit and not corrected here.
 

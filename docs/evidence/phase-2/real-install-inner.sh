@@ -84,22 +84,10 @@ for variant in declared highest; do
   fi
 done
 
-# --- route B: an isolated tool root with the kit's exact policy; the consumer is only read.
-#     highest = actual qualified platform; lowest = the kit's technical minimum (8.4.0) with --prefer-lowest.
-for lane in highest lowest; do
-  d="$w/B-$lane"; mkdir -p "$d"; cd "$d" || continue
-  if [[ "$lane" == lowest ]]; then platform='{"php":"8.4.0"}'; extra=(--prefer-lowest); else platform='{}'; extra=(); fi
-  jq -n --argjson policy "$policy" --argjson platform "$platform" \
-    '{name:"study/per-cs-kit-tool-root",description:"Isolated tool root used by the Phase 2 study",license:"proprietary",type:"project",require:{},config:{policy:$policy,platform:$platform}}' > composer.json
-  kit_setup "$d"
-  (cd "$d" && run "B-$lane-policy-before-resolution" "B-$lane.pre" bash -c 'mkdir -p scripts && cp /kit/scripts/verify-dependency-policy.sh scripts/ && bash scripts/verify-dependency-policy.sh policy')
-  if run "B-$lane-require" "B-$lane" composer require maatify/php-per-cs-kit:^1.0 "${extra[@]}" "${cflags[@]}"; then
-    rec "B-$lane-graph-sha256" "$(graph_sha composer.lock)" "$(jq '(.packages + .["packages-dev"]) | length' composer.lock) packages; fixer $(jq -r '[(.packages + .["packages-dev"])[] | select(.name=="friendsofphp/php-cs-fixer") | .version][0]' composer.lock); platform $(composer config platform --json | jq -c .)"
-    gate "B-$lane" "$d"
-    tool_rules "B-$lane" "$d/vendor/bin/php-cs-fixer"
-    [[ "$lane" == highest ]] && tool_ownconfig "B-$lane" "$d/vendor/bin/php-cs-fixer"
-  fi
-done
+# --- route B: an isolated tool root with the kit's exact policy; the consumer is only read. The mandatory gates are
+#     fail-closed (see b-route.sh). highest = actual qualified platform; lowest = the kit's technical minimum 8.4.0.
+source /study/b-route.sh
+for lane in highest lowest; do b_route "$lane" || true; done
 
 tree_after="$(tree_sha)"
 [[ "$tree_before" == "$tree_after" ]] && rec input-tree-after "identical" "$tree_after" || rec input-tree-after "CHANGED" "$tree_after"
