@@ -1,0 +1,10 @@
+PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+Auditing 39 locked package(s)
+If you intend to run Composer without connecting to the internet, run the command again prefixed with COMPOSER_DISABLE_NETWORK=1 to make Composer run in offline mode.
+
+In CurlDownloader.php line 407:
+
+  curl error 28 while downloading https://packagist.org/api/security-advisori
+  es/: Connection timed out after 10004 milliseconds
+
+audit [--no-dev] [-f|--format FORMAT] [--locked] [--abandoned ABANDONED] [--ignore-severity IGNORE-SEVERITY] [--ignore-unreachable]

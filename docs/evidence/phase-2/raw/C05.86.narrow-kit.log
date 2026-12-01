@@ -1,9 +1,7 @@
 Loading composer repositories with package information
-Security advisory data could not be fetched from some repositories (ignored per policy.ignore-unreachable); matches may be incomplete:
-  - curl error 28 while downloading https://packagist.org/api/security-advisories/: Connection timed out after 10004 milliseconds
 Updating dependencies
 Your requirements could not be resolved to an installable set of packages.
 
   Problem 1
-    - Root composer.json requires maatify/php-per-cs-kit 1.0.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
+    - Root composer.json requires maatify/php-per-cs-kit ^1.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
     - maatify/php-per-cs-kit 1.0.0 requires php >=8.4 <8.6 -> your php version (8.6.0) does not satisfy that requirement.

@@ -12,37 +12,36 @@
 
 ## Context
 
-The evidence is in [docs/evidence/phase-2](../evidence/phase-2/README.md): a resolution screen over 21 manifests, and real installs and real tool execution on exact qualified interpreters for a representative set. Findings that decide the questions:
+The evidence is in [docs/evidence/phase-2](../evidence/phase-2/README.md): a resolution screen over 21 manifests, and real installs and real tool execution on exact qualified interpreters for nine consumer and host combinations (six consumers). Findings that decide the questions:
 
 1. **Direct installation cannot serve every consumer.** All 12 studied consumers whose declared minimum is PHP 8.2 fail to resolve the kit at their declared minimum (36 of 36 cases), because the kit requires `php ^8.4`. A real install confirmed the same conflict as a control. A consumer's own minimum cannot change to fit a development tool.
-2. **Where it can be installed, direct installation is clean.** On consumers whose minimum is 8.4 or later, `composer require --dev` added only the kit (0 changed and 0 unrelated packages) and the tool ran. Adding the tool to a graph that did not have it adds the tool's own closure only. A consumer's lowest lane starts using the kit's tool version instead of an older one.
-3. **An isolated tool root works for every profile tested**, including the legacy ones, with its own audit, without touching the consumer, and with the consumer's existing lint config still runnable beside it.
-4. **Baseline defects exist and are not the kit's:** a stale existing lock and a known advisory in a consumer's own lock failed independently of the kit.
-5. **`php-cs-fixer 3.95.32`, the latest release, supports PHP syntax only up to 8.5.** It refuses to run on 8.6 although Composer resolves it there. The same installed tool, executed by a separate 8.5.13 interpreter, checked the source of a consumer whose runtime was 8.6.0.
-6. The exact and the range constraint on the tool produced the same resolution today for all 11 consumers that already require it.
+2. **Where direct installation works, it adds only the tool** for the consumers that resolved (4 of the 6 representatives, on supported 8.4 and 8.5 hosts). It is not proven for every consumer: one consumer's locked `php-cs-fixer/shim` older than the kit's tool floor blocks the minimal transition, and none of the studied consumers declares the kit's exact dependency policy, so route A does not establish that policy contract. `composer install` also does not establish platform compatibility (a consumer installed on 8.6.0 under an overridden platform, while its own constraint excludes 8.6).
+3. **An isolated tool root installed on 9 of 9 combinations in both lanes**, with the kit's exact policy verified before resolution, the policy gate and audit passing after installation, and `check-platform-reqs` passing on the actual interpreter. The installed tool ran in 8 of 9 combinations in each lane; native PHP 8.6.0 refuses (1 of 9). The consumer's source, manifest and lock were unchanged, and its existing lint config, selected explicitly, gave the same result as the baseline's own tool.
+4. **Baseline defects exist and are not the kit's:** a stale existing lock and a known advisory in a consumer's own lock failed independently of the kit and are reported as such.
+5. **`php-cs-fixer 3.95.32`, the latest release, supports PHP syntax only up to 8.5.** It refuses to run on 8.6 although Composer resolves it there. A separately installed copy of the same tool version, executed by an 8.5.13 interpreter, checked the source of a consumer whose constraint admits 8.6. That is a consumer integration observation, not native 8.6 execution and not support for 8.6-only syntax.
+6. The exact and the range constraint on the tool produced the same resolution today for all 11 consumers that already require it. That is not proof of equivalence for future releases.
 
 ## Proposed decision
 
-- **Distribution.** Route B, an isolated tool root (for example `tools/per-cs-kit/`), is the supported route for every consumer. Route A (`require-dev`) is optional for a consumer whose declared minimum PHP is 8.4 or later and whose graph resolves with it. Neither route allows a shared mutable executable, `--ignore-platform-reqs`, forced upgrades of unrelated dependencies, or a change of the consumer's public minimum.
-- **Kit constraint.** `require.php` stays `^8.4` (technical compatibility, as `DEC-004` set it) **until the Owner decides the 8.6 question below**. The constraint is a requirement of the tool, not a statement about what consumers support.
-- **Base tool constraint.** The exact pin `3.95.32` is **not** adopted as the published constraint. The study did not show patch-specific behavior that would justify it under Composer Package Standard §17. Proposed: `friendsofphp/php-cs-fixer` as a compatible range whose lower bound is the qualified baseline `3.95.32`, so the kit's CI lowest lane qualifies exactly that version and its highest lane the latest. `3.95.32` remains the qualification baseline for Phase 3. An exact pin is reconsidered only if Phase 3 shows that a workaround depends on a patch-specific behavior, and then with its removal condition recorded, not a rerun of this study for every patch.
+- **Distribution.** Route B, an isolated tool root with the kit's exact dependency policy (for example `tools/per-cs-kit/`), is the primary route for every consumer. Route A (`require-dev`) is optional, and only where the consumer's declared minimum PHP, its resolved graph, its policy and config, and the tool host permit it. Neither route allows a shared mutable executable, `--ignore-platform-reqs`, forced upgrades of unrelated dependencies, or a change of the consumer's public minimum.
+- **Kit constraint.** `require.php` stays `^8.4` (technical compatibility, as `DEC-004` set it) **until the Owner decides the release boundary below**. The constraint is a requirement of the tool, not a statement about what consumers support.
+- **Base tool constraint.** The exact pin `3.95.32` is **not** adopted as the published constraint. The study did not show patch-specific behavior that would justify it under Composer Package Standard §17. Proposed, provisionally: `friendsofphp/php-cs-fixer` as a compatible range whose lower bound is the qualified baseline `3.95.32` (`^3.95.32`), so the kit's CI lowest lane qualifies exactly that version and its highest lane the latest, with requalification of the composed behavior. `3.95.32` is the experiment and qualification baseline. A narrower constraint is justified only if Phase 3 documents a patch-specific requirement, with its removal condition.
 
-## PHP 8.6 and the release contract (open for the Owner)
+## PHP 8.6 and the release boundary (open for the Owner)
 
-A release with `require.php` `^8.4` is qualified under CI Workflow Standard §7 on every admitted Stable minor, 8.6 included. A foundation-level 8.6 job and a refusal to run on 8.6 do not qualify it, and the standards are not modified. Options with their evidence:
+A release with `require.php` `^8.4` is qualified under CI Workflow Standard §7 on every admitted Stable minor, 8.6 included, and the latest admitted minor cannot be exempted. A foundation-level 8.6 job and a refusal to run on 8.6 do not qualify it, and the standards are not modified. A tool executed on an 8.5 interpreter over a project that runs on 8.6 is a useful consumer integration route; it is not a native 8.6 qualification and is not presented to the Owner as an exemption.
 
-1. **Separate tool host (recommended to prototype).** The tool runs under a qualified 8.5-or-later interpreter that is separate from the consumer's runtime, over source up to PHP 8.5 syntax. Demonstrated end to end for an 8.6 consumer (consumer runtime 8.6.0, tool executed by 8.5.13, exit 0). It needs route B, a kit-owned way to select the tool interpreter (Phase 4), and the Lead's and Owner's acceptance that this satisfies §7 and `DEC-062`, with the stated limit that source using newer-than-8.5 syntax cannot be checked.
-2. **Wait for a tool release that supports 8.6.** No release does today. No unsupported mode is used as a routine workaround: it warns that code may be modified wrongly, and two clean files prove nothing.
-3. **Narrow the kit-only constraint** to `>=8.4 <8.6` while the kit is unpublished. Composer then refuses the kit on 8.6.0 at install time (exit 2). This changes the kit's own manifest, never a consumer's, and needs an explicit Owner decision with its impact: route A on an 8.6 lane cannot install the kit, route B is unaffected.
+1. **Hold the release (recommended).** Continue experimental Phase 3 work on qualified 8.5, and do not release while 8.6 is admitted and unverified. The hold ends when native 8.6 compatibility is actually qualified, for example by a tool release that supports it.
+2. **Narrower unpublished kit-only constraint** `>=8.4 <8.6`, only if a timely first release requires it, with qualified 8.4 and 8.5 tool execution. Composer then refuses the kit on 8.6.0 at install time (exit 2). Consumers whose runtime is 8.6 use route B when their source syntax is supported. This changes the kit's own manifest, never a consumer's contract, uses no unsupported-version mode, and is **not** an 8.6 qualification. It needs an explicit Owner decision, and a later widening is a new reviewed change.
 
-No release candidate or Stable release can be qualified while 8.6 is admitted and unverified under §7. Phase 2 and 3 progress is experimental and is not release readiness.
+Neither option uses the unsupported-version mode as a routine workaround: it warns that code may be modified wrongly, and clean results on two files prove nothing.
 
 ## Open for the Owner
 
-- Approve route B as primary and route A as optional, or route B only.
-- Approve the compatible-range constraint with `3.95.32` as the lower bound, or require an exact pin with a documented reason.
-- Choose how to resolve 8.6 before release: option 1, 2 or 3.
+- Approve route B as primary and route A as optional on the conditions above, or route B only.
+- Approve the provisional compatible range `^3.95.32`, or require an exact pin with a documented reason.
+- Choose the release boundary: option 1 or option 2.
 
 ## Consequences
 
-Phase 3 compares workaround strategies on top of `3.95.32` and designs the tool-interpreter selection if option 1 is chosen. Phase 5 repeats this study as an external Consumer Harness against the implemented kit. No code, tag, release, or consumer adoption follows from this record.
+Phase 3 compares workaround strategies on top of `3.95.32` and continues on qualified 8.5. Phase 5 repeats this study as an external Consumer Harness against the implemented kit. No code, tag, release, or consumer adoption follows from this record.

@@ -11,4 +11,4 @@ Recorded 2026-12-01. Raw outputs: [raw/](raw/).
 | `friendsofphp/php-cs-fixer` | `v3.95.32` (latest at study time); source commit `c12acc751f4039935429057f1fadf0e5f62601c1` |
 | Consumer inputs | read-only copies; neutral IDs; each input's `composer.json` SHA-256 is in the `input_manifest_sha256` column of [results-resolution-annotated.tsv](results-resolution-annotated.tsv) |
 
-Docker tags are mutable, so the image IDs above identify the exact filesystems used. Package repository state is a snapshot of 2026-12-01 and was served from a shared Composer cache, which only caches downloads.
+The R2 evidence was produced with these study images (built from [study-image/Dockerfile](study-image/Dockerfile); the stock 8.6.0 image lacks mbstring, which the Dockerfile adds). Docker tags are mutable, so the image IDs above identify the exact filesystems used. Package repository state is a snapshot of 2026-12-01 and was served from a shared Composer cache, which only caches downloads.

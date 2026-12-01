@@ -1,0 +1,2 @@
+FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+FAIL: Composer effective policy differs from the required policy: {"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}

@@ -1,4 +1,4 @@
-You are running PHP CS Fixer on PHP 8.5.13, but the minimum PHP version supported by your project in composer.json is PHP 8.4. Executing PHP CS Fixer on newer PHP versions may introduce syntax or features not yet availab
+You are running PHP CS Fixer on PHP 8.5.13, but the minimum PHP version supported by your project in composer.json is PHP 8.4. Executing PHP CS Fixer on newer PHP versions may introduce syntax or features not yet available in PHP 8.4, which could cause issues under that version. It is recommended to run PHP CS Fixer on PHP 8.4, to fit your project specifics.
 If you need help while solving warnings, ask at https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/discussions/, we will help you!
 
 PHP CS Fixer 3.95.32 Adalbertus by Fabien Potencier, Dariusz Ruminski and contributors.
@@ -8,4 +8,4 @@ Running analysis on 7 cores with 10 files per process.
 Paths from configuration have been overridden by paths provided as command arguments.
 Rules from configuration have been overridden by rules provided as command argument.
 
-Found 0 of 132 files that can be fixed in 1.225 seconds, 136.00 MB memory used
+Found 0 of 132 files that can be fixed in 1.657 seconds, 136.00 MB memory used

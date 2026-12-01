@@ -6,8 +6,7 @@ Updating dependencies
 Your requirements could not be resolved to an installable set of packages.
 
   Problem 1
-    - Root composer.json requires maatify/php-per-cs-kit 1.0.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
+    - Root composer.json requires maatify/php-per-cs-kit ^1.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
     - maatify/php-per-cs-kit 1.0.0 requires friendsofphp/php-cs-fixer 3.95.32 -> found friendsofphp/php-cs-fixer[v3.95.32] but these were not loaded, likely because it conflicts with another require.
-
 
 Installation failed, reverting ./composer.json and ./composer.lock to their original content.

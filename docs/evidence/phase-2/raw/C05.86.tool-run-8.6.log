@@ -1,6 +1,6 @@
-You are running PHP CS Fixer on PHP 8.6.0, but the minimum PHP version supported by your project in composer.json is PHP 8.4. Executing PHP CS Fixer on newer PHP versions may introduce syntax or features not yet availabl
+You are running PHP CS Fixer on PHP 8.6.0, but the minimum PHP version supported by your project in composer.json is PHP 8.4. Executing PHP CS Fixer on newer PHP versions may introduce syntax or features not yet available in PHP 8.4, which could cause issues under that version. It is recommended to run PHP CS Fixer on PHP 8.4, to fit your project specifics.
 If you need help while solving warnings, ask at https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/discussions/, we will help you!
 
 PHP CS Fixer 3.95.32 Adalbertus by Fabien Potencier, Dariusz Ruminski and contributors.
 PHP runtime: 8.6.0
-PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Config::setUnsupportedPhpVersionAllowed(true)` to allow executions on unsupported PHP versions. Such execution may be unstab
+PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Config::setUnsupportedPhpVersionAllowed(true)` to allow executions on unsupported PHP versions. Such execution may be unstable and you may experience code modified in a wrong way.

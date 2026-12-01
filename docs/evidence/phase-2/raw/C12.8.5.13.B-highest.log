@@ -1,0 +1,60 @@
+./composer.json has been updated
+Running composer update maatify/php-per-cs-kit
+Loading composer repositories with package information
+Updating dependencies
+Lock file operations: 39 installs, 0 updates, 0 removals
+  - Locking clue/ndjson-react (v1.3.0)
+  - Locking composer/pcre (3.4.0)
+  - Locking composer/semver (3.6.0)
+  - Locking composer/xdebug-handler (3.1.0)
+  - Locking ergebnis/agent-detector (2.2.0)
+  - Locking evenement/evenement (v3.0.2)
+  - Locking fidry/cpu-core-counter (1.4.1)
+  - Locking friendsofphp/php-cs-fixer (v3.95.32)
+  - Locking maatify/php-per-cs-kit (1.0.0)
+  - Locking psr/container (2.0.2)
+  - Locking psr/event-dispatcher (1.0.0)
+  - Locking psr/log (3.0.2)
+  - Locking react/cache (v1.2.0)
+  - Locking react/child-process (v0.6.7)
+  - Locking react/dns (v1.14.0)
+  - Locking react/event-loop (v1.6.0)
+  - Locking react/promise (v3.3.0)
+  - Locking react/socket (v1.17.0)
+  - Locking react/stream (v1.4.0)
+  - Locking sebastian/diff (9.0.1)
+  - Locking symfony/console (v8.2.0)
+  - Locking symfony/event-dispatcher (v8.2.0)
+  - Locking symfony/event-dispatcher-contracts (v3.8.1)
+  - Locking symfony/filesystem (v8.2.0)
+  - Locking symfony/finder (v8.2.0)
+  - Locking symfony/options-resolver (v8.2.0)
+  - Locking symfony/polyfill-ctype (v1.37.0)
+  - Locking symfony/polyfill-intl-grapheme (v1.43.3)
+  - Locking symfony/polyfill-intl-normalizer (v1.43.0)
+  - Locking symfony/polyfill-mbstring (v1.43.3)
+  - Locking symfony/polyfill-php80 (v1.43.0)
+  - Locking symfony/polyfill-php81 (v1.38.1)
+  - Locking symfony/polyfill-php84 (v1.43.0)
+  - Locking symfony/polyfill-php85 (v1.44.0)
+  - Locking symfony/process (v8.2.0)
+  - Locking symfony/service-contracts (v3.8.1)
+  - Locking symfony/stopwatch (v8.2.0)
+  - Locking symfony/string (v8.2.0)
+Writing lock file
+Installing dependencies from lock file (including require-dev)
+Package operations: 39 installs, 0 updates, 0 removals
+  - Installing react/event-loop (v1.6.0): Extracting archive
+  - Installing evenement/evenement (v3.0.2): Extracting archive
+  - Installing react/stream (v1.4.0): Extracting archive
+  - Installing clue/ndjson-react (v1.3.0): Extracting archive
+  - Installing composer/semver (3.6.0): Extracting archive
+  - Installing psr/log (3.0.2): Extracting archive
+  - Installing composer/pcre (3.4.0): Extracting archive
+  - Installing composer/xdebug-handler (3.1.0): Extracting archive
+  - Installing ergebnis/agent-detector (2.2.0): Extracting archive
+  - Installing fidry/cpu-core-counter (1.4.1): Extracting archive
+  - Installing psr/container (2.0.2): Extracting archive
+  - Installing symfony/service-contracts (v3.8.1): Extracting archive
+  - Installing symfony/stopwatch (v8.2.0): Extracting archive
+  - Installing symfony/process (v8.2.0): Extracting archive

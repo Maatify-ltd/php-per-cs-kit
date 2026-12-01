@@ -1,9 +1,9 @@
 consumer	step	result	detail
-C05	consumer-runtime-8.6.0-install-from-own-lock	exit 4	own lock, no ignore-platform switch
-C05	consumer-runtime-8.6.0-resolved-install	exit 0	fresh resolution after a stale existing lock
+C05	consumer-8.6.0-install-from-own-lock	exit 4	own lock, no ignore-platform switch
+C05	consumer-8.6.0-fresh-resolution-after-failed-lock	exit 0	baseline condition: the existing lock does not install
 C05	consumer-source-php-l-8.6.0	exit 0	every src file parses on 8.6.0
-C05	tool-root-install-on-8.6.0	exit 0	Composer resolves and installs the tool on 8.6.0
-C05	tool-execution-on-8.6.0	exit 1	supports PHP syntax only up to PHP 8.5
-C05	tool-root-install-on-8.5.13	exit 0	separate tool host
-C05	tool-execution-on-8.5.13-over-8.6-consumer	exit 0	Found 0 of 132 files that can be fixed in 1.225 seconds, 136.00 MB memory used
-C05	narrowed-kit-constraint-on-8.6.0	exit 2	 - maatify/php-per-cs-kit 1.0.0 requires php >=8.4 <8.6 -> your php version (8.6.0) does not satisfy that requirement.
+C05	tool-root-install-on-8.6.0	exit 0	Composer is satisfied
+C05	tool-execution-on-8.6.0	exit 1	refuses: syntax support ends at PHP 8.5
+C05	tool-root-install-on-8.5.13	exit 0	separate tool root on a separate interpreter
+C05	tool-execution-on-8.5.13-over-the-8.6-consumer-source	exit 0	separately installed same version; not native 8.6 execution
+C05	narrowed-kit-constraint-on-8.6.0	exit 2	Composer refuses the kit at install time

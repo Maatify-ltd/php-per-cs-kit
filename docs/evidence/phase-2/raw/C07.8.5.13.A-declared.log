@@ -6,8 +6,7 @@ Updating dependencies
 Your requirements could not be resolved to an installable set of packages.
 
   Problem 1
-    - Root composer.json requires maatify/php-per-cs-kit 1.0.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
+    - Root composer.json requires maatify/php-per-cs-kit ^1.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
     - maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.13) does not satisfy that requirement.
-
 
 Installation failed, reverting ./composer.json and ./composer.lock to their original content.
