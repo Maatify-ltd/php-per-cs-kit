@@ -18,7 +18,7 @@ Run every CI gate in CI order on the PHP minor on `PATH`:
 composer verify:local
 ```
 
-Exit status `0` means every CI gate passed. The script refuses to start, changing nothing, when `composer.lock` or `vendor/` already exists, and it removes only the files that run created. `bash scripts/verify-local.sh --lowest` runs the lowest-dependency lane. `bash scripts/verify-local.sh --without-lint` runs every gate except the workflow lint, prints `REDUCED RUN` and exits `3`, so it cannot be mistaken for full parity. Each CI gate has its own command:
+Exit status `0` means every CI gate passed. The script never modifies your checkout: the dependency lane runs in a disposable workspace with its own Composer home, so `composer.json`, `composer.lock` and `vendor/` are only read, and a global Composer platform setting cannot change the resolution. It still refuses to start when `composer.lock` or `vendor/` already exists. `bash scripts/verify-local.sh --lowest` runs the lowest-dependency lane. `bash scripts/verify-local.sh --without-lint` runs every gate except the workflow lint, prints `REDUCED RUN` and exits `3`, so it cannot be mistaken for full parity. Each CI gate has its own command:
 
 | CI gate | Local command |
 | --- | --- |
@@ -29,11 +29,10 @@ Exit status `0` means every CI gate passed. The script refuses to start, changin
 | Whitespace (committed tree, index, working tree and untracked files) | `composer whitespace` |
 | Negative and positive controls of the dependency gate | `composer test:gates` |
 | Regression controls of the local scripts | `composer test:local-scripts` |
+| Dependency lane controls with a disposable specimen | `composer test:lanes` |
 | Manifest validity | `composer validate --strict` |
 | Dependency policy before resolution | `composer verify:policy` |
-| Resolution without a committed lock file | `composer update --prefer-stable` (add `--prefer-lowest` for the lowest run) |
-| Platform requirements | `composer check-platform-reqs` |
-| Dependency audit (also re-checks the policy and the installed set) | `composer verify:audit` |
+| Dependency lanes: resolve, real platform requirements and audit, in a disposable workspace | `composer verify:lane -- highest` (latest compatible on the actual PHP platform) and `composer verify:lane -- lowest` (lowest bounds on the declared minimum platform 8.4.0) |
 
 There is no test suite or source code yet, so there are no unit or integration requirements at this stage. The first PHP source introduces its test, static-analysis and style requirements together with the standards that govern them.
 
@@ -49,4 +48,4 @@ Do not open a public issue for a vulnerability; follow [SECURITY.md](SECURITY.md
 
 ## `composer.lock` policy
 
-This package is a library: `composer.lock` is not committed and is ignored. CI resolves dependencies fresh, and verification scripts create and remove the lock file themselves.
+This package is a library: `composer.lock` is not committed and is ignored. CI and the local flow resolve dependencies fresh in a disposable workspace, so no lock file is created in the checkout.

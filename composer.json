@@ -34,7 +34,9 @@
     "test:gates": "bash scripts/tests/test-verification-gates.sh",
     "whitespace": "bash scripts/check-whitespace.sh",
     "verify:local": "bash scripts/verify-local.sh",
-    "test:local-scripts": "bash scripts/tests/test-local-scripts.sh"
+    "test:local-scripts": "bash scripts/tests/test-local-scripts.sh",
+    "verify:lane": "bash scripts/verify-dependency-lane.sh",
+    "test:lanes": "bash scripts/tests/test-dependency-lanes.sh"
   },
   "config": {
     "optimize-autoloader": true,

@@ -11,8 +11,9 @@ set -euo pipefail
 # explicit "REDUCED RUN" notice, so it can never be mistaken for the full gate. Exit status 0 means every CI gate
 # passed.
 #
-# Safety: composer.lock and vendor/ are disposable. If either already exists, this script refuses to start and
-# changes nothing, so developer state is never deleted. It removes only the files this run created.
+# Safety: this script never modifies the checkout. The dependency lane runs in a disposable workspace with its own
+# Composer home, so composer.json, composer.lock and vendor/ of the checkout are only read. It still refuses to
+# start when composer.lock or vendor/ already exists, so a local resolution is never confused with the lane.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 lowest=0 lint=1
@@ -38,11 +39,8 @@ if [[ -e composer.lock || -L composer.lock || -e vendor || -L vendor ]]; then
   exit 1
 fi
 
-created=1
-manifest_backup="$(mktemp "${TMPDIR:-/tmp}/php-per-cs-kit-composer.XXXXXXXX")"
-cp composer.json "$manifest_backup"
-# Remove only what this run created and restore composer.json, which the highest-dependency lane edits temporarily.
-trap '((created)) && rm -rf -- "$root/composer.lock" "$root/vendor"; cp "$manifest_backup" "$root/composer.json"; rm -f "$manifest_backup"' EXIT
+# The dependency lane runs in a disposable workspace, so this checkout is never modified and no composer.lock or
+# vendor/ is created in it.
 minor="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
 
 step() { printf '\n== %s\n' "$1"; }
@@ -58,18 +56,11 @@ echo 'PASS: none tracked'
 step 'Whitespace'; bash scripts/check-whitespace.sh
 step 'Gate controls'; bash scripts/tests/test-verification-gates.sh
 step 'Local script controls'; bash scripts/tests/test-local-scripts.sh
+step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
 step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
-step 'Resolve'
-flags=(--prefer-stable --no-progress)
-if ((lowest)); then
-  flags+=(--prefer-lowest) # against the declared technical minimum platform (config.platform.php)
-else
-  composer config --unset platform.php # the effective actual PHP platform; composer.json is restored on exit
-fi
-composer update "${flags[@]}"
-step 'Platform requirements'; composer check-platform-reqs
-step 'Dependency audit'; bash scripts/verify-dependency-policy.sh audit
+step 'Dependency lane (resolve, platform requirements, audit)'
+bash scripts/verify-dependency-lane.sh "$( ((lowest)) && echo lowest || echo highest)"
 
 if ((lint)); then
   printf '\nAll CI gates passed locally on PHP %s (%s dependencies).\n' "$minor" "$( ((lowest)) && echo lowest || echo highest)"

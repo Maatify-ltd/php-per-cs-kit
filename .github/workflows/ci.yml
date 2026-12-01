@@ -69,6 +69,8 @@ jobs:
         run: composer test:gates
       - name: Regression controls for the local scripts
         run: composer test:local-scripts
+      - name: Dependency lane controls with a disposable specimen
+        run: composer test:lanes
 
   compat:
     name: Compat PHP ${{ matrix.php }} (${{ matrix.dependencies }})
@@ -94,26 +96,10 @@ jobs:
         run: composer validate --strict
       - name: Dependency policy is exact before resolution
         run: composer verify:policy
-      - name: Resolve dependencies (no committed lock file)
+      - name: Resolve, check platform and audit the ${{ matrix.dependencies }} lane in a disposable workspace
         env:
           DEPENDENCIES: ${{ matrix.dependencies }}
-        run: |
-          set -euo pipefail
-          flags=(--prefer-stable --no-progress)
-          if [[ "$DEPENDENCIES" == lowest ]]; then
-            # Resolve against the declared technical minimum platform (config.platform.php) with the lowest bounds.
-            flags+=(--prefer-lowest)
-          else
-            # Resolve against the effective actual PHP platform of this lane, so config.platform.php cannot mask
-            # newer compatible dependencies (CI Workflow Standard section 6). The change is limited to this
-            # ephemeral CI workspace.
-            composer config --unset platform.php
-          fi
-          composer update "${flags[@]}"
-      - name: Platform requirements (nothing ignored)
-        run: composer check-platform-reqs
-      - name: Composer dependency audit
-        run: composer verify:audit
+        run: bash scripts/verify-dependency-lane.sh "$DEPENDENCIES"
 
   ci-gate:
     name: CI gate

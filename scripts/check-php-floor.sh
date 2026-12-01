@@ -21,10 +21,17 @@ standard="$root/docs/php-engineering-standards/standards/php/PHP_RUNTIME_SECURIT
 [[ -f "$standard" ]] || { echo "Pinned PHP Runtime Security Standard is missing: $standard" >&2; exit 1; }
 standard_version="$(sed -n 's/^- \*\*Standard Version:\*\* `\([0-9][0-9.]*\)`$/\1/p' "$standard" | head -n 1)"
 [[ -n "$standard_version" ]] || { echo 'Cannot read the pinned security standard version' >&2; exit 1; }
-snapshot="std-php-runtime-security $standard_version (blob $(git hash-object --no-filters "$standard" 2>/dev/null || echo unknown))"
+blob="$(git hash-object --no-filters "$standard" 2>/dev/null)" && [[ "$blob" =~ ^[0-9a-f]{40}$ ]] \
+  || { echo 'Cannot establish the identity (git blob) of the pinned security standard; refusing to qualify' >&2; exit 1; }
+snapshot="std-php-runtime-security $standard_version (blob $blob)"
 
-# Table rows look like: | 8.4 | 8.4.28 | 8.4.0 through 8.4.27 |
-floor_version="$(sed -n "s/^| $minor | \([0-9]\{1,2\}\.[0-9]\{1,2\}\.[0-9]\{1,3\}\) |.*/\1/p" "$standard" | head -n 1)"
+# The canonical floor table must be present and readable. Rows look like: | 8.4 | 8.4.28 | 8.4.0 through 8.4.27 |
+# A missing or malformed table must never be read as "no floor for any minor".
+grep -qF '## 2. Canonical PHP Security Patch Floors' "$standard" \
+  || { echo 'The pinned security standard has no canonical floor section; refusing to qualify' >&2; exit 1; }
+rows="$(sed -n 's/^| \(8\.[0-9]\{1,2\}\) | \(8\.[0-9]\{1,2\}\.[0-9]\{1,3\}\) |.*/\1 \2/p' "$standard")"
+[[ -n "$rows" ]] || { echo 'The pinned security standard has no readable floor rows; refusing to qualify' >&2; exit 1; }
+floor_version="$(awk -v minor="$minor" '$1 == minor { print $2; exit }' <<<"$rows")"
 
 actual="$(php -r 'echo PHP_VERSION;')"
 version_id="$(php -r 'echo PHP_VERSION_ID;')"
@@ -50,9 +57,19 @@ if [[ -n "$floor_version" ]]; then
   echo "PASS: PHP $actual meets the canonical $minor floor $floor_version"
 else
   evidence="$root/docs/evidence/php-$minor-security-evidence.md"
-  if [[ ! -f "$evidence" ]] || ! grep -Eq "^- \*\*Verified interpreter versions:\*\*.*\`$actual\`" "$evidence"; then
-    echo "PHP $minor has no canonical floor in the pinned standard and docs/evidence/php-$minor-security-evidence.md does not record official security evidence for the exact interpreter $actual" >&2
+  [[ -f "$evidence" ]] || { echo "PHP $minor has no canonical floor in the pinned standard and $evidence does not exist" >&2; exit 1; }
+  # Exact, literal match of the interpreter against the recorded tokens; nothing is interpreted as a pattern.
+  verified="$(grep -F -- '- **Verified interpreter versions:**' "$evidence" | head -n 1 | grep -o '`[^`]*`' | tr -d '`' || true)"
+  if ! grep -Fxq -- "$actual" <<<"$verified"; then
+    echo "PHP $minor has no canonical floor and docs/evidence/php-$minor-security-evidence.md does not list the exact interpreter $actual as verified (listed: ${verified//$'\n'/ })" >&2
     exit 1
   fi
-  echo "PASS: PHP $actual is a stable $minor patch with no canonical floor; official evidence recorded in docs/evidence/php-$minor-security-evidence.md"
+  source_line="$(grep -F -- '- **Official source:**' "$evidence" | head -n 1 || true)"
+  facts_line="$(grep -F -- '- **Facts observed:**' "$evidence" | head -n 1 || true)"
+  [[ -n "$source_line" && -n "$facts_line" ]] || { echo "The evidence record lacks its official source or observed facts" >&2; exit 1; }
+  evidence_blob="$(git hash-object --no-filters "$evidence" 2>/dev/null)" || { echo 'Cannot establish the identity of the evidence record' >&2; exit 1; }
+  echo "Branch security basis: evidence record docs/evidence/php-$minor-security-evidence.md (blob $evidence_blob)"
+  echo "  ${source_line#- }"
+  echo "  ${facts_line#- }"
+  echo "PASS: PHP $actual is a stable $minor patch with no canonical floor; its exact version is verified in the recorded official evidence"
 fi
