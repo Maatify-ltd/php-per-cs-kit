@@ -5,14 +5,15 @@ set -euo pipefail
 #
 #   verify-local.sh [--lowest] [--without-lint]
 #
-# Full parity requires: PHP 8.4.28+ (or 8.5.13+, 8.6) with mbstring/json/tokenizer/ctype, Composer 2.10+, jq, git,
+# Full parity requires: PHP 8.4, 8.5 or 8.6 at or above the canonical security floor, with mbstring/json/tokenizer/ctype, Composer 2.10+, jq, git,
 # bash, and actionlint 1.7.12 (https://github.com/rhysd/actionlint/releases/tag/v1.7.12). A missing prerequisite
 # fails the run. `--without-lint` runs everything except the workflow lint and ends with exit status 3 and an
 # explicit "REDUCED RUN" notice, so it can never be mistaken for the full gate. Exit status 0 means every CI gate
 # passed.
 #
-# Safety: composer.lock and vendor/ are disposable. If either already exists, this script refuses to start and
-# changes nothing, so developer state is never deleted. It removes only the files this run created.
+# Safety: this script never modifies the checkout. The dependency lane runs in a disposable workspace with its own
+# Composer home, so composer.json, composer.lock and vendor/ of the checkout are only read. It still refuses to
+# start when composer.lock or vendor/ already exists, so a local resolution is never confused with the lane.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 lowest=0 lint=1
@@ -38,8 +39,8 @@ if [[ -e composer.lock || -L composer.lock || -e vendor || -L vendor ]]; then
   exit 1
 fi
 
-created=1
-trap '((created)) && rm -rf -- "$root/composer.lock" "$root/vendor"' EXIT
+# The dependency lane runs in a disposable workspace, so this checkout is never modified and no composer.lock or
+# vendor/ is created in it.
 minor="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
 
 step() { printf '\n== %s\n' "$1"; }
@@ -55,14 +56,11 @@ echo 'PASS: none tracked'
 step 'Whitespace'; bash scripts/check-whitespace.sh
 step 'Gate controls'; bash scripts/tests/test-verification-gates.sh
 step 'Local script controls'; bash scripts/tests/test-local-scripts.sh
+step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
 step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
-step 'Resolve'
-flags=(--prefer-stable --no-progress)
-((lowest)) && flags+=(--prefer-lowest)
-composer update "${flags[@]}"
-step 'Platform requirements'; composer check-platform-reqs
-step 'Dependency audit'; bash scripts/verify-dependency-policy.sh audit
+step 'Dependency lane (resolve, platform requirements, audit)'
+bash scripts/verify-dependency-lane.sh "$( ((lowest)) && echo lowest || echo highest)"
 
 if ((lint)); then
   printf '\nAll CI gates passed locally on PHP %s (%s dependencies).\n' "$minor" "$( ((lowest)) && echo lowest || echo highest)"

@@ -19,7 +19,12 @@ new_repo() { # new_repo <name> [full]: a committed clean copy of the scripts
   local dir="$workspace/$1"
   mkdir -p "$dir/scripts"
   cp "$root"/scripts/*.sh "$dir/scripts/"
-  if [[ "${2:-}" == full ]]; then mkdir -p "$dir/scripts/tests" "$dir/.github/workflows"; cp "$root/composer.json" "$dir/"; fi
+  if [[ "${2:-}" == full ]]; then
+    # Everything the gates before the whitespace check read, so a run reaches the gate a case means to exercise.
+    mkdir -p "$dir/scripts/tests" "$dir/.github/workflows" "$dir/docs"
+    cp "$root/composer.json" "$dir/"
+    cp -R "$root/docs/php-engineering-standards" "$root/docs/evidence" "$dir/docs/"
+  fi
   git -C "$dir" init -q
   git -C "$dir" config user.email t@example.invalid
   git -C "$dir" config user.name t
@@ -79,9 +84,64 @@ done
 # An early gate failure leaves no disposable state behind and claims no success
 d="$(new_repo local-early-failure full)"; printf 'x \n' > "$d/bad.txt"; git -C "$d" add bad.txt; git -C "$d" commit -q -m bad
 status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?
-if [[ "$status" != 0 && "$status" != 3 && ! -e "$d/composer.lock" && ! -e "$d/vendor" ]] && ! grep -q 'passed' "$d.out"; then
-  ok 'an early failure fails the run, leaves nothing, and claims no success'
+if [[ "$status" != 0 && "$status" != 3 && ! -e "$d/composer.lock" && ! -e "$d/vendor" ]] && git -C "$d" diff --quiet -- composer.json \
+  && grep -q 'FAIL (committed tree)' "$d.out" && ! grep -q 'Composer validate' "$d.out" && ! grep -q 'passed' "$d.out"; then
+  ok 'an early whitespace failure stops at that gate, leaves nothing, and claims no success'
 else bad "early failure handled wrongly (status $status)"; cat "$d.out" >&2; fi
+
+# The PHP qualification reads the floors from the pinned standard and fails closed. A stub php reports a version.
+stubphp="$workspace/stubphp"; mkdir -p "$stubphp"
+cat > "$stubphp/php" <<'STUB'
+#!/usr/bin/env bash
+v="$STUB_PHP_VERSION"; IFS=. read -r a b c <<<"${v%%[!0-9.]*}"
+case "$2" in
+  'echo PHP_VERSION;') printf '%s' "$v" ;;
+  'echo PHP_VERSION_ID;') printf '%s' "$((a * 10000 + b * 100 + c))" ;;
+  'echo PHP_SAPI;') printf cli ;;
+  'echo PHP_ZTS;') ;;
+esac
+STUB
+chmod +x "$stubphp/php"
+floor_case() { # floor_case <minor> <version> <expected: pass|fail>
+  local d="$workspace/floor-$1-$2" status=0
+  mkdir -p "$d/scripts" "$d/docs"
+  cp "$root/scripts/check-php-floor.sh" "$d/scripts/"
+  cp -R "$root/docs/php-engineering-standards" "$d/docs/"; cp -R "$root/docs/evidence" "$d/docs/"
+  PATH="$stubphp:$PATH" STUB_PHP_VERSION="$2" bash "$d/scripts/check-php-floor.sh" "$1" >"$d.out" 2>&1 || status=$?
+  if [[ "$3" == pass && "$status" == 0 ]] || [[ "$3" == fail && "$status" != 0 ]]; then ok "PHP $2 on minor $1 -> $3"
+  else bad "PHP $2 on minor $1 expected $3 (status $status)"; cat "$d.out" >&2; fi
+}
+floor_case 8.4 8.4.27 fail; floor_case 8.4 8.4.28 pass; floor_case 8.5 8.5.12 fail; floor_case 8.5 8.5.13 pass
+floor_case 8.5 8.5.14 pass; floor_case 8.4 8.5.13 fail; floor_case 8.6 8.6.0 pass; floor_case 8.6 8.6.1 fail
+floor_case 8.5 8.5.13RC1 fail
+
+# Mutated fixtures: the exact-token match, the readable table, and the snapshot identity all fail closed.
+floor_mutation() { # floor_mutation <label> <minor> <version> <sed script on which file> <file> <expected>
+  local label="$1" minor="$2" version="$3" file="$4" script="$5" expected="$6" status=0
+  local d="$workspace/floor-mut-$label"
+  mkdir -p "$d/scripts" "$d/docs"
+  cp "$root/scripts/check-php-floor.sh" "$d/scripts/"
+  cp -R "$root/docs/php-engineering-standards" "$d/docs/"; cp -R "$root/docs/evidence" "$d/docs/"
+  sed -i.bak "$script" "$d/$file" && rm -f "$d/$file.bak"
+  PATH="$stubphp:$PATH" STUB_PHP_VERSION="$version" bash "$d/scripts/check-php-floor.sh" "$minor" >"$d.out" 2>&1 || status=$?
+  if [[ "$expected" == pass && "$status" == 0 ]] || [[ "$expected" == fail && "$status" != 0 ]]; then ok "$label -> $expected"
+  else bad "$label expected $expected (status $status)"; cat "$d.out" >&2; fi
+}
+evidence=docs/evidence/php-8.6-security-evidence.md
+standard=docs/php-engineering-standards/standards/php/PHP_RUNTIME_SECURITY_STANDARD.md
+floor_mutation 'evidence lists 8x6x0 instead of 8.6.0 (regex lookalike)' 8.6 8.6.0 $evidence 's/`8\.6\.0`/`8x6x0`/' fail
+floor_mutation 'evidence lists 8.6.0 among several versions' 8.6 8.6.0 $evidence 's/`8\.6\.0`/`8.6.0`, `8.6.1`/' pass
+floor_mutation 'evidence lists only a prefix 8.6.00' 8.6 8.6.0 $evidence 's/`8\.6\.0`/`8.6.00`/' fail
+floor_mutation 'evidence lacks its official source' 8.6 8.6.0 $evidence '/Official source/d' fail
+floor_mutation 'floor section removed from the standard' 8.5 8.5.13 $standard 's/## 2\. Canonical PHP Security Patch Floors/## 2. Other/' fail
+floor_mutation 'floor rows removed from the standard' 8.5 8.5.13 $standard '/^| 8\.[0-9]* | 8\./d' fail
+floor_mutation 'floor raised in the pinned standard is enforced' 8.5 8.5.13 $standard 's/^| 8\.5 | 8\.5\.13 |/| 8.5 | 8.5.14 |/' fail
+
+# The security-policy identity is required: a Git that cannot hash the pinned standard cannot qualify.
+nogit="$workspace/nogit"; mkdir -p "$nogit"; printf '#!/usr/bin/env bash\nexit 1\n' > "$nogit/git"; chmod +x "$nogit/git"
+d="$workspace/floor-nogit"; mkdir -p "$d/scripts" "$d/docs"; cp "$root/scripts/check-php-floor.sh" "$d/scripts/"; cp -R "$root/docs/php-engineering-standards" "$root/docs/evidence" "$d/docs/"
+status=0; PATH="$nogit:$stubphp:$PATH" STUB_PHP_VERSION=8.5.13 bash "$d/scripts/check-php-floor.sh" 8.5 >"$d.out" 2>&1 || status=$?
+if [[ "$status" != 0 ]] && grep -q 'Cannot establish the identity' "$d.out"; then ok 'an unobtainable policy identity fails instead of passing as unknown'; else bad "unobtainable policy identity passed (status $status)"; cat "$d.out" >&2; fi
 
 # A missing actionlint fails the full run; a reduced run is never reported as full parity
 farm="$workspace/bin"; mkdir -p "$farm"

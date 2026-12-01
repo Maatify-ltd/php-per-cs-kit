@@ -2,12 +2,12 @@
 
 - **Decision ID:** `DEC-002`
 - **Title:** Selective pinned adoption of the Maatify engineering standards
-- **Status:** `ACTIVE`
+- **Status:** `SUPERSEDED`
 - **Date:** `2026-12-01`
 - **Decision Authority:** The Project Owner [approved Roadmap R1.1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7293428286), whose Phase 1 adopts the central standards at `18dec6dd08b9dfb46cc51873b70e66a61d6541b5`. The Owner [directed Phase 1 to start](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7294208347) on 2026-12-01 after the adoption and freeze consequences were disclosed. This record becomes effective when its pull request is merged with the Owner's explicit authorization.
 - **Scope / Concern:** The local Selective Pinned Adoption for the standalone `maatify/php-per-cs-kit` package at `/`.
 - **Supersedes:** —
-- **Superseded By:** —
+- **Superseded By:** [`DEC-004`](./DEC-004-standards-upgrade-to-028ae94.md)
 - **Canonical Contract / Current Owner:** [STANDARDS_MANIFEST.md](../php-engineering-standards/STANDARDS_MANIFEST.md) owns the pin inventory. The pinned [Standards Adoption Standard](../php-engineering-standards/standards/STANDARDS_ADOPTION_STANDARD_AR.md) owns the adoption mechanism.
 
 ## Context

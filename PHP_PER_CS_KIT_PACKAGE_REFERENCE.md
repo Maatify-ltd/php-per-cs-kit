@@ -4,7 +4,7 @@ Status: development placeholder. The package has no public or runtime API, no re
 
 ## Planned contract
 
-The kit will expose one composed, non-mutating command that verifies PHP source against PHP-FIG PER Coding Style 3.1 (central decision DEC-062 of the pinned standards). Its public command surface, exit codes, and supported PHP range are defined here when they are implemented and not before.
+The kit will expose one composed, non-mutating command that verifies PHP source against PHP-FIG PER Coding Style 3.1 (see the [Roadmap](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1) for the planned scope). Its public command surface, exit codes, and supported PHP range are defined here when they are implemented and not before.
 
 ## Release verification profile
 

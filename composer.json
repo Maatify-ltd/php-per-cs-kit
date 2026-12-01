@@ -23,7 +23,7 @@
     "security": "https://github.com/Maatify-ltd/php-per-cs-kit/security/policy"
   },
   "require": {
-    "php": ">=8.4.28 <8.5.0 || >=8.5.13 <9.0.0"
+    "php": "^8.4"
   },
   "scripts": {
     "verify:policy": "bash scripts/verify-dependency-policy.sh policy",
@@ -34,13 +34,15 @@
     "test:gates": "bash scripts/tests/test-verification-gates.sh",
     "whitespace": "bash scripts/check-whitespace.sh",
     "verify:local": "bash scripts/verify-local.sh",
-    "test:local-scripts": "bash scripts/tests/test-local-scripts.sh"
+    "test:local-scripts": "bash scripts/tests/test-local-scripts.sh",
+    "verify:lane": "bash scripts/verify-dependency-lane.sh",
+    "test:lanes": "bash scripts/tests/test-dependency-lanes.sh"
   },
   "config": {
     "optimize-autoloader": true,
     "sort-packages": true,
     "platform": {
-      "php": "8.4.28"
+      "php": "8.4.0"
     },
     "policy": {
       "advisories": {
