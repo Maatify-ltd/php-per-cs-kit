@@ -5,6 +5,6 @@ M3-clear-comment-plus-missing-comment-in-same-switch	reject	ok	FALSE-NEGATIVE	ok
 M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	ok	ok	ok
 M5-several-false-positives-only	accept	FALSE-POSITIVE	ok	ok
 M6-fp-pattern-with-two-blank-lines	reject	ok	FALSE-NEGATIVE	ok
-M7-fall-through-comment-on-the-final-case	reject	ok	FALSE-NEGATIVE	FALSE-NEGATIVE
+M7-fall-through-comment-on-the-final-case	reject	ok	FALSE-NEGATIVE	ok
 M8-question-comment-is-not-clear	reject	ok	FALSE-NEGATIVE	ok
 M9-comment-not-adjacent-to-the-case-boundary	reject	ok	FALSE-NEGATIVE	ok

@@ -19,7 +19,9 @@ for entry in "${rules[@]}"; do
   for dir in "$@"; do
     [[ -d "$dir/src" ]] || continue
     n="$(find "$dir/src" -name '*.php' | wc -l | tr -d ' ')"; scanned=$((scanned + n))
-    out="$(cd "$dir" && php "$fixer" check --rules="$json" --using-cache=no --no-ansi --show-progress=none --diff --format=txt src 2>&1 || true)"
+    st=0; out="$(cd "$dir" && php "$fixer" check --rules="$json" --using-cache=no --no-ansi --show-progress=none --diff --format=txt src 2>&1)" || st=$?
+    # exit 0 (clean) and exit 8 (violations) are the only results; anything else is an error and stops the count
+    if [[ "$st" != 0 && "$st" != 8 ]]; then echo "tool status $st on $rule in $(basename "$dir"): $(head -c 300 <<<"$out")" >&2; exit 1; fi
     f="$(grep -cE '^ *[0-9]+\) ' <<<"$out" || true)"; b="$(grep -cE '^@@ ' <<<"$out" || true)"
     flagged=$((flagged + f)); blocks=$((blocks + b))
   done

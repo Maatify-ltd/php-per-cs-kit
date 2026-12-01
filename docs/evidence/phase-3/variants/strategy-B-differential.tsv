@@ -5,7 +5,7 @@ strategy-B-differential	fall-through-reviewed	5.2	accept	0	correct
 strategy-B-differential	fall-through-quoted-question	5.2	reject	8	correct
 strategy-B-differential	fall-through-arabic	5.2	accept	0	correct
 strategy-B-differential	fall-through-arabic-question	5.2	reject	8	correct
-strategy-B-differential	fall-through-final-case	5.2	reject	0	FALSE-NEGATIVE
+strategy-B-differential	fall-through-final-case	5.2	reject	8	correct
 strategy-B-differential	array-yield-from-valid	11	accept	0	correct
 strategy-B-differential	array-yield-from-invalid	11	reject	0	FALSE-NEGATIVE
 strategy-B-differential	fall-through-no-break-example	5.2	accept	0	correct

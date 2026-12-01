@@ -1,0 +1,82 @@
+## operational-controls
+PASS: the project is byte-identical after a pass run (exit 0)
+PASS: the project is byte-identical after a fail run (exit 8)
+PASS: no cache or tool file is left in the project
+PASS: a conforming project exits 0
+PASS: a project with a violation exits 8
+PASS: classification output is identical across working directories and TMPDIR
+PASS: a project path with spaces is handled
+PASS: a tool crash fails closed (exit 2)
+PASS: a tool that refuses the PHP version fails closed (exit 2)
+PASS: a lint error reported by the tool fails closed (exit 2)
+PASS: a tool configuration error fails closed (exit 2)
+PASS: a tool killed by a signal fails closed (exit 2)
+PASS: a missing tool binary fails closed (exit 2)
+PASS: a project without src fails closed (exit 2)
+PASS: a source file with a syntax error fails closed (exit 2)
+exit=0
+## traversal-controls
+PASS: a violation in the LAST file is reported after a suppressed block in an earlier file (exit 8)
+PASS: a violation in the FIRST file is reported when a later file only has a permitted pattern (exit 8)
+PASS: a violation in the middle file is reported (exit 8)
+PASS: several files with only permitted patterns are accepted (exit 0)
+PASS: an unreadable source file is an error (exit 2)
+PASS: a symbolic link inside src is refused (exit 2)
+PASS: a src directory that is a symbolic link is refused (exit 2)
+PASS: a file added by the tool is an error (exit 2)
+PASS: a file removed by the tool is an error (exit 2)
+PASS: a comparison failure on the other-rules copy is an error, not a style violation (exit 2)
+PASS: a diff failure on a rule lane is an error (exit 2)
+exit=0
+## review-controls
+PASS: an unusual comment without a record is a violation (exit 8)
+PASS: the record bound to file, case label line, label text and comment is accepted (exit 0)
+PASS: a stale record (the case label moved by one line) is rejected (exit 8)
+PASS: a record for another file is rejected (exit 8)
+PASS: a record with different comment text is rejected (exit 8)
+PASS: a record with a different label text is rejected (exit 8)
+PASS: one record does not authorize an unreviewed second comment with the same label text (exit 8)
+PASS: a record per occurrence authorizes both (exit 0)
+PASS: a record naming the OUTER case label does not authorize an inner-switch comment (exit 8)
+PASS: a record naming the inner owning label is accepted (exit 0)
+PASS: a duplicate record is an error (exit 2)
+PASS: a record with three fields is an error (exit 2)
+PASS: a record with a non-numeric line is an error (exit 2)
+PASS: a question is not made clear by a record: Does this continue? (exit 8)
+PASS: a question is not made clear by a record: Does this continue？ (exit 8)
+PASS: a question is not made clear by a record: هل نكمل؟ (exit 8)
+PASS: a question is not made clear by a record: "Continue" (exit 8)
+PASS: a question is not made clear by a record: Does this continue?! (exit 8)
+PASS: a question is not made clear by a record: Does this continue? (yes) (exit 8)
+PASS: a question is not made clear by a record: Does this continue?” (exit 8)
+PASS: the upstream fixer is silent on "// no break?" (exit 0)
+PASS: the independent claim check rejects "// no break?" (exit 8)
+PASS: the upstream fixer is silent on "// no break maybe" (exit 0)
+PASS: the independent claim check rejects "// no break maybe" (exit 8)
+PASS: a reviewer-confirmed record authorizes unusual non-question wording even when the fixer is silent (exit 0)
+PASS: a record cannot make '// no break?' clear (exit 8)
+PASS: a fall-through claim on the final case is a violation even though the fixer reports nothing about it (exit 8)
+exit=0
+## structure-controls
+PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
+PASS: a deleted blank line before #[ OUTSIDE a parameter list (class members) is a violation (exit 8)
+PASS: positive (real tool): the multi-line anonymous-class attribute is accepted (exit 0)
+PASS: a joined attribute on a NAMED class (not an anonymous class) is a violation (exit 8)
+PASS: a join that changes a string literal (spaces inside quotes) is a violation (exit 8)
+PASS: the same join that keeps the string literal is accepted (exit 0)
+PASS: an extra change in the same block as the permitted deletion is a violation (exit 8)
+PASS: a project configuration that disables a rule does not hide a violation (exit 8)
+exit=0
+## traversal-controls against the R0 script (RED)
+FAIL: a violation in the LAST file is reported after a suppressed block in an earlier file: expected exit 8, got 0
+PASS: a violation in the FIRST file is reported when a later file only has a permitted pattern (exit 8)
+FAIL: a violation in the middle file is reported: expected exit 8, got 0
+PASS: several files with only permitted patterns are accepted (exit 0)
+FAIL: an unreadable source file is an error: expected exit 2, got 1
+FAIL: a symbolic link inside src is refused: expected exit 2, got 0
+FAIL: a src directory that is a symbolic link is refused: expected exit 2, got 0
+FAIL: a file added by the tool is an error: expected exit 2, got 8
+FAIL: a file removed by the tool is an error: expected exit 2, got 8
+FAIL: a comparison failure on the other-rules copy is an error, not a style violation: expected exit 2, got 8
+FAIL: a diff failure on a rule lane is an error: expected exit 2, got 0
+CTL-DONE

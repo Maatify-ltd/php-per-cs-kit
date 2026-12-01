@@ -23,14 +23,16 @@ jq -r 'to_entries[] | [.key, .value.rule, (if .value.passes then "accept" else "
   jq -j --arg id "$id" '.[$id].source' "$work/fixtures.json" > "$file"
   status=0
   if [[ -n "${MATRIX_COMMAND:-}" ]]; then # a composed command that takes the project directory (it contains src/)
-    jq -r --arg id "$id" '.[$id] | select(.review != null) | [("per-cs-fixture-" + $id + ".php"), .review.case, .review.comment] | @tsv' "$work/fixtures.json" > "$work/review.tsv"
+    jq -r --arg id "$id" '.[$id] | select(.review != null) | [("per-cs-fixture-" + $id + ".php"), (.review.line | tostring), .review.case, .review.comment] | @tsv' "$work/fixtures.json" > "$work/review.tsv"
     "$MATRIX_COMMAND" "$work" "$work/review.tsv" > "$work/out.log" 2>&1 || status=$?
   else
     (cd "$work" && php "$fixer" check --rules="$rules" --using-cache=no --no-ansi --show-progress=none "$@" src) > "$work/out.log" 2>&1 || status=$?
   fi
   rm -f "$file"
-  if [[ -n "${MATRIX_COMMAND:-}" && "$status" != 0 && "$status" != 8 ]]; then verdict=ERROR
+  # Only exit 8 is a style violation (php-cs-fixer `check`, and differential-b.sh). Any other non-zero status is an
+  # operational, lint or configuration error and is reported as ERROR with its raw status, never as a verdict.
+  if [[ "$status" != 0 && "$status" != 8 ]]; then verdict=ERROR
   elif [[ "$expected" == accept ]]; then [[ "$status" == 0 ]] && verdict=correct || verdict=FALSE-POSITIVE
-  else if [[ "$status" == 8 || "$status" == 1 ]]; then verdict=correct; else verdict=FALSE-NEGATIVE; fi; fi
+  else [[ "$status" == 8 ]] && verdict=correct || verdict=FALSE-NEGATIVE; fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$label" "$id" "$rule" "$expected" "$status" "$verdict"
 done

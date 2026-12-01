@@ -16,7 +16,7 @@ run() { # run <rules-json> <probe-file> -> exit status
   (cd "$work" && php "$fixer" check --rules="$1" --using-cache=no --no-ansi --show-progress=none src) > /dev/null 2>&1 || s=$?
   echo "$s"
 }
-printf 'probe\texpected\tpreset\tno_break_comment_off\tclass_definition_off\tmethod_argument_space_off\tdisplaced_by\n'
+printf 'probe\texpected\tpreset\tno_break_comment_off\tclass_definition_off\tmethod_argument_space_off\tdisplaced_by\tstrategy_B_exit\tstrategy_B_verdict\n'
 for probe in "$here"/probes/*.php; do
   name="$(basename "$probe" .php)"; expected="$(cat "${probe%.php}.expect")"
   base="$(run '@PER-CS3x0' "$probe")"
@@ -24,11 +24,16 @@ for probe in "$here"/probes/*.php; do
   b="$(run '{"@PER-CS3x0":true,"class_definition":false}' "$probe")"
   c="$(run '{"@PER-CS3x0":true,"method_argument_space":false}' "$probe")"
   displaced=""
-  if [[ "$expected" == reject && "$base" != 0 ]]; then
+  # only exit 8 is a style violation; any other non-zero preset status is an error and stops the study
+  for code in "$base" "$a" "$b" "$c"; do [[ "$code" == 0 || "$code" == 8 ]] || { echo "unexpected tool status $code on probe $name" >&2; exit 1; }; done
+  if [[ "$expected" == reject && "$base" == 8 ]]; then
     [[ "$a" == 0 ]] && displaced="$displaced no_break_comment"
     [[ "$b" == 0 ]] && displaced="$displaced class_definition"
     [[ "$c" == 0 ]] && displaced="$displaced method_argument_space"
   fi
   displaced="${displaced# }"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$expected" "$base" "$a" "$b" "$c" "${displaced:-none}"
+  mkdir -p "$work/bproj/src"; rm -f "$work/bproj/src/"*; cp "$probe" "$work/bproj/src/probe.php"
+  sb=0; PHP_CS_FIXER="$fixer" "$here/differential-b.sh" "$work/bproj" >/dev/null 2>&1 || sb=$?
+  if [[ "$sb" != 0 && "$sb" != 8 ]]; then bv="ERROR"; elif [[ "$expected" == accept ]]; then [[ "$sb" == 0 ]] && bv=ok || bv=FALSE-POSITIVE; else [[ "$sb" == 8 ]] && bv=ok || bv=FALSE-NEGATIVE; fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$expected" "$base" "$a" "$b" "$c" "${displaced:-none}" "$sb" "$bv"
 done

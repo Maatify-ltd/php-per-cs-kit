@@ -1,17 +1,17 @@
-probe	expected	preset	no_break_comment_off	class_definition_off	method_argument_space_off	displaced_by
-cd-invalid-anonymous-keyword-spacing	reject	8	8	0	8	class_definition
-cd-invalid-anonymous-space-before-parenthesis	reject	8	8	0	8	class_definition
-cd-invalid-first-item-same-line	reject	8	8	0	8	class_definition
-cd-invalid-keyword-spacing	reject	8	8	8	8	none
-cd-invalid-two-per-line	reject	8	8	0	8	class_definition
-cd-valid-anonymous-args	accept	0	0	0	0	none
-cd-valid-extends-implements	accept	0	0	0	0	none
-cd-valid-multiline-implements	accept	0	0	0	0	none
-mas-invalid-declaration-spacing	reject	8	8	8	0	method_argument_space
-mas-invalid-multiple-spaces-after-comma	reject	8	8	8	0	method_argument_space
-mas-invalid-no-space-after-comma	reject	8	8	8	0	method_argument_space
-mas-invalid-partly-multiline-call	reject	8	8	8	0	method_argument_space
-mas-invalid-space-before-comma	reject	8	8	8	0	method_argument_space
-mas-valid-call	accept	0	0	0	0	none
-mas-valid-multiline-call	accept	0	0	0	0	none
-mas-valid-param-attribute-standalone	accept	0	0	0	0	none
+probe	expected	preset	no_break_comment_off	class_definition_off	method_argument_space_off	displaced_by	strategy_B_exit	strategy_B_verdict
+cd-invalid-anonymous-keyword-spacing	reject	8	8	0	8	class_definition	8	ok
+cd-invalid-anonymous-space-before-parenthesis	reject	8	8	0	8	class_definition	8	ok
+cd-invalid-first-item-same-line	reject	8	8	0	8	class_definition	8	ok
+cd-invalid-keyword-spacing	reject	8	8	8	8	none	8	ok
+cd-invalid-two-per-line	reject	8	8	0	8	class_definition	8	ok
+cd-valid-anonymous-args	accept	0	0	0	0	none	0	ok
+cd-valid-extends-implements	accept	0	0	0	0	none	0	ok
+cd-valid-multiline-implements	accept	0	0	0	0	none	0	ok
+mas-invalid-declaration-spacing	reject	8	8	8	0	method_argument_space	8	ok
+mas-invalid-multiple-spaces-after-comma	reject	8	8	8	0	method_argument_space	8	ok
+mas-invalid-no-space-after-comma	reject	8	8	8	0	method_argument_space	8	ok
+mas-invalid-partly-multiline-call	reject	8	8	8	0	method_argument_space	8	ok
+mas-invalid-space-before-comma	reject	8	8	8	0	method_argument_space	8	ok
+mas-valid-call	accept	0	0	0	0	none	0	ok
+mas-valid-multiline-call	accept	0	0	0	0	none	0	ok
+mas-valid-param-attribute-standalone	accept	0	0	0	0	none	0	ok
