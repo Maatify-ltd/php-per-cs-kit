@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Phase 3 prior-art evidence: reads the donor checkers at their EXACT source commits into a scratch directory and
-# verifies every blob. The donors are only read: nothing is written to a donor repository, nothing is copied into this
-# repository, and the kit does not depend on any donor. Local clones are used where the commit exists; the one missing
-# locally is read through the GitHub API.
+# Phase 3 prior-art evidence: reads the donor checkers at their EXACT source commits into a scratch directory. Blobs are
+# verified ONLY for the six files that carry an expected blob below (the checkers and the php-slug and php-persistence
+# tests named by the Lead); every other file is read at the exact commit without an independent blob expectation, and the
+# php-rate-limiter fixture list is checked only by its expected count (33 fixtures and 1 test file). The donors are only
+# read: nothing is written to a donor repository, nothing is copied into this repository, and the kit does not depend on any
+# donor. Local clones are used where the commit exists; a commit missing locally is read through the GitHub API (the
+# organization is php-rate-limiter under Maatify and the others under Maatify-ltd); a failure of that path is an error.
 #
 #   fetch-donors.sh <destination directory> [parent directory of the local clones]
 dest="$1" clones="${2:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../.." && pwd -P)}"
@@ -14,7 +17,8 @@ get() { # get <repo> <sha> <path> <expected blob or '-'>
   mkdir -p "$(dirname "$file")"
   if git -C "$clones/$repo" cat-file -e "$sha" 2>/dev/null; then git -C "$clones/$repo" show "$sha:$path" > "$file"
   else
-    local slug="Maatify/$repo"; [[ "$repo" == php-slug || "$repo" == php-persistence || "$repo" == php-eligibility ]] && slug="Maatify-ltd/$repo"
+    # organizations as the donors' sources are published: php-rate-limiter under Maatify, the others under Maatify-ltd
+    local slug="Maatify-ltd/$repo"; [[ "$repo" == php-rate-limiter ]] && slug="Maatify/$repo"
     gh api "repos/$slug/contents/$path?ref=$sha" --jq .content | base64 -D > "$file" 2>/dev/null || gh api "repos/$slug/contents/$path?ref=$sha" --jq .content | base64 -d > "$file"
   fi
   if [[ "$blob" != - ]]; then [[ "$(git hash-object "$file")" == "$blob" ]] || { echo "BLOB MISMATCH $repo/$path" >&2; exit 1; }; fi
@@ -37,9 +41,10 @@ get php-rate-limiter "$RL" scripts/ci/check-per-cs-31-delta.php 351f655ebbd20502
 get php-rate-limiter "$RL" docs/decisions/DEC-002_PER_CODING_STYLE_VERIFICATION_CORRECTION.md -
 get php-rate-limiter "$RL" .php-cs-fixer.dist.php -
 # php-rate-limiter also carries the delta checker's own fixtures (valid and invalid, stored as .php.txt) and its PHPUnit test
-while IFS= read -r path; do
-  get php-rate-limiter "$RL" "$path" -
-done < <(gh api "repos/Maatify/php-rate-limiter/git/trees/$RL?recursive=1" --jq '.tree[].path' | grep -E '^tests/(Fixtures/PerCs31Delta/.+\.php\.txt|Unit/Tooling/PerCs31DeltaVerifierTest\.php)$')
+gh api "repos/Maatify/php-rate-limiter/git/trees/$RL?recursive=1" --jq '.tree[].path' > "$dest/.rl-tree" || { echo "cannot list the php-rate-limiter tree" >&2; exit 1; }
+grep -E '^tests/(Fixtures/PerCs31Delta/.+\.php\.txt|Unit/Tooling/PerCs31DeltaVerifierTest\.php)$' "$dest/.rl-tree" > "$dest/.rl-files" || { echo "no php-rate-limiter fixture found" >&2; exit 1; }
+[[ "$(wc -l < "$dest/.rl-files" | tr -d ' ')" == 34 ]] || { echo "expected 33 fixtures and 1 test file for php-rate-limiter" >&2; exit 1; }
+while IFS= read -r path; do get php-rate-limiter "$RL" "$path" -; done < "$dest/.rl-files"
 EL=a257b4c9ddc5e35d685eafb5a03b25fe75c26638
 get php-eligibility "$EL" tools/php-style-supplement.php -
 get php-eligibility "$EL" tests/Unit/PhpStyleSupplementTest.php -

@@ -1,0 +1,170 @@
+index	donor_expected	kit_verdict	record_label_present	comment_first_line
+0	accept	reject	-	No break: continue to the next case.
+1	accept	accept	-	Deliberate fall-through.
+2	reject	unresolved	-	Deliberate fall-through.
+3	reject	unresolved	-	Deliberate fall-through.
+4	reject	unresolved	-	Deliberate fall-through.
+5	reject	unresolved	-	Deliberate fall-through.
+6	reject	unresolved	-	Deliberate fall-through.
+7	reject	unresolved	-	Deliberate fall-through.
+8	reject	unresolved	-	Deliberate fall-through.
+9	accept	unresolved	-	Deliberate fall-through.
+10	accept	unresolved	-	Deliberate fall-through.
+11	reject	unresolved	-	Do not enter the next case.
+12	reject	unresolved	-	Deliberate fall-through.
+13	reject	unresolved	-	Deliberate fall-through.
+14	reject	unresolved	-	Deliberate fall-through.
+15	reject	unresolved	-	Deliberate fall-through.
+16	reject	unresolved	-	Deliberate fall-through.
+17	reject	unresolved	-	Deliberate fall-through.
+18	reject	unresolved	-	Deliberate fall-through.
+19	reject	unresolved	-	Deliberate fall-through.
+20	reject	unresolved	-	Deliberate fall-through.
+21	reject	unresolved	-	Deliberate fall-through.
+22	reject	unresolved	-	Deliberate fall-through.
+23	reject	unresolved	-	Deliberate fall-through.
+24	reject	unresolved	-	Deliberate fall-through.
+25	reject	unresolved	-	Deliberate fall-through.
+26	reject	unresolved	-	Deliberate fall-through.
+27	reject	unresolved	-	Deliberate fall-through.
+28	reject	unresolved	-	Deliberate fall-through.
+29	reject	unresolved	-	Deliberate fall-through.
+30	reject	unresolved	-	Deliberate fall-through.
+31	reject	unresolved	-	Deliberate fall-through.
+32	reject	unresolved	-	Deliberate fall-through.
+33	reject	unresolved	-	Deliberate fall-through.
+34	reject	unresolved	-	Deliberate fall-through.
+35	reject	unresolved	-	Deliberate fall-through.
+36	reject	unresolved	-	Deliberate fall-through.
+37	reject	unresolved	-	Deliberate fall-through.
+38	reject	unresolved	-	Deliberate fall-through.
+39	reject	unresolved	-	Deliberate fall-through.
+40	accept	unresolved	-	Deliberate fall-through.
+41	accept	unresolved	-	Deliberate fall-through.
+42	accept	unresolved	-	Deliberate fall-through.
+43	reject	unresolved	-	Deliberate fall-through.
+44	reject	unresolved	-	Deliberate fall-through.
+45	reject	unresolved	-	Deliberate fall-through.
+46	reject	unresolved	-	Deliberate fall-through.
+47	reject	unresolved	-	Deliberate fall-through.
+48	reject	unresolved	-	Deliberate fall-through.
+49	accept	unresolved	-	Deliberate fall-through.
+50	reject	unresolved	-	Deliberate fall-through.
+51	reject	unresolved	-	Deliberate fall-through.
+52	reject	unresolved	-	Deliberate fall-through.
+53	reject	unresolved	-	Deliberate fall-through.
+54	reject	unresolved	-	Deliberate fall-through.
+55	accept	unresolved	-	Deliberate fall-through.
+56	reject	unresolved	-	Deliberate fall-through.
+57	accept	unresolved	-	Deliberate fall-through.
+58	accept	unresolved	-	Deliberate fall-through.
+59	accept	unresolved	-	Deliberate fall-through.
+60	reject	unresolved	-	Deliberate fall-through.
+61	reject	unresolved	-	Deliberate fall-through.
+62	reject	unresolved	-	Deliberate fall-through.
+63	reject	unresolved	-	Deliberate fall-through.
+64	reject	unresolved	-	Deliberate fall-through.
+65	accept	unresolved	-	Deliberate fall-through.
+66	accept	unresolved	-	Deliberate fall-through.
+67	accept	unresolved	-	Deliberate fall-through.
+68	accept	unresolved	-	Deliberate fall-through.
+69	reject	unresolved	-	Deliberate fall-through.
+70	reject	unresolved	-	Deliberate fall-through.
+71	reject	unresolved	-	Deliberate fall-through.
+72	reject	unresolved	-	Deliberate fall-through.
+73	reject	unresolved	-	Deliberate fall-through.
+74	reject	unresolved	-	Deliberate fall-through.
+75	reject	unresolved	-	Deliberate fall-through.
+76	reject	unresolved	-	Deliberate fall-through.
+77	accept	accept	-	Deliberate fall-through.
+78	reject	unresolved	-	Deliberate fall-through.
+79	accept	unresolved	-	Deliberate fall-through.
+80	accept	unresolved	-	Deliberate fall-through.
+81	accept	unresolved	-	Deliberate fall-through.
+82	accept	unresolved	-	Deliberate fall-through.
+83	accept	unresolved	-	Deliberate fall-through.
+84	accept	unresolved	-	Deliberate fall-through.
+85	accept	unresolved	-	Deliberate fall-through.
+86	accept	unresolved	-	Deliberate fall-through.
+87	accept	unresolved	-	Deliberate fall-through.
+88	accept	unresolved	-	Deliberate fall-through.
+89	reject	unresolved	-	Deliberate fall-through.
+90	accept	unresolved	-	Deliberate fall-through.
+91	reject	unresolved	-	Deliberate fall-through.
+92	reject	unresolved	-	Deliberate fall-through.
+93	reject	unresolved	-	Deliberate fall-through.
+94	reject	unresolved	-	Deliberate fall-through.
+95	reject	unresolved	-	Deliberate fall-through.
+96	reject	unresolved	-	Deliberate fall-through.
+97	accept	unresolved	-	Deliberate fall-through.
+98	reject	unresolved	-	Deliberate fall-through.
+99	reject	unresolved	-	Deliberate fall-through.
+100	reject	unresolved	-	Deliberate fall-through.
+101	reject	unresolved	-	Deliberate fall-through.
+102	accept	unresolved	-	Deliberate fall-through.
+103	accept	unresolved	-	Deliberate fall-through.
+104	accept	unresolved	-	Deliberate fall-through.
+105	accept	unresolved	-	Deliberate fall-through.
+106	accept	unresolved	-	Deliberate fall-through.
+107	accept	accept	-	Deliberate fall-through.
+108	reject	unresolved	-	Deliberate fall-through.
+109	reject	unresolved	-	Deliberate fall-through.
+110	reject	unresolved	-	Deliberate fall-through.
+111	reject	unresolved	-	Deliberate fall-through.
+112	reject	unresolved	-	Deliberate fall-through.
+113	reject	unresolved	-	Deliberate fall-through.
+114	reject	unresolved	-	Deliberate fall-through.
+115	accept	unresolved	-	Deliberate fall-through.
+116	accept	unresolved	-	Deliberate fall-through.
+117	accept	unresolved	-	Deliberate fall-through.
+118	accept	unresolved	-	Deliberate fall-through.
+119	accept	accept	-	Deliberate fall-through.
+120	reject	unresolved	-	Deliberate fall-through.
+121	reject	unresolved	-	Deliberate fall-through.
+122	accept	unresolved	-	Deliberate fall-through.
+123	accept	accept	-	Deliberate fall-through.
+124	accept	accept	-	Deliberate fall-through.
+125	accept	unresolved	-	Deliberate fall-through.
+126	accept	unresolved	-	Deliberate fall-through.
+127	accept	unresolved	-	Deliberate fall-through.
+128	accept	unresolved	-	Deliberate fall-through.
+129	accept	unresolved	-	Deliberate fall-through.
+130	accept	accept	-	Deliberate fall-through.
+131	reject	unresolved	-	Deliberate fall-through.
+132	reject	unresolved	-	Deliberate fall-through.
+133	reject	unresolved	-	Deliberate fall-through.
+134	accept	unresolved	-	Deliberate fall-through.
+135	accept	accept	-	Deliberate fall-through.
+136	reject	unresolved	-	Deliberate fall-through.
+137	reject	unresolved	-	Deliberate fall-through.
+138	reject	unresolved	-	Deliberate fall-through.
+139	reject	unresolved	-	Deliberate fall-through.
+140	accept	accept	-	Deliberate fall-through.
+141	reject	unresolved	-	Deliberate fall-through.
+142	reject	unresolved	-	Deliberate fall-through.
+143	reject	unresolved	-	Deliberate fall-through.
+144	accept	accept	-	Deliberate fall-through.
+145	accept	accept	-	Which report contains the total?
+146	accept	unresolved	-	Deliberate fall-through.
+147	reject	unresolved	-	Deliberate fall-through.
+148	accept	unresolved	-	Deliberate fall-through.
+149	accept	accept	case 1:	No break here; the next case handles the result.
+150	accept	reject	-	We intentionally omit the break so the following case executes.
+151	reject	reject	-	No break: the next case must not execute.
+152	reject	reject	-	No break: do not enter the next case.
+153	reject	reject	-	No break: maybe use the next case.
+154	reject	reject	-	Fall through to prevent the next case from running.
+155	reject	reject	-	We intentionally omit the break so the next case is skipped.
+156	reject	reject	-	No break: the next case handles the result.
+157	accept	accept	case 1:	No break: the next case handles the result.
+158	reject	unresolved	case 1:	No break: the next case must not execute.
+159	reject	reject	case 1:	No break: do not enter the next case.
+160	reject	reject	case 1:	No break: maybe use the next case.
+161	reject	unresolved	case 1:	We intentionally omit the break so the next case is skipped.
+162	reject	unresolved	case 1:	Fall through to prevent the next case from running.
+163	accept	accept	case 1:	The break is left out on purpose so the next case handles the “?”
+164	accept	accept	case 1:	نتعمّد تجاوز break حتى تكمل الحالة التال�
+165	reject	reject	case 1:	"Does this case continue?"
+166	reject	reject	case 1:	هل نترك break لكي تنتقل الحالة التالية؟
+167	reject	reject	case 2:	The break is left out on purpose so the next case handles the “?”
+168	reject	reject	case 1:	The break is left out on purpose so the next case handles the “?”

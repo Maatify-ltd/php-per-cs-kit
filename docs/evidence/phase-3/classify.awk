@@ -2,8 +2,9 @@
 #   mode=blocks : read `diff -U1 original fixed` and print one verdict line per changed block. Every input line must be
 #                 a recognized diff line; anything else (a "Binary files ... differ" notice, "\ No newline at end of
 #                 file", truncated output) is an error (exit 3), never an accept.
-#   mode=claims : print a VIOLATION line for every fall-through CLAIM comment of the original that breaks the wording
-#                 and position policy, independently of any tool diff.
+#   mode=claims : judge every fall-through CLAIM comment of the original and its case-boundary context, independently of
+#                 any tool diff. Three outcomes: ok (no line), VIOLATION (a proven breach of the policy) and UNRESOLVED (the
+#                 context cannot be decided without a review: a non-success gate that is not a proven violation).
 # Variables: rule, file (relative path), orig (original file path), review (record file or empty), usedfile (where
 # consumed review records are appended, or empty).
 #
@@ -59,7 +60,10 @@ function load(   line, i, d, k, code, ch, n, ind, id, opener, pend, inb) {
     }
   }
   if (review != "") {
-    while ((getline rl < review) > 0) { split(rl, p, "\t"); if (p[1] == file) rec[p[2] SUBSEP p[3] SUBSEP p[4]] = 1 }
+    # a claim record has four fields (file, owning case line, label, claim comment); a context record has five (the same plus
+    # one neighbor comment) and resolves exactly that claim and neighbor at that occurrence
+    while ((getline rl < review) > 0) { nf = split(rl, p, "\t"); if (p[1] != file) continue
+      if (nf == 4) rec[p[2] SUBSEP p[3] SUBSEP p[4]] = 1; else if (nf == 5) prec[p[2] SUBSEP p[3] SUBSEP p[4] SUBSEP p[5]] = 1 }
     close(review)
   }
 }
@@ -109,6 +113,111 @@ function expectedJoin(   s, i, sep) {
   return s
 }
 
+# --- case-boundary regions and the claim contract ---------------------------------------------------------------------
+# A region is the run of comment lines, blank lines included, between the last code line of a case body and the next
+# significant line. Blank lines do not split it, so a contradiction cannot hide behind one.
+function keyword(t) { return (tolower(t) ~ /(no break|fall(s|ing)?[- ]?through)/) }
+# string literals of the case body, to recognize a comment that merely quotes one of them (a literal attribution)
+function caseLiterals(from, to,   i, ln, m, lit) {
+  delete lits
+  for (i = from; i <= to; i++) {
+    if (data[i] != 0 || linecomment(L[i])) continue
+    ln = L[i]
+    while (match(ln, /\047([^\047\\]|\\.)*\047|"([^"\\]|\\.)*"/)) {
+      lit = substr(ln, RSTART + 1, RLENGTH - 2); gsub(/\\\047/, "\047", lit); gsub(/\\"/, "\"", lit); gsub(/\\\\/, "\\", lit)
+      lits[lit] = 1; ln = substr(ln, RSTART + RLENGTH)
+    }
+  }
+}
+# quoted text of a comment is removed only when it equals one of the case's own string literals
+function withoutAttributed(t,   out, q, rest, inner, tmp) {
+  out = ""; rest = t
+  while (match(rest, /“[^”]*”|"[^"]*"/)) {
+    inner = substr(rest, RSTART + 1, RLENGTH - 2); if (substr(rest, RSTART, 3) == "“") inner = substr(rest, RSTART + 3, RLENGTH - 6)
+    sub(/^[ \t]+/, "", inner); sub(/[ \t]+$/, "", inner)
+    if (inner in lits) { out = out substr(rest, 1, RSTART - 1); rest = substr(rest, RSTART + RLENGTH) }
+    else { out = out substr(rest, 1, RSTART + RLENGTH - 1); rest = substr(rest, RSTART + RLENGTH) }
+  }
+  out = out rest
+  # a comment that is nothing but quoted text is the quotation itself, not an attribution of it: it is kept and judged
+  tmp = out; gsub(/[ \t.,:;!?()-]/, "", tmp)
+  if (tmp == "") return t
+  return out
+}
+# a neighbor that names control flow of the cases (a small closed set, not a linguistic parser; "continue", "proceed" and "fall"
+# are in it so that a question about whether the case continues is not read as an unrelated comment): such a comment is not
+# judged here, the context is UNRESOLVED and needs a context record that names the claim and that neighbor
+function flowword(t) {
+  t = " " tolower(t) " "
+  return (t ~ /[^a-z](break|stop|halt|exit|return|abort|skip|bypass)[^a-z]/ || t ~ /next case|following case|next label|will not|won.t|cannot|can.t|must not|do not|don.t|never|not (execute|enter|run|reach|continue|proceed)/ || t ~ /[^a-z](continue|proceed|fall|falls|fell)[^a-z]/)
+}
+# the subset of the control-flow words that OPPOSES a fall-through (a negation or an avoidance). A claim legitimately says "break",
+# "next case" and "continue", so those are not in it. Used only on a RECORDED claim's own wording.
+function opposingword(t) {
+  t = " " tolower(t) " "
+  return (t ~ /[^a-z](skip|skips|skipped|prevent|prevents|stop|halt|abort|bypass|exit|return)[^a-z]/ || t ~ /will not|won.t|cannot|can.t|must not|do not|don.t|never|not (execute|enter|run|reach|continue|proceed)|from running/)
+}
+function msg(id, verdict, text) { regN[id]++; regV[id, regN[id]] = verdict; regT[id, regN[id]] = text }
+function evalRegion(id,   rs, re, nxt, boundary, j, k, kwn, rcn, c, claimlines, nc, neighbor, grp, gtext, gfirst, flagged, o, text, resolved, ownerLine) {
+  rs = rstart[id]; re = rend[id]; nxt = re + 1; ownerLine = owner[rs]
+  boundary = (nxt <= N && label[nxt] == 1 && depthAt[nxt] == depthAt[rs])
+  kwn = 0; rcn = 0
+  for (j = rs; j <= re; j++) if (regOf[j] == id) { kw[j] = keyword(commenttext(L[j])); rc[j] = recordFor(L[j], j) ? 1 : 0; kwn += kw[j]; rcn += (rc[j] && !kw[j]) }
+  # claims: the keyword comments; a record-only comment is a claim only when no comment has a keyword, so an isolated record
+  # can never turn a neighbor into a reviewed claim and waive it
+  nc = 0
+  for (j = rs; j <= re; j++) if (regOf[j] == id) { isc = (kwn > 0) ? kw[j] : rc[j]; if (isc) claimlines[++nc] = j }
+  if (nc == 0) { regStatus[id] = "noclaim"; return }
+  w = "owner label line " ownerLine
+  for (k = 1; k <= nc; k++) {
+    c = claimlines[k]; text = L[c]
+    if (!boundary) msg(id, "VIOLATION", "claim at original line " c " is not directly before another case of the same switch (final case or misplaced); " w)
+    else if (uncertain(text)) msg(id, "VIOLATION", "claim at original line " c ": uncertain, question or negated wording is never clear, even with a record; " w "; next case label line " nxt)
+    else if (clear(text)) { }
+    else if (rc[c]) {
+      # a record attests the wording of the claim; it does not attest that the wording is consistent. When the recorded wording
+      # itself names case control flow, a context record whose neighbor field is the claim's own text must say so explicitly.
+      if (opposingword(withoutAttributed(commenttext(text))) && !((ownerLine SUBSEP trim(L[ownerLine]) SUBSEP commenttext(text) SUBSEP commenttext(text)) in prec))
+        msg(id, "UNRESOLVED", "the recorded claim at original line " c " contains a word of opposition to the next case (skip, prevent, stop, return, not execute...) in its own wording; a record attests the wording, not its consistency, and needs a context record whose neighbor is the claim itself; " w)
+      else if (usedfile != "") printf "%s\t%d\t%s\t%s\n", file, ownerLine, trim(L[ownerLine]), commenttext(text) >> usedfile
+    }
+    else msg(id, "VIOLATION", "claim at original line " c ": wording is neither clear nor reviewed; " w "; next case label line " nxt)
+  }
+  # neighbors: every other comment of the region, blank lines or not. Adjacent non-claim lines are also read as one wrapped statement.
+  caseLiterals(ownerLine + 1, rs - 1)
+  gtext = ""; gfirst = 0
+  for (j = rs; j <= re + 1; j++) {
+    isn = (j <= re && regOf[j] == id && !((kwn > 0) ? kw[j] : rc[j]))
+    if (isn) { t = withoutAttributed(commenttext(L[j])); nbr[j] = t; if (gfirst == 0) gfirst = j; gtext = gtext " " t; continue }
+    if (gfirst != 0) { grp[gfirst] = gtext; ng[gfirst] = j - 1; gtext = ""; gfirst = 0 }
+  }
+  for (j = rs; j <= re; j++) {
+    if (!(j in grp)) continue
+    flagged = 0
+    for (k = j; k <= ng[j]; k++) if (flowword(nbr[k])) flagged = 1
+    if (!flagged && flowword(grp[j])) flagged = 1
+    if (!flagged) continue
+    text = commenttext(L[j]); resolved = 1
+    for (k = 1; k <= nc; k++) if (!((ownerLine SUBSEP trim(L[ownerLine]) SUBSEP commenttext(L[claimlines[k]]) SUBSEP text) in prec)) resolved = 0
+    if (resolved) { if (usedfile != "") for (k = 1; k <= nc; k++) printf "%s\t%d\t%s\t%s\t%s\n", file, ownerLine, trim(L[ownerLine]), commenttext(L[claimlines[k]]), text >> usedfile }
+    else msg(id, "UNRESOLVED", "the comment at original line " j " next to the claim names case control flow; it is not judged here and needs a context record naming the claim and this comment; " w)
+  }
+  delete grp; delete ng; delete nbr
+  regStatus[id] = "ok"
+  for (k = 1; k <= regN[id]; k++) { if (regV[id, k] == "VIOLATION") { regStatus[id] = "violation"; break } else regStatus[id] = "unresolved" }
+}
+function buildRegions(   i, rs, re, j, id) {
+  nreg = 0
+  for (i = 1; i <= N; i++) {
+    if (data[i] != 0 || owner[i] == 0 || !linecomment(L[i]) || (i in regOf)) continue
+    rs = i; while (rs > 1 && (L[rs - 1] ~ /^[ \t]*$/ || (data[rs - 1] == 0 && linecomment(L[rs - 1])))) rs--
+    re = i; while (re < N && (L[re + 1] ~ /^[ \t]*$/ || (data[re + 1] == 0 && linecomment(L[re + 1])))) re++
+    id = ++nreg; rstart[id] = rs; rend[id] = re
+    for (j = rs; j <= re; j++) if (data[j] == 0 && linecomment(L[j])) regOf[j] = id
+  }
+  for (id = 1; id <= nreg; id++) evalRegion(id)
+}
+
 function flush(   i, why) {
   if (nrem == 0 && nadd == 0) return
   verdict = "VIOLATION"; why = "no pattern matches"
@@ -117,12 +226,22 @@ function flush(   i, why) {
     if (nrem == 1 && trim(rem[1]) == "" && nadd == 0 && after ~ /^[ \t]*#\[/ && before ~ /,[ \t]*$/ && inParameterList(startline)) { verdict = "suppressed"; why = "blank line before a parameter attribute in a parameter list" }
   } else if (rule == "class_definition") {
     # a line-break and indentation edit of an anonymous-class attribute, exact by construction (see expectedJoin)
-    if (nrem >= 2 && nadd == 1 && rem[1] ~ /^[ \t]*#\[/ && rem[nrem] ~ /\)\][ \t]*$/ && anonymousClassAttribute(startline, startline + nrem - 1) && add[1] == expectedJoin()) { verdict = "suppressed"; why = "anonymous-class attribute joined; only line breaks and indentation changed" }
+    if (nrem >= 2 && nadd == 1 && rem[1] ~ /^[ \t]*#\[/ && rem[nrem] ~ /\)\][ \t]*$/ && anonymousClassAttribute(startline, startline + nrem - 1) && add[1] == expectedJoin()) { verdict = "suppressed"; why = "anonymous-class attribute joined as the expected join of line breaks and indentation (token preservation is NOT proven: see known-limitations.sh)" }
   } else if (rule == "no_break_comment") {
-    # a comment-only edit: it adds or rewrites one comment line; it is NOT a token-preserving edit and is specified separately
-    if (nrem == 0 && nadd == 1 && trim(add[1]) == "// no break" && beforeno > 0 && data[beforeno] == 0 && linecomment(before) && owner[beforeno] > 0) {
-      if (!uncertain(before) && (clear(before) || reviewed(before, beforeno)) && beforeNextCase(beforeno)) { verdict = "suppressed"; why = "clear or reviewed claim comment before the next case of the same switch" } }
-    else if (nrem == 1 && nadd == 1 && trim(add[1]) == "// no break" && rem[1] ~ /^[ \t]*\/\// && startline > 0 && data[startline] == 0 && owner[startline] > 0 && !uncertain(rem[1]) && clear(rem[1]) && beforeNextCase(startline)) { verdict = "suppressed"; why = "case-only difference of a clear claim comment" }
+    # a comment-only edit: it adds or rewrites one comment line; it is NOT a token-preserving edit and is specified separately.
+    # It is suppressed only when the whole case-boundary region satisfies the claim contract; an unresolved region is
+    # reported as UNRESOLVED, never as a proven violation.
+    at = 0
+    if (nrem == 0 && nadd == 1 && trim(add[1]) == "// no break" && beforeno > 0 && data[beforeno] == 0 && linecomment(before)) at = beforeno
+    else if (nrem == 1 && nadd == 1 && trim(add[1]) == "// no break" && rem[1] ~ /^[ \t]*\/\// && startline > 0 && data[startline] == 0) at = startline
+    # the fixer also rewrites a comment that starts with a differently cased "no break" and keeps the rest of the text: a case-only edit
+    else if (nrem == 1 && nadd == 1 && rem[1] ~ /^[ \t]*\/\// && tolower(trim(rem[1])) == tolower(trim(add[1])) && startline > 0 && data[startline] == 0) at = startline
+    if (at > 0 && (at in regOf)) {
+      st = regStatus[regOf[at]]
+      if (st == "ok") { verdict = "suppressed"; why = "the case-boundary region satisfies the claim contract" }
+      else if (st == "unresolved") { verdict = "UNRESOLVED"; why = "the case-boundary region needs a context review" }
+      else why = "the case-boundary region has no acceptable claim"
+    }
   }
   printf "%s\t%s\tblock at original line %d\t%s\t%s\n", rule, file, startline, verdict, why
   nrem = 0; nadd = 0
@@ -130,48 +249,12 @@ function flush(   i, why) {
 
 BEGIN {
   load()
+  buildRegions()
   if (mode == "claims") {
     for (i = 1; i <= N; i++) {
-      if (data[i] == 1 || owner[i] == 0) continue
-      if (data[i] == 2) {
-        if (tolower(L[i]) ~ /(no break|fall(s|ing)?[- ]?through)/) printf "claims\t%s\tclaim at original line %d\tVIOLATION\tunsupported form: a fall-through claim inside a multi-line block comment\n", file, i
-        continue
-      }
-      if (!linecomment(L[i])) continue
-      t = commenttext(L[i])
-      if (!(tolower(t) ~ /(no break|fall(s|ing)?[- ]?through)/) && !recordFor(L[i], i)) continue
-      # the claim's adjacent comment group: consecutive comment lines with no blank line between them. The contract: the
-      # claim is the ONLY comment of its group, unless every additional comment is covered by its own record and is not
-      # uncertain. Contradictory or unrelated neighbors are never judged by wording beyond the closed uncertainty list.
-      gs = i; while (gs > 1 && data[gs - 1] == 0 && linecomment(L[gs - 1])) gs--
-      ge = i; while (ge < N && data[ge + 1] == 0 && linecomment(L[ge + 1])) ge++
-      if (ge > gs) {
-        if (gdone[gs]) continue
-        gdone[gs] = 1; gbad = 0; kwn = 0; rcn = 0
-        for (j = gs; j <= ge; j++) {
-          kw[j] = (tolower(commenttext(L[j])) ~ /(no break|fall(s|ing)?[- ]?through)/) ? 1 : 0
-          rc[j] = recordFor(L[j], j) ? 1 : 0
-          kwn += kw[j]; rcn += (rc[j] && !kw[j])
-        }
-        # the claim is the keyword comment; a record-only comment is the claim only when no comment has a keyword
-        nclaims = (kwn > 0) ? kwn : rcn
-        for (j = gs; j <= ge; j++) {
-          isclaim = (kwn > 0) ? kw[j] : rc[j]
-          if (isclaim) gline = j
-          if (uncertain(L[j])) { printf "claims\t%s\tclaim group at original lines %d-%d\tVIOLATION\tuncertain, question or negated wording in the group (line %d) is never clear; owner label line %d\n", file, gs, ge, j, owner[i]; gbad = 1 }
-          else if (!isclaim && !rc[j]) { printf "claims\t%s\tclaim group at original lines %d-%d\tVIOLATION\tadditional comment at line %d is not recorded (a claim must be the only comment of its group); owner label line %d\n", file, gs, ge, j, owner[i]; gbad = 1 }
-        }
-        if (nclaims > 1) { printf "claims\t%s\tclaim group at original lines %d-%d\tVIOLATION\tmore than one claim in the group; owner label line %d\n", file, gs, ge, owner[i]; gbad = 1 }
-        if (gbad) continue
-        i = gline
-      }
-      w = "owner label line " owner[i]
-      if (!beforeNextCase(i)) { printf "claims\t%s\tclaim at original line %d\tVIOLATION\tnot directly before another case of the same switch (final case or misplaced); %s\n", file, i, w; continue }
-      w = w "; next case label line " nextSignificant(i)
-      if (uncertain(L[i])) { printf "claims\t%s\tclaim at original line %d\tVIOLATION\tuncertain, question or negated wording is never clear, even with a record; %s\n", file, i, w; continue }
-      if (clear(L[i]) || reviewed(L[i], i)) continue
-      printf "claims\t%s\tclaim at original line %d\tVIOLATION\twording is neither clear nor reviewed; %s\n", file, i, w
+      if (data[i] == 2 && owner[i] != 0 && keyword(L[i])) printf "claims\t%s\tclaim at original line %d\tVIOLATION\tunsupported form: a fall-through claim inside a multi-line block comment\n", file, i
     }
+    for (id = 1; id <= nreg; id++) for (k = 1; k <= regN[id]; k++) printf "claims\t%s\tcase-boundary region at original lines %d-%d\t%s\t%s\n", file, rstart[id], rend[id], regV[id, k], regT[id, k]
     exit 0
   }
 }

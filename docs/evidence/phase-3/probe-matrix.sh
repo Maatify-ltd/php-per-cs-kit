@@ -34,6 +34,6 @@ for probe in "$here"/probes/*.php; do
   displaced="${displaced# }"
   mkdir -p "$work/bproj/src"; rm -f "$work/bproj/src/"*; cp "$probe" "$work/bproj/src/probe.php"
   sb=0; PHP_CS_FIXER="$fixer" "$here/differential-b.sh" "$work/bproj" >/dev/null 2>&1 || sb=$?
-  if [[ "$sb" != 0 && "$sb" != 8 ]]; then bv="ERROR"; elif [[ "$expected" == accept ]]; then [[ "$sb" == 0 ]] && bv=ok || bv=FALSE-POSITIVE; else [[ "$sb" == 8 ]] && bv=ok || bv=FALSE-NEGATIVE; fi
+  if [[ "$sb" == 3 ]]; then bv="UNRESOLVED"; elif [[ "$sb" != 0 && "$sb" != 8 ]]; then bv="ERROR"; elif [[ "$expected" == accept ]]; then [[ "$sb" == 0 ]] && bv=ok || bv=FALSE-POSITIVE; else [[ "$sb" == 8 ]] && bv=ok || bv=FALSE-NEGATIVE; fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$expected" "$base" "$a" "$b" "$c" "${displaced:-none}" "$sb" "$bv"
 done

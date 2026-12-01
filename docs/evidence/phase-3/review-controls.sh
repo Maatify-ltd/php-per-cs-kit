@@ -131,22 +131,58 @@ project "$tmp/blockc" B.php "$H"$'switch ($value) {
 }'
 expect "a fall-through claim in a multi-line block comment is refused as an unsupported form" 8 "$tmp/blockc"
 
-# the claim's adjacent comment group (contract found by the prior-art comparison): the claim is the only comment of its
-# group, unless each additional comment has its own record and is not uncertain
+# the claim's case-boundary context. Contract (narrow, deterministic, no linguistic parser): a claim that is clear, or
+# unusual and recorded, stays compliant next to ordinary comments and next to quotations of the case's own string
+# literals. A neighbor that names case control flow is not judged: the context is UNRESOLVED (exit 3, a non-success gate and
+# not a proven violation) until a context record names the claim and that neighbor at that occurrence. Blank lines do not
+# split the context, and an isolated record never waives a contradictory neighbor.
 grp() { printf 'switch ($value) {\n    case 1:\n        echo 1;\n%s    case 2:\n        echo 2;\n        break;\n}\n' "$1"; }
-project "$tmp/g-first" G.php "$H$(grp $'        // Do not enter the next case.\n        // Deliberate fall-through.\n')"
-expect "a contradictory comment BEFORE a clear claim in the same group is a violation (the donor corpus's fail-open case)" 8 "$tmp/g-first"
-project "$tmp/g-after" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Do not enter the next case.\n')"
-expect "a contradictory comment AFTER a clear claim in the same group is a violation" 8 "$tmp/g-after"
-project "$tmp/g-unrelated" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Return home immediately.\n')"
-expect "an unrelated additional comment in the claim group is a violation unless recorded" 8 "$tmp/g-unrelated"
-lg="$(grep -n '^    case 1:' "$tmp/g-unrelated/src/G.php" | cut -d: -f1)"; rec G.php "$lg" 'case 1:' 'Return home immediately.' > "$tmp/g-rec.tsv"
-expect "the same additional comment with its own record is accepted when the claim is clear" 0 "$tmp/g-unrelated" "$tmp/g-rec.tsv"
+project "$tmp/g-ordinary" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Explain the billing rules here.\n')"
+expect "a clear claim next to an ordinary unrelated comment is accepted" 0 "$tmp/g-ordinary"
 project "$tmp/g-question" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Which report contains the total?\n')"
-rec G.php "$lg" 'case 1:' 'Which report contains the total?' > "$tmp/g-q.tsv"
-expect "an additional comment that is a question cannot be authorized by a record" 8 "$tmp/g-question" "$tmp/g-q.tsv"
-project "$tmp/g-two" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Falls through intentionally.\n')"
-expect "two claims in one group are a violation" 8 "$tmp/g-two"
-project "$tmp/g-blank" G.php "$H$(grp $'        // Return home immediately.\n\n        // Deliberate fall-through.\n')"
-expect "a comment separated by a blank line is a different group: it is not judged by the claim policy (the clear claim is accepted)" 0 "$tmp/g-blank"
+expect "a clear claim next to an unrelated question is accepted (only the claim itself must not be a question)" 0 "$tmp/g-question"
+project "$tmp/g-literal" G.php "$H"$'switch ($value) {\n    case 1:\n        echo \'Do not enter the next case.\';\n        // Deliberate fall-through.\n        // Output: "Do not enter the next case."\n    case 2:\n        echo 2;\n        break;\n}'
+expect "a quotation of the case's own string literal is not a contradiction" 0 "$tmp/g-literal"
+project "$tmp/g-literal-other" G.php "$H"$'switch ($value) {\n    case 1:\n        echo \'One.\';\n        // Deliberate fall-through.\n        // Output: "Do not enter the next case."\n    case 2:\n        echo 2;\n        break;\n}'
+expect "a quotation that is NOT the case's own literal is judged as a statement (unresolved)" 3 "$tmp/g-literal-other"
+project "$tmp/g-after" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Break here.\n')"
+expect "a clear claim followed by an actual contradiction is unresolved, not accepted" 3 "$tmp/g-after"
+project "$tmp/g-before" G.php "$H$(grp $'        // Break here.\n        // Deliberate fall-through.\n')"
+expect "the same contradiction BEFORE the claim (the donor corpus's fail-open case) is unresolved, not accepted" 3 "$tmp/g-before"
+project "$tmp/g-will-not" G.php "$H$(grp $'        // Deliberate fall-through.\n        // The next case will not execute.\n')"
+expect "a statement that the next case will not execute is unresolved" 3 "$tmp/g-will-not"
+project "$tmp/g-wrapped" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Do not enter\n        // the next case.\n')"
+expect "a contradiction wrapped across comment lines is unresolved" 3 "$tmp/g-wrapped"
+project "$tmp/g-blank" G.php "$H$(grp $'        // Break here.\n\n        // Deliberate fall-through.\n')"
+expect "a blank line does not hide a contradiction" 3 "$tmp/g-blank"
+lg="$(grep -n '^    case 1:' "$tmp/g-after/src/G.php" | cut -d: -f1)"
+rec G.php "$lg" 'case 1:' 'Deliberate fall-through.' > "$tmp/g-claim.tsv"
+expect "a record for the claim alone does not waive the contradictory neighbor" 3 "$tmp/g-after" "$tmp/g-claim.tsv"
+rec G.php "$lg" 'case 1:' 'Break here.' > "$tmp/g-neighbor.tsv"
+expect "an isolated record for the neighbor alone does not waive it" 3 "$tmp/g-after" "$tmp/g-neighbor.tsv"
+printf 'G.php\t%s\tcase 1:\tDeliberate fall-through.\tBreak here.\n' "$lg" > "$tmp/g-pair.tsv"
+expect "a context record naming the claim and the neighbor at that occurrence resolves it" 0 "$tmp/g-after" "$tmp/g-pair.tsv"
+printf 'G.php\t%s\tcase 1:\tDeliberate fall-through.\tBreak here!\n' "$lg" > "$tmp/g-pair-text.tsv"
+expect "a context record with a different neighbor text is stale and resolves nothing" 3 "$tmp/g-after" "$tmp/g-pair-text.tsv"
+printf 'G.php\t%s\tcase 1:\tDeliberate fall-through.\tBreak here.\n' "$((lg + 1))" > "$tmp/g-pair-line.tsv"
+expect "a context record for another case line is stale and resolves nothing" 3 "$tmp/g-after" "$tmp/g-pair-line.tsv"
+project "$tmp/g-return-home" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Return home immediately.\n')"
+expect "an unrelated comment that happens to name control flow words is unresolved, not a violation (a review is needed)" 3 "$tmp/g-return-home"
+printf 'G.php\t%s\tcase 1:\tDeliberate fall-through.\tReturn home immediately.\n' "$lg" > "$tmp/g-pair-home.tsv"
+expect "its context record resolves it" 0 "$tmp/g-return-home" "$tmp/g-pair-home.tsv"
+project "$tmp/g-two-clear" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Falls through intentionally.\n')"
+expect "two clear claims are not a violation" 0 "$tmp/g-two-clear"
+project "$tmp/g-quote-only" G.php "$H"$'switch ($value) {\n    case 1:\n        echo \'Do not enter the next case.\';\n        // Deliberate fall-through.\n        // "Do not enter the next case."\n    case 2:\n        echo 2;\n        break;\n}'
+expect "a comment that is only a quotation of the case's own literal is not an attribution: it is judged (unresolved)" 3 "$tmp/g-quote-only"
+project "$tmp/g-continue-question" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Does this case continue?\n')"
+expect "a question about whether the case continues is a control-flow neighbor (unresolved), unlike an unrelated question" 3 "$tmp/g-continue-question"
+explicit_cap='No break because the next case continues the same work'
+project "$tmp/explicit-cap" E.php "$H$(sw "$explicit_cap")"; lec="$(lineof "$tmp/explicit-cap/src/E.php")"; rec E.php "$lec" 'case 1:' "$explicit_cap" > "$tmp/explicit-cap.tsv"
+expect "an unusual explicit wording that starts with a capital No break (the fixer rewrites its case) is rejected without a record" 8 "$tmp/explicit-cap"
+expect "and accepted with its exact record" 0 "$tmp/explicit-cap" "$tmp/explicit-cap.tsv"
+selfc='We intentionally omit the break so the next case is skipped.'
+project "$tmp/self-flow" S.php "$H$(sw "$selfc")"; lsf="$(lineof "$tmp/self-flow/src/S.php")"; rec S.php "$lsf" 'case 1:' "$selfc" > "$tmp/self-flow.tsv"
+expect "a recorded claim whose own wording opposes the next case (skip, prevent, not execute) is unresolved: the record attests the wording, not its consistency" 3 "$tmp/self-flow" "$tmp/self-flow.tsv"
+{ rec S.php "$lsf" 'case 1:' "$selfc"; printf 'S.php\t%s\tcase 1:\t%s\t%s\n' "$lsf" "$selfc" "$selfc"; } > "$tmp/self-pair.tsv"
+expect "a context record whose neighbor is the claim itself resolves it (an explicit attestation)" 0 "$tmp/self-flow" "$tmp/self-pair.tsv"
 exit "$failed"

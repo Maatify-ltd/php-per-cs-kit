@@ -16,7 +16,8 @@ set -euo pipefail
 # by the tool is an error. Exit 0 accepts, 8 reports violations, 2 is an error (tool, diff, traversal, record or input).
 #
 #   differential-b.sh <project-dir> [review-file]       (needs PHP_CS_FIXER)
-# review-file: lines "relative/path<TAB>line of the owning case label<TAB>case label text<TAB>comment text".
+# review-file: lines "relative/path<TAB>line of the owning case label<TAB>case label text<TAB>comment text" (a claim record) or
+# the same plus a fifth field, a neighbor comment (a context record that resolves exactly that claim and neighbor).
 dir="$1" review="${2:-}"
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 fixer="${PHP_CS_FIXER:?set PHP_CS_FIXER to the pinned php-cs-fixer binary}"
@@ -29,12 +30,13 @@ find "$dir/src" \( ! -type f ! -type d -o -name $'*\n*' -o -name $'*\t*' \) -pri
 [[ ! -s "$work/unsupported" ]] || fail "unsupported entry in src (symlink, special file, or a name with a newline or tab): $(head -n 1 "$work/unsupported")"
 tool() { php "$fixer" "$@"; }
 violations=0
+unresolved=0
 
 # review records: exactly four tab-separated fields, a numeric line, no duplicate key
 if [[ -n "$review" ]]; then
   [[ -f "$review" ]] || fail "review file not found"
-  awk -F'\t' 'NF != 4 || $2 !~ /^[1-9][0-9]*$/ || $1 == "" || $4 == "" { bad = 1 } END { exit bad }' "$review" || fail "malformed review record (need: path, label line, label text, comment)"
-  [[ -z "$(cut -f1,2,4 "$review" | sort | uniq -d)" ]] || fail "duplicate review record"
+  awk -F'\t' '(NF != 4 && NF != 5) || $2 !~ /^[1-9][0-9]*$/ || $1 == "" || $4 == "" || (NF == 5 && $5 == "") { bad = 1 } END { exit bad }' "$review" || fail "malformed review record (need: path, label line, label text, comment[, neighbor comment])"
+  [[ -z "$(cut -f1,2,4,5 "$review" | sort | uniq -d)" ]] || fail "duplicate review record"
 fi
 : > "$work/used"
 
@@ -73,7 +75,8 @@ classify_blocks() { # classify_blocks <rule> <fixed-dir>
       || fail "the classifier failed on $f: $(head -c 200 "$work/aerr")"
     [[ -s "$work/v.txt" ]] || fail "diff reported a change on $f but no block was classified"
     while IFS=$'\t' read -r r ff b v why; do
-      echo "$r $ff $b: $v ($why)"; [[ "$v" == suppressed ]] || violations=1
+      echo "$r $ff $b: $v ($why)"
+      case "$v" in suppressed) ;; UNRESOLVED) unresolved=1 ;; *) violations=1 ;; esac
     done < "$work/v.txt"
   done < "$work/universe"
 }
@@ -89,7 +92,10 @@ done
 while IFS= read -r f; do
   [[ "$f" == *.php ]] || continue
   awk -v mode=claims -v file="$f" -v orig="$dir/src/$f" -v review="$review" -v usedfile="$work/used" -f "$here/classify.awk" /dev/null > "$work/v.txt" || fail "the claim check failed on $f"
-  while IFS=$'\t' read -r r ff b v why; do echo "$r $ff $b: $v ($why)"; violations=1; done < "$work/v.txt"
+  while IFS=$'\t' read -r r ff b v why; do
+    echo "$r $ff $b: $v ($why)"
+    case "$v" in UNRESOLVED) unresolved=1 ;; *) violations=1 ;; esac
+  done < "$work/v.txt"
 done < "$work/universe"
 
 # review records that no block or claim consumed are reported, never silently accepted
@@ -99,4 +105,6 @@ if [[ -n "$review" ]]; then
     grep -qxF "$p"$'\t'"$l"$'\t'"$t"$'\t'"$c" "$work/used.sorted" || echo "INFO unused review record: $p line $l: $c"
   done < "$review"
 fi
-exit $(( violations ? 8 : 0 ))
+# 8 = a proven violation; 3 = unresolved context that needs a review (a non-success gate, not a proven violation)
+if (( violations )); then exit 8; elif (( unresolved )); then exit 3; fi
+exit 0

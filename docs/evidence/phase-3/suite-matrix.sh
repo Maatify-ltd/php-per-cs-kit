@@ -31,7 +31,8 @@ jq -r 'to_entries[] | [.key, .value.rule, (if .value.passes then "accept" else "
   rm -f "$file"
   # Only exit 8 is a style violation (php-cs-fixer `check`, and differential-b.sh). Any other non-zero status is an
   # operational, lint or configuration error and is reported as ERROR with its raw status, never as a verdict.
-  if [[ "$status" != 0 && "$status" != 8 ]]; then verdict=ERROR
+  if [[ "$status" == 3 && -n "${MATRIX_COMMAND:-}" ]]; then verdict=UNRESOLVED # a context that needs a review: a non-success gate, not a proven violation
+  elif [[ "$status" != 0 && "$status" != 8 ]]; then verdict=ERROR
   elif [[ "$expected" == accept ]]; then [[ "$status" == 0 ]] && verdict=correct || verdict=FALSE-POSITIVE
   else [[ "$status" == 8 ]] && verdict=correct || verdict=FALSE-NEGATIVE; fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$label" "$id" "$rule" "$expected" "$status" "$verdict"

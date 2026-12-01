@@ -78,13 +78,29 @@ PASS: a hash comment claim with a question is rejected by the claim check (exit 
 PASS: a clear hash comment claim at a valid position is accepted (exit 0)
 PASS: a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid) (exit 8)
 PASS: a fall-through claim in a multi-line block comment is refused as an unsupported form (exit 8)
-PASS: a contradictory comment BEFORE a clear claim in the same group is a violation (the donor corpus's fail-open case) (exit 8)
-PASS: a contradictory comment AFTER a clear claim in the same group is a violation (exit 8)
-PASS: an unrelated additional comment in the claim group is a violation unless recorded (exit 8)
-PASS: the same additional comment with its own record is accepted when the claim is clear (exit 0)
-PASS: an additional comment that is a question cannot be authorized by a record (exit 8)
-PASS: two claims in one group are a violation (exit 8)
-PASS: a comment separated by a blank line is a different group: it is not judged by the claim policy (the clear claim is accepted) (exit 0)
+PASS: a clear claim next to an ordinary unrelated comment is accepted (exit 0)
+PASS: a clear claim next to an unrelated question is accepted (only the claim itself must not be a question) (exit 0)
+PASS: a quotation of the case's own string literal is not a contradiction (exit 0)
+PASS: a quotation that is NOT the case's own literal is judged as a statement (unresolved) (exit 3)
+PASS: a clear claim followed by an actual contradiction is unresolved, not accepted (exit 3)
+PASS: the same contradiction BEFORE the claim (the donor corpus's fail-open case) is unresolved, not accepted (exit 3)
+PASS: a statement that the next case will not execute is unresolved (exit 3)
+PASS: a contradiction wrapped across comment lines is unresolved (exit 3)
+PASS: a blank line does not hide a contradiction (exit 3)
+PASS: a record for the claim alone does not waive the contradictory neighbor (exit 3)
+PASS: an isolated record for the neighbor alone does not waive it (exit 3)
+PASS: a context record naming the claim and the neighbor at that occurrence resolves it (exit 0)
+PASS: a context record with a different neighbor text is stale and resolves nothing (exit 3)
+PASS: a context record for another case line is stale and resolves nothing (exit 3)
+PASS: an unrelated comment that happens to name control flow words is unresolved, not a violation (a review is needed) (exit 3)
+PASS: its context record resolves it (exit 0)
+PASS: two clear claims are not a violation (exit 0)
+PASS: a comment that is only a quotation of the case's own literal is not an attribution: it is judged (unresolved) (exit 3)
+PASS: a question about whether the case continues is a control-flow neighbor (unresolved), unlike an unrelated question (exit 3)
+PASS: an unusual explicit wording that starts with a capital No break (the fixer rewrites its case) is rejected without a record (exit 8)
+PASS: and accepted with its exact record (exit 0)
+PASS: a recorded claim whose own wording opposes the next case (skip, prevent, not execute) is unresolved: the record attests the wording, not its consistency (exit 3)
+PASS: a context record whose neighbor is the claim itself resolves it (an explicit attestation) (exit 0)
 exit=0
 ## structure-controls
 PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
@@ -101,7 +117,7 @@ PASS: a join that changes operator spacing inside the line is a violation (exact
 PASS: an extra change in the same block as the permitted deletion is a violation (exit 8)
 PASS: a project configuration that disables a rule does not hide a violation (exit 8)
 exit=0
-## RED: the same controls against the R2 classifier (head e924b02)
+## RED: the same controls against the previous head (21455fb, group contract)
 ### traversal-controls
 PASS: a violation in the LAST file is reported after a suppressed block in an earlier file (exit 8)
 PASS: a violation in the FIRST file is reported when a later file only has a permitted pattern (exit 8)
@@ -164,13 +180,29 @@ PASS: a hash comment claim with a question is rejected by the claim check (exit 
 PASS: a clear hash comment claim at a valid position is accepted (exit 0)
 PASS: a record cannot make a reviewed claim on the FINAL case acceptable (the record is recognized as a claim; the position is invalid) (exit 8)
 PASS: a fall-through claim in a multi-line block comment is refused as an unsupported form (exit 8)
-FAIL: a contradictory comment BEFORE a clear claim in the same group is a violation (the donor corpus's fail-open case): expected exit 8, got 0
-PASS: a contradictory comment AFTER a clear claim in the same group is a violation (exit 8)
-PASS: an unrelated additional comment in the claim group is a violation unless recorded (exit 8)
-PASS: the same additional comment with its own record is accepted when the claim is clear (exit 0)
-PASS: an additional comment that is a question cannot be authorized by a record (exit 8)
-FAIL: two claims in one group are a violation: expected exit 8, got 0
-PASS: a comment separated by a blank line is a different group: it is not judged by the claim policy (the clear claim is accepted) (exit 0)
+FAIL: a clear claim next to an ordinary unrelated comment is accepted: expected exit 0, got 8
+FAIL: a clear claim next to an unrelated question is accepted (only the claim itself must not be a question): expected exit 0, got 8
+FAIL: a quotation of the case's own string literal is not a contradiction: expected exit 0, got 8
+FAIL: a quotation that is NOT the case's own literal is judged as a statement (unresolved): expected exit 3, got 8
+FAIL: a clear claim followed by an actual contradiction is unresolved, not accepted: expected exit 3, got 8
+FAIL: the same contradiction BEFORE the claim (the donor corpus's fail-open case) is unresolved, not accepted: expected exit 3, got 8
+FAIL: a statement that the next case will not execute is unresolved: expected exit 3, got 8
+FAIL: a contradiction wrapped across comment lines is unresolved: expected exit 3, got 8
+FAIL: a blank line does not hide a contradiction: expected exit 3, got 0
+FAIL: a record for the claim alone does not waive the contradictory neighbor: expected exit 3, got 8
+FAIL: an isolated record for the neighbor alone does not waive it: expected exit 3, got 0
+FAIL: a context record naming the claim and the neighbor at that occurrence resolves it: expected exit 0, got 2
+FAIL: a context record with a different neighbor text is stale and resolves nothing: expected exit 3, got 2
+FAIL: a context record for another case line is stale and resolves nothing: expected exit 3, got 2
+FAIL: an unrelated comment that happens to name control flow words is unresolved, not a violation (a review is needed): expected exit 3, got 8
+FAIL: its context record resolves it: expected exit 0, got 2
+FAIL: two clear claims are not a violation: expected exit 0, got 8
+FAIL: a comment that is only a quotation of the case's own literal is not an attribution: it is judged (unresolved): expected exit 3, got 8
+FAIL: a question about whether the case continues is a control-flow neighbor (unresolved), unlike an unrelated question: expected exit 3, got 8
+PASS: an unusual explicit wording that starts with a capital No break (the fixer rewrites its case) is rejected without a record (exit 8)
+FAIL: and accepted with its exact record: expected exit 0, got 8
+FAIL: a recorded claim whose own wording opposes the next case (skip, prevent, not execute) is unresolved: the record attests the wording, not its consistency: expected exit 3, got 0
+FAIL: a context record whose neighbor is the claim itself resolves it (an explicit attestation): expected exit 0, got 2
 ### structure-controls
 PASS: positive (real tool): the blank line before a parameter attribute is accepted (exit 0)
 PASS: a deleted blank line before #[ OUTSIDE a parameter list (class members) is a violation (exit 8)
@@ -204,4 +236,12 @@ FAIL: a traversal failure (unreadable subdirectory) is an error: expected exit 2
 FAIL: a special file (named pipe) is refused: expected exit 2, got 0
 FAIL: a file name with a newline is refused: expected exit 2, got 0
 FAIL: a file with a NUL byte is refused: expected exit 2, got 0
+## known limitations (witnesses, not controls)
+KNOWN-LIMITATION 1 (multi-line string literal joined): the prototype exits 0; a correct checker exits 8 or refuses the shape.
+    class_definition L.php block at original line 6: suppressed (anonymous-class attribute joined as the expected join of line breaks and indentation (token preservation is NOT proven: see known-limitations.sh))
+
+Production negative controls still required (not implemented in the prototype): an edit inside any literal, heredoc or
+nowdoc; token kind changes that keep the text (1 . 2 and 1.2); a recognized diff whose blocks are not all accounted for;
+alternative switch syntax (endswitch); a string spanning lines inside a case body; claims inside nested blocks of a case
+body; labels that belong to a different construct. Each must be rejected or refused, never accepted.
 CTL-DONE
