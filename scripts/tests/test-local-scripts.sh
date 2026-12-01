@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Regression controls for the local scripts: the whitespace check must see a defect wherever it hides, must not
+# read a Git failure as "clean", and verify-local.sh must never delete developer state or claim full parity
+# when it did not run every gate. Every case runs in a disposable repository or directory.
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+for tool in git jq composer php; do command -v "$tool" >/dev/null || { echo "$tool is required" >&2; exit 1; }; done
+
+workspace="$(mktemp -d "${TMPDIR:-/tmp}/php-per-cs-kit-local.XXXXXXXX")"
+trap 'rm -rf -- "$workspace"' EXIT
+trap 'exit 1' HUP INT TERM
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+failed=0
+ok() { echo "PASS: $1"; }
+bad() { echo "FAIL: $1" >&2; failed=1; }
+
+new_repo() { # new_repo <name> [full]: a committed clean copy of the scripts
+  local dir="$workspace/$1"
+  mkdir -p "$dir/scripts"
+  cp "$root"/scripts/*.sh "$dir/scripts/"
+  if [[ "${2:-}" == full ]]; then mkdir -p "$dir/scripts/tests" "$dir/.github/workflows"; cp "$root/composer.json" "$dir/"; fi
+  git -C "$dir" init -q
+  git -C "$dir" config user.email t@example.invalid
+  git -C "$dir" config user.name t
+  git -C "$dir" add -A
+  git -C "$dir" commit -q -m base
+  echo "$dir"
+}
+ws() { bash "$1/scripts/check-whitespace.sh" >"$1.out" 2>&1; }
+
+d="$(new_repo ws-clean)"
+if ws "$d"; then ok 'clean repository passes'; else bad 'clean repository rejected'; cat "$d.out" >&2; fi
+
+d="$(new_repo ws-index)"; printf 'a\nb \n' > "$d/f.txt"; git -C "$d" add f.txt; git -C "$d" commit -q -m clean-baseline
+printf 'a\nb\n' > "$d/f.txt"; git -C "$d" add f.txt; git -C "$d" commit -q -m clean
+printf 'a\nc \n' > "$d/f.txt"; git -C "$d" add f.txt; printf 'a\nc\n' > "$d/f.txt"
+if ws "$d"; then bad 'staged defect hidden by a clean working file was accepted'; else grep -q 'index against HEAD' "$d.out" && ok 'staged defect with a clean working file fails' || { bad 'staged defect failed for another reason'; cat "$d.out" >&2; }; fi
+
+d="$(new_repo ws-worktree)"; printf 'x \n' > "$d/g.txt"; git -C "$d" add g.txt; git -C "$d" commit -q -m g --no-verify || true
+git -C "$d" reset -q --hard HEAD~1 2>/dev/null || true
+printf 'ok\n' > "$d/h.txt"; git -C "$d" add h.txt; git -C "$d" commit -q -m h; printf 'dirty \n' > "$d/h.txt"
+if ws "$d"; then bad 'unstaged defect accepted'; else grep -q 'working tree against index' "$d.out" && ok 'unstaged defect fails' || { bad 'unstaged defect failed for another reason'; cat "$d.out" >&2; }; fi
+
+d="$(new_repo ws-untracked)"; printf 'x \n' > "$d/u.txt"
+if ws "$d"; then bad 'untracked defect accepted'; else grep -q 'untracked' "$d.out" && ok 'untracked defect fails' || { bad 'untracked defect failed for another reason'; cat "$d.out" >&2; }; fi
+
+d="$(new_repo ws-committed)"; printf 'x \n' > "$d/c.txt"; git -C "$d" add c.txt; git -C "$d" commit -q -m c
+if ws "$d"; then bad 'committed defect accepted'; else grep -q 'committed tree' "$d.out" && ok 'committed defect fails' || { bad 'committed defect failed for another reason'; cat "$d.out" >&2; }; fi
+
+d="$(new_repo ws-upstream)"; mkdir -p "$d/docs/php-engineering-standards"; printf 'x \n' > "$d/docs/php-engineering-standards/pinned.md"
+if ws "$d"; then ok 'the pinned upstream copy is excluded'; else bad 'the pinned upstream copy was checked'; cat "$d.out" >&2; fi
+
+d="$workspace/not-a-repo"; mkdir -p "$d/scripts"; cp "$root/scripts/check-whitespace.sh" "$d/scripts/"
+status=0; bash "$d/scripts/check-whitespace.sh" >"$d.out" 2>&1 || status=$?
+if [[ "$status" == 1 ]] && grep -q 'ERROR' "$d.out"; then ok 'a Git operational failure is an error, not clean'; else bad "operational failure handled wrongly (status $status)"; cat "$d.out" >&2; fi
+
+# verify-local.sh never deletes pre-existing developer state
+for artifact in composer.lock vendor; do
+  d="$(new_repo "local-preexisting-$artifact" full)"
+  if [[ "$artifact" == vendor ]]; then mkdir "$d/vendor"; echo keep > "$d/vendor/marker"; else echo keep > "$d/composer.lock"; fi
+  status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?
+  marker="$d/$artifact"; [[ "$artifact" == vendor ]] && marker="$d/vendor/marker"
+  if [[ "$status" == 1 && -f "$marker" && "$(cat "$marker")" == keep ]] && grep -q 'Refusing to run' "$d.out"; then
+    ok "pre-existing $artifact is refused and preserved"
+  else bad "pre-existing $artifact was not preserved (status $status)"; cat "$d.out" >&2; fi
+done
+
+# Dangling symlinks count as pre-existing state too
+for artifact in composer.lock vendor; do
+  d="$(new_repo "local-dangling-$artifact" full)"
+  ln -s "$workspace/does-not-exist" "$d/$artifact"
+  status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?
+  if [[ "$status" == 1 && -L "$d/$artifact" && "$(readlink "$d/$artifact")" == "$workspace/does-not-exist" ]] && grep -q 'Refusing to run' "$d.out"; then
+    ok "pre-existing dangling $artifact symlink is refused and preserved"
+  else bad "dangling $artifact symlink was not preserved (status $status)"; cat "$d.out" >&2; fi
+done
+
+# An early gate failure leaves no disposable state behind and claims no success
+d="$(new_repo local-early-failure full)"; printf 'x \n' > "$d/bad.txt"; git -C "$d" add bad.txt; git -C "$d" commit -q -m bad
+status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?
+if [[ "$status" != 0 && "$status" != 3 && ! -e "$d/composer.lock" && ! -e "$d/vendor" ]] && ! grep -q 'passed' "$d.out"; then
+  ok 'an early failure fails the run, leaves nothing, and claims no success'
+else bad "early failure handled wrongly (status $status)"; cat "$d.out" >&2; fi
+
+# A missing actionlint fails the full run; a reduced run is never reported as full parity
+farm="$workspace/bin"; mkdir -p "$farm"
+for tool in php composer jq git bash env grep sed tr wc uname dirname cat mktemp rm mkdir cp awk sort head tail cut date; do
+  path="$(command -v "$tool" 2>/dev/null || true)"; [[ -n "$path" ]] && ln -sf "$path" "$farm/$tool"
+done
+d="$(new_repo local-no-actionlint full)"
+status=0; PATH="$farm" bash "$d/scripts/verify-local.sh" >"$d.out" 2>&1 || status=$?
+if [[ "$status" == 1 ]] && grep -q 'Missing prerequisite: actionlint' "$d.out"; then ok 'missing actionlint fails the full run'; else bad "missing actionlint handled wrongly (status $status)"; cat "$d.out" >&2; fi
+grep -q 'REDUCED RUN' "$root/scripts/verify-local.sh" && grep -q 'exit 3' "$root/scripts/verify-local.sh" && ok 'the reduced run is explicit and exits 3' || bad 'the reduced run is not explicit'
+
+exit "$failed"

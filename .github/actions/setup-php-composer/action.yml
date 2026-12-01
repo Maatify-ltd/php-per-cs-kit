@@ -1,0 +1,51 @@
+name: Set up PHP and Composer
+description: >-
+  Installs the requested PHP minor (8.4, 8.5 or 8.6), proves that the CLI is a real stable build that meets the
+  applicable security patch floor, and installs Composer 2.10.3 (pinned version, SHA-256 verified).
+  Composer 2.10 is the first release with the dependency-policy model (config.policy) that the pinned
+  CI Workflow Standard requires. PHP 8.6 is admitted by the declared constraint and verified at foundation level only; no support claim is made.
+inputs:
+  php-version:
+    description: PHP minor to install (8.4, 8.5 or 8.6)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up PHP ${{ inputs.php-version }}
+      # shivammathur/setup-php 2.40.0
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+      with:
+        php-version: ${{ inputs.php-version }}
+        extensions: mbstring, json, tokenizer, ctype
+        tools: none
+        coverage: none
+        ini-values: error_reporting=-1, display_errors=On
+    - name: Prove the native stable PHP CLI and security patch floor
+      shell: bash
+      env:
+        PHP_MINOR: ${{ inputs.php-version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_WORKSPACE/scripts/check-php-floor.sh" "$PHP_MINOR"
+        test "$(uname -m)" = x86_64
+    - name: Install Composer 2.10.3 (pinned, checksum verified)
+      shell: bash
+      env:
+        COMPOSER_VERSION: 2.10.3
+        COMPOSER_SHA256: 7a2d379d5b8ffdaa028580ef26494c36d2feef4b178d3dd1473a4dbc5e17c8d6
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/composer-bin"
+        curl --fail --silent --show-error --location \
+          --output "$RUNNER_TEMP/composer.phar" \
+          "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar"
+        echo "${COMPOSER_SHA256}  $RUNNER_TEMP/composer.phar" | sha256sum --check --strict -
+        install -m 0755 "$RUNNER_TEMP/composer.phar" "$RUNNER_TEMP/composer-bin/composer"
+        echo "$RUNNER_TEMP/composer-bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/composer-bin/composer" --version | tee /dev/stderr | grep -F "Composer version ${COMPOSER_VERSION}"
+    - name: Report the toolchain
+      shell: bash
+      run: |
+        set -euo pipefail
+        php --version
+        composer --version

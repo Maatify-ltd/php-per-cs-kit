@@ -1,0 +1,62 @@
+{
+  "name": "maatify/php-per-cs-kit",
+  "description": "PHP-FIG PER Coding Style 3.1 verification kit (development placeholder; no implementation yet).",
+  "keywords": [
+    "coding-style",
+    "per-cs",
+    "php",
+    "maatify"
+  ],
+  "homepage": "https://github.com/Maatify-ltd/php-per-cs-kit",
+  "type": "library",
+  "license": "proprietary",
+  "authors": [
+    {
+      "name": "Maatify",
+      "email": "support@maatify.dev",
+      "homepage": "https://maatify.dev"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/Maatify-ltd/php-per-cs-kit/issues",
+    "source": "https://github.com/Maatify-ltd/php-per-cs-kit",
+    "security": "https://github.com/Maatify-ltd/php-per-cs-kit/security/policy"
+  },
+  "require": {
+    "php": ">=8.4.28 <8.5.0 || >=8.5.13 <9.0.0"
+  },
+  "scripts": {
+    "verify:policy": "bash scripts/verify-dependency-policy.sh policy",
+    "verify:audit": "bash scripts/verify-dependency-policy.sh audit",
+    "verify:dependency-policy": "bash scripts/verify-dependency-policy.sh",
+    "verify:php-constraint": "bash scripts/check-php-constraint.sh",
+    "verify:php-floor": "bash scripts/check-php-floor.sh",
+    "test:gates": "bash scripts/tests/test-verification-gates.sh",
+    "whitespace": "bash scripts/check-whitespace.sh",
+    "verify:local": "bash scripts/verify-local.sh",
+    "test:local-scripts": "bash scripts/tests/test-local-scripts.sh"
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true,
+    "platform": {
+      "php": "8.4.28"
+    },
+    "policy": {
+      "advisories": {
+        "block": true,
+        "audit": "fail"
+      },
+      "malware": {
+        "block": true,
+        "block-scope": "all",
+        "audit": "fail"
+      },
+      "abandoned": {
+        "audit": "fail"
+      }
+    }
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
