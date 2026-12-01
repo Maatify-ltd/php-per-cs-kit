@@ -58,4 +58,27 @@ fi
 cmp -s "$d/composer.json" "$d/composer.before" && [[ ! -e "$d/composer.lock" && ! -e "$d/vendor" ]] \
   && ok 'a local edit of composer.json survives byte for byte after success and failure' || bad 'developer state changed'
 
+# Installation paths: COMPOSER_VENDOR_DIR and COMPOSER_BIN_DIR survive an isolated COMPOSER_HOME, so the lane must
+# not let them (or a vendor-dir/bin-dir in composer.json) move installation outside its disposable workspace.
+d="$(specimen env-paths false)"; mkdir -p "$workspace/escape"
+status=0; COMPOSER_VENDOR_DIR="$workspace/escape/vendor" COMPOSER_BIN_DIR="$workspace/escape/bin" lane "$d" highest || status=$?
+if [[ "$status" == 0 && -z "$(ls -A "$workspace/escape")" && ! -e "$d/vendor" ]]; then ok 'COMPOSER_VENDOR_DIR and COMPOSER_BIN_DIR cannot move installation out of the workspace'
+else bad "an installation path environment variable escaped the workspace (status $status)"; cat "$d.highest.out" >&2; fi
+d="$(specimen manifest-paths false)"; mkdir -p "$workspace/escape2"
+jq --arg v "$workspace/escape2/vendor" '.config["vendor-dir"] = $v' "$d/composer.json" > "$d/c.json" && mv "$d/c.json" "$d/composer.json"
+status=0; lane "$d" highest || status=$?
+if [[ "$status" != 0 && -z "$(ls -A "$workspace/escape2")" ]] && grep -q 'outside the workspace' "$d.highest.out"; then ok 'a vendor-dir outside the workspace in composer.json is refused before resolution'
+else bad "a manifest vendor-dir was not refused (status $status)"; cat "$d.highest.out" >&2; fi
+
+d="$(specimen weak-policy false)"
+jq '.config.policy.advisories.block = false' "$d/composer.json" > "$d/c.json" && mv "$d/c.json" "$d/composer.json"
+status=0; lane "$d" highest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'config.policy must equal' "$d.highest.out" && ! grep -qiE 'Updating dependencies|Lock file operations' "$d.highest.out"; then ok 'a weakened policy fails inside the workspace before any resolution'
+else bad "a weakened policy was not stopped before resolution (status $status)"; cat "$d.highest.out" >&2; fi
+d="$(specimen manifest-bin false)"; mkdir -p "$workspace/escape3"
+jq --arg v "$workspace/escape3/bin" '.config["bin-dir"] = $v' "$d/composer.json" > "$d/c.json" && mv "$d/c.json" "$d/composer.json"
+status=0; lane "$d" lowest || status=$?
+if [[ "$status" != 0 && -z "$(ls -A "$workspace/escape3")" ]] && grep -q 'outside the workspace' "$d.lowest.out"; then ok 'a bin-dir outside the workspace in composer.json is refused before resolution'
+else bad "a manifest bin-dir was not refused (status $status)"; cat "$d.lowest.out" >&2; fi
+
 exit "$failed"

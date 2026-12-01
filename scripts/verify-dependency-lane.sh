@@ -17,6 +17,7 @@ case "$lane" in highest | lowest) ;; *) echo "Usage: $0 <highest|lowest>" >&2; e
 for tool in php composer jq; do command -v "$tool" >/dev/null || { echo "Missing prerequisite: $tool" >&2; exit 1; }; done
 
 workspace="$(mktemp -d "${TMPDIR:-/tmp}/php-per-cs-kit-lane.XXXXXXXX")"
+workspace="$(cd -- "$workspace" && pwd -P)"
 trap 'rm -rf -- "$workspace"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir -p "$workspace/home" "$workspace/cache" "$workspace/scripts"
@@ -29,10 +30,23 @@ if jq -e '.repositories // [] | any(.type? == "path")' "$root/composer.json" >/d
     [[ -d "$root/$top" && "$top" != . && "$top" != .. && ! -e "$workspace/$top" ]] && cp -R "$root/$top" "$workspace/$top"
   done < <(jq -r '.repositories[]? | select(.type? == "path") | .url' "$root/composer.json")
 fi
+# Composer reads installation paths and behaviour from many COMPOSER_* variables (COMPOSER_VENDOR_DIR and
+# COMPOSER_BIN_DIR survive an isolated COMPOSER_HOME). Start from a clean slate and set only what the lane owns.
+while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep '^COMPOSER' || true)
 export COMPOSER_HOME="$workspace/home" COMPOSER_CACHE_DIR="$workspace/cache" COMPOSER_NO_INTERACTION=1 COMPOSER_ROOT_VERSION=1.0.0
-unset COMPOSER COMPOSER_NO_BLOCKING COMPOSER_NO_AUDIT COMPOSER_AUDIT_ABANDONED COMPOSER_POLICY \
-  COMPOSER_POLICY_ADVISORIES_BLOCK COMPOSER_POLICY_MALWARE_BLOCK
 composer_run() { composer --working-dir="$workspace" --no-interaction "$@"; }
+
+# Installation must stay inside the workspace: refuse a vendor-dir or bin-dir (for example from composer.json)
+# that resolves anywhere else, before any resolution happens.
+for key in vendor-dir bin-dir; do
+  path="$(composer_run config "$key" --absolute)" || { echo "FAIL: cannot read the effective $key" >&2; exit 1; }
+  if [[ "$path" != "$workspace"/* || "/$path/" == */../* ]]; then
+    printf 'FAIL: the effective %s (%s) is outside the workspace (%s)\n' "$key" "$path" "$workspace" >&2
+    exit 1
+  fi
+done
+# The dependency policy is verified inside the workspace before the first resolution.
+bash "$workspace/scripts/verify-dependency-policy.sh" policy
 
 actual="$(php -r 'echo PHP_VERSION;')"
 flags=(--prefer-stable --no-progress)
