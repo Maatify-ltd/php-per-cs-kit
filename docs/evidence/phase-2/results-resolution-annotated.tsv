@@ -1,0 +1,253 @@
+consumer	host	lane	lane_basis	model	composer_exit	resolved	failure_reason	input_manifest_sha256
+C01	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":95}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":94}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":93}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":95}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":94}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":93}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":95}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":94}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C01	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":93}		7c8d29ff2376025d08677796826addec4e4194c31b695bff0a3edecba74b04d0
+C02	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":43}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.4	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.4	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":43}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":43}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.5	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.5	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":43}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":43}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.6	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C02	8.6	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":43}		69fea5e17c8e7d01ce263322b5f08b0f0b4c6d64fc37395bafb2686dd39d928d
+C03	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C03	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		f6295f09fd7721358df1c98f90bd4d73841361c3b6375c1ef0a080d772c81964
+C04	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.4	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.4	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":35}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.5	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.5	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":35}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.6	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C04	8.6	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":35}		34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1
+C05	8.4	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":31}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":30}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.4	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":31}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":30}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.5	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":31}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":30}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.5	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":31}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":30}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.6	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":31}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":30}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.6	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":31}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C05	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":30}		7d07a24bda9e8962eaa1feb1ae5cbd19c4d3951e6fbe1510735bf88b13cf9355
+C06	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":89}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":88}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":87}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":89}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":88}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":87}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":89}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":88}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C06	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":87}		ba24722727a3d7886efee34b17185e0607b110639bd33885d7fe61ac407c262f
+C07	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C07	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2
+C08	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":74}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":73}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C08	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":72}		fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4
+C09	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":72}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":35}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":72}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":35}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":72}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C09	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":35}		0e3902324e1ef1c81952dcd5e539b81e4866e0453fa5375e9154a7d267161c1e
+C10	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":28}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.4	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.4	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":28}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":28}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.5	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.5	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":28}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":28}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.6	lowest	host-specific (no declared platform; not the declared minimum)	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C10	8.6	lowest	host-specific (no declared platform; not the declared minimum)	baseline	0	{"fixer":null,"kit":null,"packages":28}		11466901d345fb01ab909561a0a953858930d912c57ffe9b70e836f4f8d6a363
+C11	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":67}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":66}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":65}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":67}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":66}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":65}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":67}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":66}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C11	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":65}		50168cac360c1ecf415b686ac2b16c6c37e4130ffb5d813dc1c96e4e368c488e
+C12	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":65}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.4	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.75.0","kit":null,"packages":64}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":65}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.5	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.75.0","kit":null,"packages":64}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.6	highest	qualified-host-emulated	A	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.6	highest	qualified-host-emulated	baseline	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.6	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":66}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C12	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.75.0","kit":null,"packages":64}		b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b
+C13	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":72}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.4	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":35}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":72}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.5	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":35}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":72}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":35}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.6	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":71}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C13	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":35}		d0622bc42cdd3c227a41ab75f4e51c64aa391e33d2199092d05e05e81b456e34
+C14	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":70}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":69}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.4	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":70}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.95.0","kit":null,"packages":69}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":70}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":69}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.5	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":70}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.95.0","kit":null,"packages":69}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.6	highest	qualified-host-emulated	A	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.6	highest	qualified-host-emulated	baseline	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.6	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":70}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C14	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.95.0","kit":null,"packages":69}		efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0
+C15	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":65}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":64}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.4	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":65}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.95.0","kit":null,"packages":64}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":65}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":64}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.5	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":65}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.95.0","kit":null,"packages":64}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":65}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":64}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.6	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":65}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C15	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.95.0","kit":null,"packages":64}		32fa8a6f5c4967ac6118f15b317670466ef2fe538fbe20be621d33fa51b8292f
+C16	8.4	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":33}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":32}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.4	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":33}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":32}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.5	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":33}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":32}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.5	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":33}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":32}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.6	highest	qualified-host-emulated	A	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.6	highest	qualified-host-emulated	baseline	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.6	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":33}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C16	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":32}		9e11ff41da354612e8e988c3cbd4ff4d58b4e529568fde983616759badf4f2c2
+C17	8.4	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":31}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.4	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":31}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.5	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":31}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.5	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":31}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.6	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":31}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.6	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C17	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":31}		052010e7ce242e58508fe930f2f480490ba08a2da93c80902dccddf6455d41fd
+C18	8.4	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":31}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.4	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":31}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.5	highest	qualified-host-emulated	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":31}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.5	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":31}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.6	highest	qualified-host-emulated	A	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.6	highest	qualified-host-emulated	baseline	2	none	Root composer.json requires php >=8.4.27 <8.5.0 || >=8.5.12 <8.6.0 but your php version (8.6.0; overridden via config.platform, same as actual) does not satisfy that requirement.	5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.6	lowest	declared-platform	A	0	{"fixer":null,"kit":"1.0.0","packages":32}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C18	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":31}		5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce
+C19	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":69}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":68}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.4	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":69}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":67}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":69}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":68}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.5	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":69}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":67}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":69}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":68}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.6	lowest	declared-platform	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":69}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C19	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":67}		9c589be1b0539c534d82507a022e99e35aa3688fe731f4add07a7b6809edfeff
+C20	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":41}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":2}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.4	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":2}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":41}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":2}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.5	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":2}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":41}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":null,"kit":null,"packages":2}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C20	8.6	lowest	declared-platform	baseline	0	{"fixer":null,"kit":null,"packages":2}		5bf8ec770206c2544a95d3c5461f47d974270051f5040ccbbd89616e30bc033f
+C21	8.4	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.4	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":75}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.4	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.4.25) does not satisfy that requirement.	47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.4	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":74}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.5	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.5	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":75}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.5	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.11) does not satisfy that requirement.	47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.5	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":74}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.6	highest	qualified-host-emulated	A	0	{"fixer":"v3.95.32","kit":"1.0.0","packages":76}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.6	highest	qualified-host-emulated	baseline	0	{"fixer":"v3.95.32","kit":null,"packages":75}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.6	lowest	declared-platform	A	2	none	maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.6.0) does not satisfy that requirement.	47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318
+C21	8.6	lowest	declared-platform	baseline	0	{"fixer":"v3.94.0","kit":null,"packages":74}		47376528395b2f823a559240849d556058fed9eee0ab0d5e3540a42aae6f4318

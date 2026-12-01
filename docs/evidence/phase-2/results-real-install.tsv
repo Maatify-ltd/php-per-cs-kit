@@ -1,0 +1,337 @@
+consumer	php	step	result	detail
+C04	8.5.13	A-declared-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C04	8.5.13	A-declared-effective-policy	true	inherited from the consumer manifest
+C04	8.5.13	A-declared-graph-sha256	638c5bcbc771b2a25ded31bdb5a4d58c0528716eb9d57dc035880ab7ae34d7b2	71 packages; fixer v3.95.32
+C04	8.5.13	A-declared-lock-diff	{"added":36,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C04	8.5.13	A-declared-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C04	8.5.13	A-declared-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C04	8.5.13	A-declared-require	exit 0	No security vulnerability advisories found.
+C04	8.5.13	A-declared-tool-kit-rules	exit 8	config files loaded: 0; Found 15 of 27 files that can be fixed in 0.989 seconds, 68.00 MB memory used
+C04	8.5.13	A-highest-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C04	8.5.13	A-highest-effective-policy	true	inherited from the consumer manifest
+C04	8.5.13	A-highest-graph-sha256	638c5bcbc771b2a25ded31bdb5a4d58c0528716eb9d57dc035880ab7ae34d7b2	71 packages; fixer v3.95.32
+C04	8.5.13	A-highest-lock-diff	{"added":36,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C04	8.5.13	A-highest-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C04	8.5.13	A-highest-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C04	8.5.13	A-highest-require	exit 0	No security vulnerability advisories found.
+C04	8.5.13	A-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 15 of 27 files that can be fixed in 0.188 seconds, 68.00 MB memory used
+C04	8.5.13	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C04	8.5.13	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C04	8.5.13	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C04	8.5.13	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C04	8.5.13	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C04	8.5.13	B-highest-require	exit 0	No security vulnerability advisories found.
+C04	8.5.13	B-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 15 of 27 files that can be fixed in 0.422 seconds, 64.00 MB memory used
+C04	8.5.13	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C04	8.5.13	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C04	8.5.13	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C04	8.5.13	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C04	8.5.13	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C04	8.5.13	B-lowest-require	exit 0	No security vulnerability advisories found.
+C04	8.5.13	B-lowest-tool-kit-rules	exit 8	config files loaded: 0; Found 15 of 27 files that can be fixed in 0.427 seconds, 64.00 MB memory used
+C04	8.5.13	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C04	8.5.13	baseline-graph-sha256	0f4419ad8e166bc91a384f5d4e1e3f8255dfc22596fc4a2b6b4df70dc4b1cf52	35 packages
+C04	8.5.13	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C04	8.5.13	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C04	8.5.13	baseline-update	exit 0	No security vulnerability advisories found.
+C04	8.5.13	input-manifest-sha256	34afb9f99064ca751f4f60259dc4b880ffa7222ebe433b7ad1e2f6b79a2647e1	composer.json
+C04	8.5.13	input-tree-after	identical	920f7e57123f05ae83d69109844b4de308f361b3488784e1d1a5ad24817b65bc
+C04	8.5.13	input-tree-sha256	920f7e57123f05ae83d69109844b4de308f361b3488784e1d1a5ad24817b65bc	all files except vendor/ and .git/
+C07	8.5.13	A-declared-effective-policy	true	inherited from the consumer manifest
+C07	8.5.13	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C07	8.5.13	A-highest-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C07	8.5.13	A-highest-effective-policy	true	inherited from the consumer manifest
+C07	8.5.13	A-highest-graph-sha256	b02675a8ed15fb6674c8d82c2c1fa6bde868a09281dd6dcb81d164371f4e2c1e	73 packages; fixer v3.95.32
+C07	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C07	8.5.13	A-highest-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C07	8.5.13	A-highest-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C07	8.5.13	A-highest-require	exit 0	No security vulnerability advisories found.
+C07	8.5.13	A-highest-tool-existing-config	exit 0	Found 0 of 65 files that can be fixed in 0.386 seconds, 144.00 MB memory used
+C07	8.5.13	A-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 39 of 47 files that can be fixed in 0.372 seconds, 108.00 MB memory used
+C07	8.5.13	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C07	8.5.13	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C07	8.5.13	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C07	8.5.13	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C07	8.5.13	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C07	8.5.13	B-highest-require	exit 0	No security vulnerability advisories found.
+C07	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 65 files that can be fixed in 0.340 seconds, 128.00 MB memory used
+C07	8.5.13	B-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 39 of 47 files that can be fixed in 0.301 seconds, 96.00 MB memory used
+C07	8.5.13	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C07	8.5.13	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C07	8.5.13	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C07	8.5.13	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C07	8.5.13	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C07	8.5.13	B-lowest-require	exit 0	No security vulnerability advisories found.
+C07	8.5.13	B-lowest-tool-kit-rules	exit 8	config files loaded: 0; Found 39 of 47 files that can be fixed in 0.960 seconds, 96.00 MB memory used
+C07	8.5.13	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C07	8.5.13	baseline-graph-sha256	958395425d2aca9cfdde48aa207aa7db3b036e6305906c4af413420b32081c4e	72 packages
+C07	8.5.13	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C07	8.5.13	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C07	8.5.13	baseline-tool-existing-config	exit 0	Found 0 of 65 files that can be fixed in 0.461 seconds, 126.00 MB memory used
+C07	8.5.13	baseline-update	exit 0	No security vulnerability advisories found.
+C07	8.5.13	input-manifest-sha256	665990d0b4672d7123212e591e456984cf2b2f6b98843befad3af9297d85fcf2	composer.json
+C07	8.5.13	input-tree-after	identical	afa02ac33a512984d579cb02af81ef6037a463dee84c340ee1bc85ef35e43a8e
+C07	8.5.13	input-tree-sha256	afa02ac33a512984d579cb02af81ef6037a463dee84c340ee1bc85ef35e43a8e	all files except vendor/ and .git/
+C08	8.5.13	A-declared-effective-policy	true	inherited from the consumer manifest
+C08	8.5.13	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C08	8.5.13	A-highest-check-platform-reqs-actual-php	exit 0	ext-ctype * success provided by symfony/polyfill-ctype
+C08	8.5.13	A-highest-effective-policy	true	inherited from the consumer manifest
+C08	8.5.13	A-highest-graph-sha256	a2b271270f14a3d6a92319e619f1e1812a84f3def02171b736ecc400eb0d2a88	73 packages; fixer v3.95.32
+C08	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C08	8.5.13	A-highest-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C08	8.5.13	A-highest-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C08	8.5.13	A-highest-require	exit 0	Found 7 security vulnerability advisories affecting 1 package.
+C08	8.5.13	A-highest-tool-existing-config	exit 8	Found 3 of 73 files that can be fixed in 1.158 seconds, 154.00 MB memory used
+C08	8.5.13	A-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 22 of 38 files that can be fixed in 0.538 seconds, 92.00 MB memory used
+C08	8.5.13	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C08	8.5.13	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C08	8.5.13	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C08	8.5.13	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C08	8.5.13	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C08	8.5.13	B-highest-require	exit 0	No security vulnerability advisories found.
+C08	8.5.13	B-highest-tool-existing-config	exit 8	Found 3 of 73 files that can be fixed in 1.473 seconds, 142.00 MB memory used
+C08	8.5.13	B-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 22 of 38 files that can be fixed in 0.870 seconds, 84.00 MB memory used
+C08	8.5.13	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C08	8.5.13	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C08	8.5.13	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C08	8.5.13	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C08	8.5.13	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C08	8.5.13	B-lowest-require	exit 0	No security vulnerability advisories found.
+C08	8.5.13	B-lowest-tool-kit-rules	exit 8	config files loaded: 0; Found 22 of 38 files that can be fixed in 0.616 seconds, 82.00 MB memory used
+C08	8.5.13	baseline-check-platform-reqs-actual-php	exit 0	ext-ctype * success provided by symfony/polyfill-ctype
+C08	8.5.13	baseline-graph-sha256	b4bc74b8a710e0d9190bc93cf22ece36345889d6a2dccd13431c75d1da732d3f	72 packages
+C08	8.5.13	baseline-install	exit 0	-
+C08	8.5.13	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C08	8.5.13	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C08	8.5.13	baseline-tool-existing-config	exit 8	Found 3 of 73 files that can be fixed in 0.907 seconds, 154.00 MB memory used
+C08	8.5.13	input-lock-sha256	c8adf775079f47553c54cef4b78245a8c6578fe0bd6da4831a02a491b7a5b96b	existing composer.lock
+C08	8.5.13	input-manifest-sha256	fce110bfe9f194ef7aef3339eee3bd9f00cb67c815a9a7cbb4c07e1755200df4	composer.json
+C08	8.5.13	input-tree-after	identical	76c107c09932bd02d44b048b3706bfb3edc1468f009cd78774652f1ebd161d7c
+C08	8.5.13	input-tree-sha256	76c107c09932bd02d44b048b3706bfb3edc1468f009cd78774652f1ebd161d7c	all files except vendor/ and .git/
+C12	8.4.28	A-declared-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C12	8.4.28	A-declared-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C12	8.4.28	A-declared-graph-sha256	d258021abbbbcaf69d8628eaae20a1bee404ca2199e32f8ba9e0d7f2592f72be	66 packages; fixer v3.95.32
+C12	8.4.28	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.4.28	A-declared-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.4.28	A-declared-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.4.28	A-declared-require	exit 0	No security vulnerability advisories found.
+C12	8.4.28	A-declared-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 2.064 seconds, 158.00 MB memory used
+C12	8.4.28	A-declared-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.444 seconds, 126.00 MB memory used
+C12	8.4.28	A-highest-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C12	8.4.28	A-highest-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C12	8.4.28	A-highest-graph-sha256	d258021abbbbcaf69d8628eaae20a1bee404ca2199e32f8ba9e0d7f2592f72be	66 packages; fixer v3.95.32
+C12	8.4.28	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.4.28	A-highest-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.4.28	A-highest-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.4.28	A-highest-require	exit 0	No security vulnerability advisories found.
+C12	8.4.28	A-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 1.360 seconds, 160.00 MB memory used
+C12	8.4.28	A-highest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.343 seconds, 126.00 MB memory used
+C12	8.4.28	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.4.28 success
+C12	8.4.28	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C12	8.4.28	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.4.28	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.4.28	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.4.28	B-highest-require	exit 0	No security vulnerability advisories found.
+C12	8.4.28	B-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 1.181 seconds, 150.00 MB memory used
+C12	8.4.28	B-highest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.327 seconds, 112.00 MB memory used
+C12	8.4.28	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.4.28 success
+C12	8.4.28	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C12	8.4.28	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.4.28	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.4.28	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.4.28	B-lowest-require	exit 0	No security vulnerability advisories found.
+C12	8.4.28	B-lowest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.383 seconds, 112.00 MB memory used
+C12	8.4.28	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C12	8.4.28	baseline-graph-sha256	25a500e7c174bcf2b6c4a1482a86e311fd650d45499fc01075f384c45ba88eeb	65 packages
+C12	8.4.28	baseline-install	exit 0	-
+C12	8.4.28	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.4.28	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.4.28	baseline-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 1.048 seconds, 158.00 MB memory used
+C12	8.4.28	input-lock-sha256	2f6fb436edeea10fff83304a40560592b2cb503160fb748d64440192054c01fd	existing composer.lock
+C12	8.4.28	input-manifest-sha256	b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b	composer.json
+C12	8.4.28	input-tree-after	identical	279cd9474b8372ff8858b0652858981e6fee95ab5520e5068e1b3969b60e24e1
+C12	8.4.28	input-tree-sha256	279cd9474b8372ff8858b0652858981e6fee95ab5520e5068e1b3969b60e24e1	all files except vendor/ and .git/
+C12	8.5.13	A-declared-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C12	8.5.13	A-declared-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C12	8.5.13	A-declared-graph-sha256	d258021abbbbcaf69d8628eaae20a1bee404ca2199e32f8ba9e0d7f2592f72be	66 packages; fixer v3.95.32
+C12	8.5.13	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.5.13	A-declared-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.5.13	A-declared-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.5.13	A-declared-require	exit 0	No security vulnerability advisories found.
+C12	8.5.13	A-declared-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 0.960 seconds, 160.00 MB memory used
+C12	8.5.13	A-declared-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.280 seconds, 126.00 MB memory used
+C12	8.5.13	A-highest-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C12	8.5.13	A-highest-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C12	8.5.13	A-highest-graph-sha256	d258021abbbbcaf69d8628eaae20a1bee404ca2199e32f8ba9e0d7f2592f72be	66 packages; fixer v3.95.32
+C12	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C12	8.5.13	A-highest-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.5.13	A-highest-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.5.13	A-highest-require	exit 0	No security vulnerability advisories found.
+C12	8.5.13	A-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 0.828 seconds, 160.00 MB memory used
+C12	8.5.13	A-highest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.271 seconds, 126.00 MB memory used
+C12	8.5.13	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C12	8.5.13	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C12	8.5.13	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.5.13	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.5.13	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.5.13	B-highest-require	exit 0	No security vulnerability advisories found.
+C12	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 0.801 seconds, 150.00 MB memory used
+C12	8.5.13	B-highest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.309 seconds, 114.00 MB memory used
+C12	8.5.13	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C12	8.5.13	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C12	8.5.13	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.5.13	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.5.13	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C12	8.5.13	B-lowest-require	exit 0	No security vulnerability advisories found.
+C12	8.5.13	B-lowest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 57 files that can be fixed in 0.251 seconds, 112.00 MB memory used
+C12	8.5.13	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C12	8.5.13	baseline-graph-sha256	25a500e7c174bcf2b6c4a1482a86e311fd650d45499fc01075f384c45ba88eeb	65 packages
+C12	8.5.13	baseline-install	exit 0	-
+C12	8.5.13	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.5.13	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C12	8.5.13	baseline-tool-existing-config	exit 0	Found 0 of 120 files that can be fixed in 0.891 seconds, 158.00 MB memory used
+C12	8.5.13	input-lock-sha256	2f6fb436edeea10fff83304a40560592b2cb503160fb748d64440192054c01fd	existing composer.lock
+C12	8.5.13	input-manifest-sha256	b328bfcdedf3dfa4791bf2b94fd1c732e02fbec67c64d2fd13e68e92d0516b5b	composer.json
+C12	8.5.13	input-tree-after	identical	279cd9474b8372ff8858b0652858981e6fee95ab5520e5068e1b3969b60e24e1
+C12	8.5.13	input-tree-sha256	279cd9474b8372ff8858b0652858981e6fee95ab5520e5068e1b3969b60e24e1	all files except vendor/ and .git/
+C14	8.5.13	A-declared-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C14	8.5.13	A-declared-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C14	8.5.13	A-declared-graph-sha256	a8cf98e60569b13066c2f856adafd9e177dae9407543084b973dd455a3ab4304	70 packages; fixer v3.95.32
+C14	8.5.13	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C14	8.5.13	A-declared-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.5.13	A-declared-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.5.13	A-declared-require	exit 0	No security vulnerability advisories found.
+C14	8.5.13	A-declared-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 1.321 seconds, 154.00 MB memory used
+C14	8.5.13	A-declared-tool-kit-rules	exit 8	config files loaded: 0; Found 1 of 113 files that can be fixed in 1.083 seconds, 146.00 MB memory used
+C14	8.5.13	A-highest-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C14	8.5.13	A-highest-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C14	8.5.13	A-highest-graph-sha256	a8cf98e60569b13066c2f856adafd9e177dae9407543084b973dd455a3ab4304	70 packages; fixer v3.95.32
+C14	8.5.13	A-highest-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C14	8.5.13	A-highest-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.5.13	A-highest-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.5.13	A-highest-require	exit 0	-
+C14	8.5.13	A-highest-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 1.163 seconds, 154.00 MB memory used
+C14	8.5.13	A-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 1 of 113 files that can be fixed in 0.984 seconds, 146.00 MB memory used
+C14	8.5.13	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C14	8.5.13	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C14	8.5.13	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.5.13	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.5.13	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.5.13	B-highest-require	exit 0	No security vulnerability advisories found.
+C14	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 1.416 seconds, 144.00 MB memory used
+C14	8.5.13	B-highest-tool-kit-rules	exit 8	config files loaded: 0; Found 1 of 113 files that can be fixed in 1.461 seconds, 132.00 MB memory used
+C14	8.5.13	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C14	8.5.13	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C14	8.5.13	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.5.13	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.5.13	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.5.13	B-lowest-require	exit 0	No security vulnerability advisories found.
+C14	8.5.13	B-lowest-tool-kit-rules	exit 8	config files loaded: 0; Found 1 of 113 files that can be fixed in 1.261 seconds, 130.00 MB memory used
+C14	8.5.13	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C14	8.5.13	baseline-graph-sha256	6eb65bf8364fc3a16435acaa47773b727026304ba77e08182d31af8f870b2fcb	69 packages
+C14	8.5.13	baseline-install	exit 0	-
+C14	8.5.13	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.5.13	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.5.13	baseline-tool-existing-config	exit 0	Found 0 of 178 files that can be fixed in 2.907 seconds, 154.00 MB memory used
+C14	8.5.13	input-lock-sha256	339b6be3c91de99242ee16db09986594916c8c7dc47cf0ef293c572dc190e31c	existing composer.lock
+C14	8.5.13	input-manifest-sha256	efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0	composer.json
+C14	8.5.13	input-tree-after	identical	353e0d8655c2cfd473edb7ddc092c3997d0b6b58fae63e8807c50182f0078fb6
+C14	8.5.13	input-tree-sha256	353e0d8655c2cfd473edb7ddc092c3997d0b6b58fae63e8807c50182f0078fb6	all files except vendor/ and .git/
+C14	8.6.0	A-declared-check-platform-reqs-actual-php	exit 1	php 8.6.0 maatify/php-i18n requires php ([[>= 8.4.27.0-dev < 8.5.0.0-dev] || [>= 8.5.12.0-dev < 8.6.0.0-dev]]) maatify/php-i18n requires php (>=8.4.27
+C14	8.6.0	A-declared-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C14	8.6.0	A-declared-graph-sha256	a8cf98e60569b13066c2f856adafd9e177dae9407543084b973dd455a3ab4304	70 packages; fixer v3.95.32
+C14	8.6.0	A-declared-lock-diff	{"added":1,"changed":0,"removed":0,"unrelated":0}	unrelated: []
+C14	8.6.0	A-declared-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.6.0	A-declared-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.6.0	A-declared-require	exit 0	No security vulnerability advisories found.
+C14	8.6.0	A-declared-tool-existing-config	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.
+C14	8.6.0	A-declared-tool-kit-rules	exit 1	config files loaded: 0; PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.
+C14	8.6.0	A-highest-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C14	8.6.0	A-highest-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C14	8.6.0	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.6.0 success
+C14	8.6.0	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C14	8.6.0	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.6.0	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.6.0	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.6.0	B-highest-require	exit 0	No security vulnerability advisories found.
+C14	8.6.0	B-highest-tool-existing-config	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.
+C14	8.6.0	B-highest-tool-kit-rules	exit 1	config files loaded: 0; PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.
+C14	8.6.0	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.6.0 success
+C14	8.6.0	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C14	8.6.0	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.6.0	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.6.0	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C14	8.6.0	B-lowest-require	exit 0	No security vulnerability advisories found.
+C14	8.6.0	B-lowest-tool-kit-rules	exit 1	config files loaded: 0; PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.
+C14	8.6.0	baseline-check-platform-reqs-actual-php	exit 1	php 8.6.0 maatify/php-i18n requires php ([[>= 8.4.27.0-dev < 8.5.0.0-dev] || [>= 8.5.12.0-dev < 8.6.0.0-dev]]) maatify/php-i18n requires php (>=8.4.27
+C14	8.6.0	baseline-graph-sha256	6eb65bf8364fc3a16435acaa47773b727026304ba77e08182d31af8f870b2fcb	69 packages
+C14	8.6.0	baseline-install	exit 0	-
+C14	8.6.0	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.6.0	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C14	8.6.0	baseline-tool-existing-config	exit 1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0.
+C14	8.6.0	input-lock-sha256	339b6be3c91de99242ee16db09986594916c8c7dc47cf0ef293c572dc190e31c	existing composer.lock
+C14	8.6.0	input-manifest-sha256	efc43a9915d6bb7f0d161fa6f385b7bf87160cb0793407261359791dfc4b44c0	composer.json
+C14	8.6.0	input-tree-after	identical	353e0d8655c2cfd473edb7ddc092c3997d0b6b58fae63e8807c50182f0078fb6
+C14	8.6.0	input-tree-sha256	353e0d8655c2cfd473edb7ddc092c3997d0b6b58fae63e8807c50182f0078fb6	all files except vendor/ and .git/
+C18	8.4.28	A-declared-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C18	8.4.28	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.4.28	A-highest-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C18	8.4.28	A-highest-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.4.28	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.4.28 success
+C18	8.4.28	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C18	8.4.28	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.4.28	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.4.28	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.4.28	B-highest-require	exit 0	No security vulnerability advisories found.
+C18	8.4.28	B-highest-tool-existing-config	exit 0	Found 0 of 27 files that can be fixed in 0.323 seconds, 68.00 MB memory used
+C18	8.4.28	B-highest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 11 files that can be fixed in 0.268 seconds, 48.00 MB memory used
+C18	8.4.28	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.4.28 success
+C18	8.4.28	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C18	8.4.28	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.4.28	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.4.28	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.4.28	B-lowest-require	exit 0	No security vulnerability advisories found.
+C18	8.4.28	B-lowest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 11 files that can be fixed in 0.179 seconds, 48.00 MB memory used
+C18	8.4.28	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C18	8.4.28	baseline-graph-sha256	c51609e85ca8f6e182c198cb28c03b40f4287c3a70d34efc1d9253301d0465f1	30 packages
+C18	8.4.28	baseline-install	exit 4	Warning: The lock file is not up to date with the latest changes in composer.json. You may be getting outdated dependencies. It is recommended that you run `composer upda
+C18	8.4.28	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C18	8.4.28	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C18	8.4.28	clean-baseline-plus-kit	exit 0	No security vulnerability advisories found.
+C18	8.4.28	clean-baseline-requires-fixer	php-cs-fixer/shim:^3.95	root requirements that name a php-cs-fixer package
+C18	8.4.28	clean-baseline-update	exit 0	No security vulnerability advisories found.
+C18	8.4.28	input-lock-sha256	64d9638486f3a6c548e4da457ad3d7045d390b7d876f86d8b4500061eed42b0f	existing composer.lock
+C18	8.4.28	input-manifest-sha256	5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce	composer.json
+C18	8.4.28	input-tree-after	identical	60f036a6129410c25b036cf3226349f22bf3e4e301d30a7e4b487eea6f896c00
+C18	8.4.28	input-tree-sha256	60f036a6129410c25b036cf3226349f22bf3e4e301d30a7e4b487eea6f896c00	all files except vendor/ and .git/
+C18	8.5.13	A-declared-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C18	8.5.13	A-declared-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.5.13	A-highest-effective-policy	{"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"block":false,"audit":"fail"}}	inherited from the consumer manifest
+C18	8.5.13	A-highest-require	exit 2	Your requirements could not be resolved to an installable set of packages.
+C18	8.5.13	B-highest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C18	8.5.13	B-highest-graph-sha256	ad80e4c537b429c931ce69f8cc5d3034d6f509e71d13af41cc7b39ea43ea5707	39 packages; fixer v3.95.32; platform {}
+C18	8.5.13	B-highest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.5.13	B-highest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.5.13	B-highest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.5.13	B-highest-require	exit 0	No security vulnerability advisories found.
+C18	8.5.13	B-highest-tool-existing-config	exit 0	Found 0 of 27 files that can be fixed in 1.176 seconds, 68.00 MB memory used
+C18	8.5.13	B-highest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 11 files that can be fixed in 0.422 seconds, 48.00 MB memory used
+C18	8.5.13	B-lowest-check-platform-reqs-actual-php	exit 0	ext-filter 8.5.13 success
+C18	8.5.13	B-lowest-graph-sha256	f5ede8ec21972d1b2ed795ed7807e6d98a7752e91d87aa278a6deac7f6c3a016	39 packages; fixer v3.95.32; platform {"php":"8.4.0"}
+C18	8.5.13	B-lowest-policy-audit-locked-and-installed	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.5.13	B-lowest-policy-before-resolution	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.5.13	B-lowest-policy-effective	exit 0	PASS: the fail-closed dependency policy is exact in the manifest and in the effective configuration
+C18	8.5.13	B-lowest-require	exit 0	No security vulnerability advisories found.
+C18	8.5.13	B-lowest-tool-kit-rules	exit 0	config files loaded: 0; Found 0 of 11 files that can be fixed in 0.365 seconds, 48.00 MB memory used
+C18	8.5.13	baseline-check-platform-reqs-actual-php	exit 0	ext-dom 20031129 success
+C18	8.5.13	baseline-graph-sha256	c51609e85ca8f6e182c198cb28c03b40f4287c3a70d34efc1d9253301d0465f1	30 packages
+C18	8.5.13	baseline-install	exit 4	Warning: The lock file is not up to date with the latest changes in composer.json. You may be getting outdated dependencies. It is recommended that you run `composer upda
+C18	8.5.13	baseline-policy-audit-locked-and-installed	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C18	8.5.13	baseline-policy-effective	exit 1	FAIL: composer.json config.policy must equal exactly the required fail-closed policy
+C18	8.5.13	clean-baseline-plus-kit	exit 0	No security vulnerability advisories found.
+C18	8.5.13	clean-baseline-requires-fixer	php-cs-fixer/shim:^3.95	root requirements that name a php-cs-fixer package
+C18	8.5.13	clean-baseline-update	exit 0	No security vulnerability advisories found.
+C18	8.5.13	input-lock-sha256	64d9638486f3a6c548e4da457ad3d7045d390b7d876f86d8b4500061eed42b0f	existing composer.lock
+C18	8.5.13	input-manifest-sha256	5ab8316dc98ba24db88f7212f57155a049ab0c2ec53facd5cc79fbfac8085bce	composer.json
+C18	8.5.13	input-tree-after	identical	60f036a6129410c25b036cf3226349f22bf3e4e301d30a7e4b487eea6f896c00
+C18	8.5.13	input-tree-sha256	60f036a6129410c25b036cf3226349f22bf3e4e301d30a7e4b487eea6f896c00	all files except vendor/ and .git/

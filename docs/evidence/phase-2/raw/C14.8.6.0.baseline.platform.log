@@ -1,0 +1,14 @@
+Checking platform requirements using the lock file
+ext-dom       20031129                                                                                                                                                                         success
+ext-filter    8.6.0                                                                                                                                                                            success
+ext-hash      8.6.0                                                                                                                                                                            success
+ext-iconv     8.6.0                                                                                                                                                                            success
+ext-json      8.6.0                                                                                                                                                                            success
+ext-libxml    8.6.0                                                                                                                                                                            success
+ext-mbstring  *                                                                                                                                                                                success provided by symfony/polyfill-mbstring
+ext-pdo       8.6.0                                                                                                                                                                            success
+ext-pdo_mysql 8.6.0                                                                                                                                                                            success
+ext-phar      8.6.0                                                                                                                                                                            success
+ext-tokenizer 8.6.0                                                                                                                                                                            success
+ext-xmlwriter 8.6.0                                                                                                                                                                            success
+php           8.6.0    maatify/php-i18n requires php ([[>= 8.4.27.0-dev < 8.5.0.0-dev] || [>= 8.5.12.0-dev < 8.6.0.0-dev]]) maatify/php-i18n requires php (>=8.4.27 <8.5.0 || >=8.5.12 <8.6.0) failed

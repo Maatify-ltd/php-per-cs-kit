@@ -1,0 +1,13 @@
+host	mode	file	exit	summary
+8.4.28	default	plain	0	Found 0 of 1 files that can be fixed in 0.041 seconds, 16.00 MB memory used
+8.4.28	default	pipe	4	Found 0 of 1 files that can be fixed in 0.004 seconds, 16.00 MB memory used
+8.4.28	allow-unsupported	plain	0	Found 0 of 1 files that can be fixed in 0.011 seconds, 16.00 MB memory used
+8.4.28	allow-unsupported	pipe	4	Found 0 of 1 files that can be fixed in 0.005 seconds, 16.00 MB memory used
+8.5.13	default	plain	0	Found 0 of 1 files that can be fixed in 0.023 seconds, 16.00 MB memory used
+8.5.13	default	pipe	0	Found 0 of 1 files that can be fixed in 0.022 seconds, 16.00 MB memory used
+8.5.13	allow-unsupported	plain	0	Found 0 of 1 files that can be fixed in 0.009 seconds, 16.00 MB memory used
+8.5.13	allow-unsupported	pipe	0	Found 0 of 1 files that can be fixed in 0.008 seconds, 16.00 MB memory used
+8.6.0	default	plain	1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Config::setUns
+8.6.0	default	pipe	1	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Add `Config::setUns
+8.6.0	allow-unsupported	plain	0	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Execution may be un
+8.6.0	allow-unsupported	pipe	0	PHP CS Fixer currently supports PHP syntax only up to PHP 8.5, current PHP version: 8.6.0. Execution may be un

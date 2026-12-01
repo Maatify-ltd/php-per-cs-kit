@@ -1,0 +1,12 @@
+./composer.json has been updated
+Running composer update maatify/php-per-cs-kit --with-dependencies
+Loading composer repositories with package information
+Dependency friendsofphp/php-cs-fixer is also a root requirement. Package has not been listed as an update argument, so keeping locked at old version. Use --with-all-dependencies (-W) to include root dependencies.
+Updating dependencies
+Your requirements could not be resolved to an installable set of packages.
+
+  Problem 1
+    - Root composer.json requires maatify/php-per-cs-kit ^1.0 -> satisfiable by maatify/php-per-cs-kit[1.0.0].
+    - maatify/php-per-cs-kit 1.0.0 requires php ^8.4 -> your php version (8.2.0; overridden via config.platform, actual: 8.5.13) does not satisfy that requirement.
+
+Installation failed, reverting ./composer.json and ./composer.lock to their original content.

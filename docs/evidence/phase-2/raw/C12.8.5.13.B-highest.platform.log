@@ -1,0 +1,7 @@
+Checking platform requirements using the lock file
+ext-filter    8.5.13   success
+ext-hash      8.5.13   success
+ext-iconv     8.5.13   success
+ext-json      8.5.13   success
+ext-tokenizer 8.5.13   success
+php           8.5.13   success
