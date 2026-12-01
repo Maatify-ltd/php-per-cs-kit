@@ -49,6 +49,12 @@ receive security advisories and critical update notices. Maatify Ltd. uses those
 details to administer licenses and send those notices. See [LICENSE](LICENSE)
 for the terms.
 
+## 👤 Author
+
+Engineered by **Mohamed Abdulalim** ([@megyptm](https://github.com/megyptm))<br>
+Backend Lead & Technical Architect<br>
+[https://www.maatify.dev](https://www.maatify.dev)
+
 ---
 
 <div align="center">

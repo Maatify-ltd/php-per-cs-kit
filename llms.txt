@@ -13,3 +13,4 @@ This file is a navigation aid for an AI consumer of the package. It does not def
 
 - [Changelog](CHANGELOG.md): release history, currently unreleased.
 - [Security Policy](SECURITY.md): how to report a vulnerability.
+- [Code of Conduct](CODE_OF_CONDUCT.md): conduct expectations and how to report a concern.
