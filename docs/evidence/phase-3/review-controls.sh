@@ -130,4 +130,23 @@ project "$tmp/blockc" B.php "$H"$'switch ($value) {
         break;
 }'
 expect "a fall-through claim in a multi-line block comment is refused as an unsupported form" 8 "$tmp/blockc"
+
+# the claim's adjacent comment group (contract found by the prior-art comparison): the claim is the only comment of its
+# group, unless each additional comment has its own record and is not uncertain
+grp() { printf 'switch ($value) {\n    case 1:\n        echo 1;\n%s    case 2:\n        echo 2;\n        break;\n}\n' "$1"; }
+project "$tmp/g-first" G.php "$H$(grp $'        // Do not enter the next case.\n        // Deliberate fall-through.\n')"
+expect "a contradictory comment BEFORE a clear claim in the same group is a violation (the donor corpus's fail-open case)" 8 "$tmp/g-first"
+project "$tmp/g-after" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Do not enter the next case.\n')"
+expect "a contradictory comment AFTER a clear claim in the same group is a violation" 8 "$tmp/g-after"
+project "$tmp/g-unrelated" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Return home immediately.\n')"
+expect "an unrelated additional comment in the claim group is a violation unless recorded" 8 "$tmp/g-unrelated"
+lg="$(grep -n '^    case 1:' "$tmp/g-unrelated/src/G.php" | cut -d: -f1)"; rec G.php "$lg" 'case 1:' 'Return home immediately.' > "$tmp/g-rec.tsv"
+expect "the same additional comment with its own record is accepted when the claim is clear" 0 "$tmp/g-unrelated" "$tmp/g-rec.tsv"
+project "$tmp/g-question" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Which report contains the total?\n')"
+rec G.php "$lg" 'case 1:' 'Which report contains the total?' > "$tmp/g-q.tsv"
+expect "an additional comment that is a question cannot be authorized by a record" 8 "$tmp/g-question" "$tmp/g-q.tsv"
+project "$tmp/g-two" G.php "$H$(grp $'        // Deliberate fall-through.\n        // Falls through intentionally.\n')"
+expect "two claims in one group are a violation" 8 "$tmp/g-two"
+project "$tmp/g-blank" G.php "$H$(grp $'        // Return home immediately.\n\n        // Deliberate fall-through.\n')"
+expect "a comment separated by a blank line is a different group: it is not judged by the claim policy (the clear claim is accepted)" 0 "$tmp/g-blank"
 exit "$failed"

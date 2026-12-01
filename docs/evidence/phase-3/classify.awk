@@ -140,6 +140,31 @@ BEGIN {
       if (!linecomment(L[i])) continue
       t = commenttext(L[i])
       if (!(tolower(t) ~ /(no break|fall(s|ing)?[- ]?through)/) && !recordFor(L[i], i)) continue
+      # the claim's adjacent comment group: consecutive comment lines with no blank line between them. The contract: the
+      # claim is the ONLY comment of its group, unless every additional comment is covered by its own record and is not
+      # uncertain. Contradictory or unrelated neighbors are never judged by wording beyond the closed uncertainty list.
+      gs = i; while (gs > 1 && data[gs - 1] == 0 && linecomment(L[gs - 1])) gs--
+      ge = i; while (ge < N && data[ge + 1] == 0 && linecomment(L[ge + 1])) ge++
+      if (ge > gs) {
+        if (gdone[gs]) continue
+        gdone[gs] = 1; gbad = 0; kwn = 0; rcn = 0
+        for (j = gs; j <= ge; j++) {
+          kw[j] = (tolower(commenttext(L[j])) ~ /(no break|fall(s|ing)?[- ]?through)/) ? 1 : 0
+          rc[j] = recordFor(L[j], j) ? 1 : 0
+          kwn += kw[j]; rcn += (rc[j] && !kw[j])
+        }
+        # the claim is the keyword comment; a record-only comment is the claim only when no comment has a keyword
+        nclaims = (kwn > 0) ? kwn : rcn
+        for (j = gs; j <= ge; j++) {
+          isclaim = (kwn > 0) ? kw[j] : rc[j]
+          if (isclaim) gline = j
+          if (uncertain(L[j])) { printf "claims\t%s\tclaim group at original lines %d-%d\tVIOLATION\tuncertain, question or negated wording in the group (line %d) is never clear; owner label line %d\n", file, gs, ge, j, owner[i]; gbad = 1 }
+          else if (!isclaim && !rc[j]) { printf "claims\t%s\tclaim group at original lines %d-%d\tVIOLATION\tadditional comment at line %d is not recorded (a claim must be the only comment of its group); owner label line %d\n", file, gs, ge, j, owner[i]; gbad = 1 }
+        }
+        if (nclaims > 1) { printf "claims\t%s\tclaim group at original lines %d-%d\tVIOLATION\tmore than one claim in the group; owner label line %d\n", file, gs, ge, owner[i]; gbad = 1 }
+        if (gbad) continue
+        i = gline
+      }
       w = "owner label line " owner[i]
       if (!beforeNextCase(i)) { printf "claims\t%s\tclaim at original line %d\tVIOLATION\tnot directly before another case of the same switch (final case or misplaced); %s\n", file, i, w; continue }
       w = w "; next case label line " nextSignificant(i)
