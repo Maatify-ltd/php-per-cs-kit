@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Route B of the study: an isolated tool root with the kit's exact policy. Sourced by real-install-inner.sh, which
-# provides rec, run, gate, kit_setup, graph_sha, tool_rules, tool_ownconfig, $w, $policy, $PHP_VERSION and the
+# provides run and gate (study-lib.sh), kit_setup, graph_sha, tool_rules, tool_ownconfig, $w, $policy, $PHP_VERSION and the
 # study's composer flags. The two mandatory gates are fail-closed: a failed pre-resolution policy gate stops the case
 # before resolution, and a failed post-installation gate or platform check stops it before any tool run is recorded as
 # a positive result. Baseline and route A cases stay diagnostic and report their failures.
@@ -12,7 +12,7 @@ b_route() { # b_route <highest|lowest>
   jq -n --argjson policy "$policy" --argjson platform "$platform" \
     '{name:"study/per-cs-kit-tool-root",description:"Isolated tool root used by the Phase 2 study",license:"proprietary",type:"project",require:{},config:{policy:$policy,platform:$platform}}' > composer.json
   kit_setup "$d"
-  if ! (cd "$d" && run "B-$lane-policy-before-resolution" "B-$lane.pre" bash -c 'mkdir -p scripts && cp /kit/scripts/verify-dependency-policy.sh scripts/ && bash scripts/verify-dependency-policy.sh policy'); then
+  if ! (cd "$d" && run "B-$lane-policy-before-resolution" "B-$lane.pre" bash -c 'mkdir -p scripts && cp "$KIT_SCRIPTS/verify-dependency-policy.sh" scripts/ && bash scripts/verify-dependency-policy.sh policy'); then
     rec "B-$lane-stopped" "not resolved" "the mandatory pre-resolution policy gate failed"
     return 1
   fi

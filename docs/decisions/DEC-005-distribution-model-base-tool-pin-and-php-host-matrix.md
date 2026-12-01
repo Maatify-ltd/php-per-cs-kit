@@ -35,4 +35,4 @@ A release with `require.php` `^8.4` is qualified under CI Workflow Standard §7 
 
 ## Consequences
 
-Phase 3 compares workaround strategies on top of `3.95.32` and continues on qualified 8.5. The retained study harness is fail-closed for route B ([b-route.sh](../evidence/phase-2/b-route.sh) with its [control](../evidence/phase-2/b-route-control.sh)). Phase 5 repeats this study as an external Consumer Harness against the implemented kit. No code, tag, release, or consumer adoption follows from this record.
+Phase 3 compares workaround strategies on top of `3.95.32` and continues on qualified 8.5. The retained study harness is fail-closed for route B ([b-route.sh](../evidence/phase-2/b-route.sh) and its gate in [study-lib.sh](../evidence/phase-2/study-lib.sh), with a [control](../evidence/phase-2/b-route-control.sh) that runs the real gate). Phase 5 repeats this study as an external Consumer Harness against the implemented kit. No code, tag, release, or consumer adoption follows from this record.

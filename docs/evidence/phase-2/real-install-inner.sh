@@ -9,26 +9,10 @@ w=/w; mkdir -p "$w" /out/logs
 export COMPOSER_HOME=/tmp/ch COMPOSER_CACHE_DIR=/cache COMPOSER_ROOT_VERSION=1.0.0 COMPOSER_NO_INTERACTION=1
 cflags=(--no-scripts --no-plugins --no-progress --no-ansi)
 policy="$(jq -c .config.policy /kit/composer.json)"
-rec() { printf '%s\t%s\t%s\t%s\t%s\n' "$cid" "$PHP_VERSION" "$1" "$2" "${3:--}" >> /out/results-real-install.tsv; }
-logf() { echo "/out/logs/$cid.$PHP_VERSION.$1.log"; }
+source /study/study-lib.sh
 # full-length identities of the inputs (never truncated)
 tree_sha() { (cd /ro && find . -type f ! -path './vendor/*' ! -path './.git/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1); }
 graph_sha() { jq -r '[(.packages + .["packages-dev"])[] | .name + "@" + .version] | sort | join("\n")' "$1" | sha256sum | cut -d' ' -f1; }
-run() { # run <label> <logname> <cmd...>
-  local label="$1" log; log="$(logf "$2")"; shift 2
-  "$@" > "$log" 2>&1; local status=$?
-  rec "$label" "exit $status" "$(grep -m1 -E 'failed|does not satisfy|could not be resolved|Problem 1|conflicts|FAIL|Found [0-9]+ of|Found [0-9]+ security|No security|PASS|Warning|success' "$log" | tr -s ' ' | cut -c1-170)"
-  return $status
-}
-gate() { # gate <label> <root>: the pinned dependency-policy gate, then a platform check against the ACTUAL interpreter
-  local label="$1" root="$2"
-  mkdir -p "$root/scripts" && cp /kit/scripts/verify-dependency-policy.sh "$root/scripts/"
-  (cd "$root" && run "$label-policy-effective" "$label.policy" bash scripts/verify-dependency-policy.sh policy)
-  [[ -f "$root/composer.lock" ]] || return 0
-  (cd "$root" && run "$label-policy-audit-locked-and-installed" "$label.gate-audit" bash scripts/verify-dependency-policy.sh audit)
-  local chk="$root.platform-check"; rm -rf "$chk"; mkdir -p "$chk" && cp "$root/composer.json" "$root/composer.lock" "$chk/"
-  (cd "$chk" && composer config --unset platform.php >/dev/null 2>&1; run "$label-check-platform-reqs-actual-php" "$label.platform" composer check-platform-reqs --lock --no-ansi)
-}
 kit_setup() { mkdir -p "$1/pkg" && rm -rf "$1/pkg/kit" && cp -R /spec/kit "$1/pkg/kit" && (cd "$1" && composer config repositories.kit '{"type":"path","url":"pkg/kit","options":{"symlink":false}}' --no-interaction); }
 # Tool execution. Kit rules: neutral cwd and an explicit rule set and path, so no config file is loaded (checked in the
 # log). The consumer's own config is a separate migration observation with an explicit --config.
