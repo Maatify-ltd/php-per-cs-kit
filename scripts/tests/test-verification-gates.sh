@@ -103,7 +103,7 @@ done
 exec "$real" "\$@"
 STUB
 chmod +x "$stub/composer"
-for payload in '' '   ' '{}' '{"locked":null}' '{"locked":{}}' '{"locked":""}' '{"locked":[]}' '{"installed":[]}' 'null' '""' 'garbage'; do
+for payload in '' '   ' '[] []' '{}' '{"locked":null}' '{"locked":{}}' '{"locked":""}' '{"locked":[]}' '{"installed":[]}' 'null' '""' 'garbage'; do
   n=$((n + 1)); d="$(fresh "bad-show-$n")"; resolve "$d"
   if PATH="$stub:$PATH" STUB_SHOW_OUTPUT="$payload" bash "$d/scripts/verify-dependency-policy.sh" audit >"$d/out.txt" 2>&1; then
     echo "FAIL: unrecognized show output $payload was accepted" >&2; failed=1
