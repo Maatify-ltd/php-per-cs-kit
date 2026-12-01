@@ -100,7 +100,15 @@ jobs:
         run: |
           set -euo pipefail
           flags=(--prefer-stable --no-progress)
-          if [[ "$DEPENDENCIES" == lowest ]]; then flags+=(--prefer-lowest); fi
+          if [[ "$DEPENDENCIES" == lowest ]]; then
+            # Resolve against the declared technical minimum platform (config.platform.php) with the lowest bounds.
+            flags+=(--prefer-lowest)
+          else
+            # Resolve against the effective actual PHP platform of this lane, so config.platform.php cannot mask
+            # newer compatible dependencies (CI Workflow Standard section 6). The change is limited to this
+            # ephemeral CI workspace.
+            composer config --unset platform.php
+          fi
           composer update "${flags[@]}"
       - name: Platform requirements (nothing ignored)
         run: composer check-platform-reqs

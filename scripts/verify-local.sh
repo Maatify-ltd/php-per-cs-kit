@@ -5,7 +5,7 @@ set -euo pipefail
 #
 #   verify-local.sh [--lowest] [--without-lint]
 #
-# Full parity requires: PHP 8.4.28+ (or 8.5.13+, 8.6) with mbstring/json/tokenizer/ctype, Composer 2.10+, jq, git,
+# Full parity requires: PHP 8.4, 8.5 or 8.6 at or above the canonical security floor, with mbstring/json/tokenizer/ctype, Composer 2.10+, jq, git,
 # bash, and actionlint 1.7.12 (https://github.com/rhysd/actionlint/releases/tag/v1.7.12). A missing prerequisite
 # fails the run. `--without-lint` runs everything except the workflow lint and ends with exit status 3 and an
 # explicit "REDUCED RUN" notice, so it can never be mistaken for the full gate. Exit status 0 means every CI gate
@@ -39,7 +39,10 @@ if [[ -e composer.lock || -L composer.lock || -e vendor || -L vendor ]]; then
 fi
 
 created=1
-trap '((created)) && rm -rf -- "$root/composer.lock" "$root/vendor"' EXIT
+manifest_backup="$(mktemp "${TMPDIR:-/tmp}/php-per-cs-kit-composer.XXXXXXXX")"
+cp composer.json "$manifest_backup"
+# Remove only what this run created and restore composer.json, which the highest-dependency lane edits temporarily.
+trap '((created)) && rm -rf -- "$root/composer.lock" "$root/vendor"; cp "$manifest_backup" "$root/composer.json"; rm -f "$manifest_backup"' EXIT
 minor="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
 
 step() { printf '\n== %s\n' "$1"; }
@@ -59,7 +62,11 @@ step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
 step 'Resolve'
 flags=(--prefer-stable --no-progress)
-((lowest)) && flags+=(--prefer-lowest)
+if ((lowest)); then
+  flags+=(--prefer-lowest) # against the declared technical minimum platform (config.platform.php)
+else
+  composer config --unset platform.php # the effective actual PHP platform; composer.json is restored on exit
+fi
 composer update "${flags[@]}"
 step 'Platform requirements'; composer check-platform-reqs
 step 'Dependency audit'; bash scripts/verify-dependency-policy.sh audit

@@ -2,15 +2,15 @@
 
 ## Package identity and boundaries
 
-`maatify/php-per-cs-kit` is a development-only Composer package that will verify PHP code against PHP-FIG PER Coding Style 3.1 (see [DEC-001](docs/decisions/DEC-001-initial-repository-bootstrap.md) and the central decision DEC-062 of the pinned standards). It is in the foundation stage: it contains no PHP implementation yet, and it makes no PER-CS conformance claim. It never modifies code it checks, and it is not a general Shell or Markdown parser.
+`maatify/php-per-cs-kit` is a development-only Composer package that will verify PHP code against PHP-FIG PER Coding Style 3.1 (see the [Roadmap](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1), which records the planned scope and the central decision it implements, and [DEC-001](docs/decisions/DEC-001-initial-repository-bootstrap.md)). It is in the foundation stage: it contains no PHP implementation yet, and it makes no PER-CS conformance claim. It never modifies code it checks, and it is not a general Shell or Markdown parser.
 
 ## Ways to contribute
 
-Open an issue to discuss a change, then a pull request from a branch. Pull requests are reviewed independently before any merge, and nothing is merged, tagged, released or published without the owner's explicit approval. Architecture-level changes (new gates, support matrix, adoption of further standards) need a decision record in `docs/decisions/` first.
+Propose a change with a pull request from a branch. Opening an issue first is welcome for anything that needs discussion, but it is not required. Pull requests are reviewed independently before any merge, and nothing is merged, tagged, released or published without the owner's explicit approval. Architecture-level changes (new gates, support matrix, adoption of further standards) need a decision record in `docs/decisions/` first.
 
 ## Local verification
 
-Prerequisites for the full gate: PHP 8.4.28 or later 8.4, or 8.5.13 or later (8.6 is verified at foundation level), with `mbstring`, `json`, `tokenizer` and `ctype`; Composer 2.10 or later; `jq`; `git`; `bash`; and `actionlint` 1.7.12 ([releases](https://github.com/rhysd/actionlint/releases/tag/v1.7.12), the version CI pins). A missing prerequisite fails the run.
+Prerequisites for the full gate: a stable PHP 8.4, 8.5 or 8.6 CLI that meets the security patch floor of the pinned PHP Runtime Security Standard (8.6 is qualified through recorded official evidence and is verified at foundation level only), with `mbstring`, `json`, `tokenizer` and `ctype`; Composer 2.10 or later; `jq`; `git`; `bash`; and `actionlint` 1.7.12 ([releases](https://github.com/rhysd/actionlint/releases/tag/v1.7.12), the version CI pins). A missing prerequisite fails the run.
 
 Run every CI gate in CI order on the PHP minor on `PATH`:
 
@@ -23,8 +23,9 @@ Exit status `0` means every CI gate passed. The script refuses to start, changin
 | CI gate | Local command |
 | --- | --- |
 | Workflow lint | `actionlint .github/workflows/*.yml` |
-| PHP version and security patch floor | `composer verify:php-floor -- <8.4\|8.5\|8.6>` |
-| Declared `require.php` boundaries | `composer verify:php-constraint` |
+| PHP interpreter security qualification (floors read from the pinned standard) | `composer verify:php-floor -- <8.4\|8.5\|8.6>` |
+| Declared `require.php` technical boundary and `config.platform.php` | `composer verify:php-constraint` |
+| Tracked disposable files (no `composer.lock`, `vendor/` or caches tracked) | `git ls-files \| grep -E '(^\|/)(composer\.lock\|vendor/)\|\.cache'` must print nothing |
 | Whitespace (committed tree, index, working tree and untracked files) | `composer whitespace` |
 | Negative and positive controls of the dependency gate | `composer test:gates` |
 | Regression controls of the local scripts | `composer test:local-scripts` |
@@ -38,7 +39,7 @@ There is no test suite or source code yet, so there are no unit or integration r
 
 ## Pull request expectations
 
-- One open pull request at a time; the description states scope, evidence (the local command output and CI run), and what is deliberately not done.
+- The description states scope, evidence (the local command output and CI run), and what is deliberately not done.
 - All CI jobs and the stable `CI gate` job pass.
 - The pinned copy in `docs/php-engineering-standards/` is byte-identical upstream content and changes only through a recorded adoption or upgrade.
 

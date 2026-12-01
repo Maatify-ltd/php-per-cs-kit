@@ -79,9 +79,35 @@ done
 # An early gate failure leaves no disposable state behind and claims no success
 d="$(new_repo local-early-failure full)"; printf 'x \n' > "$d/bad.txt"; git -C "$d" add bad.txt; git -C "$d" commit -q -m bad
 status=0; bash "$d/scripts/verify-local.sh" --without-lint >"$d.out" 2>&1 || status=$?
-if [[ "$status" != 0 && "$status" != 3 && ! -e "$d/composer.lock" && ! -e "$d/vendor" ]] && ! grep -q 'passed' "$d.out"; then
+if [[ "$status" != 0 && "$status" != 3 && ! -e "$d/composer.lock" && ! -e "$d/vendor" ]] && git -C "$d" diff --quiet -- composer.json && ! grep -q 'passed' "$d.out"; then
   ok 'an early failure fails the run, leaves nothing, and claims no success'
 else bad "early failure handled wrongly (status $status)"; cat "$d.out" >&2; fi
+
+# The PHP qualification reads the floors from the pinned standard and fails closed. A stub php reports a version.
+stubphp="$workspace/stubphp"; mkdir -p "$stubphp"
+cat > "$stubphp/php" <<'STUB'
+#!/usr/bin/env bash
+v="$STUB_PHP_VERSION"; IFS=. read -r a b c <<<"${v%%[!0-9.]*}"
+case "$2" in
+  'echo PHP_VERSION;') printf '%s' "$v" ;;
+  'echo PHP_VERSION_ID;') printf '%s' "$((a * 10000 + b * 100 + c))" ;;
+  'echo PHP_SAPI;') printf cli ;;
+  'echo PHP_ZTS;') ;;
+esac
+STUB
+chmod +x "$stubphp/php"
+floor_case() { # floor_case <minor> <version> <expected: pass|fail>
+  local d="$workspace/floor-$1-$2" status=0
+  mkdir -p "$d/scripts" "$d/docs"
+  cp "$root/scripts/check-php-floor.sh" "$d/scripts/"
+  cp -R "$root/docs/php-engineering-standards" "$d/docs/"; cp -R "$root/docs/evidence" "$d/docs/"
+  PATH="$stubphp:$PATH" STUB_PHP_VERSION="$2" bash "$d/scripts/check-php-floor.sh" "$1" >"$d.out" 2>&1 || status=$?
+  if [[ "$3" == pass && "$status" == 0 ]] || [[ "$3" == fail && "$status" != 0 ]]; then ok "PHP $2 on minor $1 -> $3"
+  else bad "PHP $2 on minor $1 expected $3 (status $status)"; cat "$d.out" >&2; fi
+}
+floor_case 8.4 8.4.27 fail; floor_case 8.4 8.4.28 pass; floor_case 8.5 8.5.12 fail; floor_case 8.5 8.5.13 pass
+floor_case 8.5 8.5.14 pass; floor_case 8.4 8.5.13 fail; floor_case 8.6 8.6.0 pass; floor_case 8.6 8.6.1 fail
+floor_case 8.5 8.5.13RC1 fail
 
 # A missing actionlint fails the full run; a reduced run is never reported as full parity
 farm="$workspace/bin"; mkdir -p "$farm"

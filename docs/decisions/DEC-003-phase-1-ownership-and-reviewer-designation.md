@@ -10,6 +10,10 @@
 - **Superseded By:** —
 - **Canonical Contract / Current Owner:** This record. Release verification is owned by the pinned [CI Workflow Standard §2.5 and §2.6](../php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md).
 
+## Context
+
+The independent review of Phase 1 found that the Owner's authorization, the rights-holder statement, and the relation between the standards freeze and the kit's release gate were not recorded durably, and that the reviewer-designation requirement of release verification had no recorded plan.
+
 ## Decision
 
 - Maatify Ltd. is the rights holder of `maatify/php-per-cs-kit`. The Owner confirmed it, and `LICENSE` and the `proprietary` license identifier rely on it.
@@ -17,6 +21,10 @@
 - **Reviewer designation is a separate release requirement.** The Phase 1 milestone ends without proof of release readiness. Reviewer identities and the designation mechanism that Release Artifact Verification requires (CI Workflow Standard §2.5, in particular the reviewer authority rule of §2.5.6) are not decided here. They are decided by a later Decision Record that must be `ACTIVE`, indexed, and authorized in the first parent of the exact candidate release SHA. It blocks only this package's own release candidate, Stable release, tag, and publication. It does not block foundation adoption or implementation phases.
 - `PHP_PER_CS_KIT_PACKAGE_REFERENCE.md` exists as a minimal placeholder naming where the package verification profile will be recorded. It claims no Release Artifact Verification (RAV) and no Published Artifact Verification (PAV).
 - Protection of the `main` branch is an open Owner or administrator item and is not claimed by this repository.
+
+## Rationale
+
+The standards freeze is a property of a completed VALID Adoption, while reviewer designation is a property of this package's own release candidate. Treating them as one gate would block adoption on a decision that only a release needs, and the Owner directed that they stay separate.
 
 ## Consequences
 
