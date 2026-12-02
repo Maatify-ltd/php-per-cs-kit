@@ -1,6 +1,6 @@
 {
   "name": "maatify/php-per-cs-kit",
-  "description": "PHP-FIG PER Coding Style 3.1 verification kit (development placeholder; no implementation yet).",
+  "description": "PHP-FIG PER Coding Style 3.1 verification kit (development; verification core only, no command yet).",
   "keywords": [
     "coding-style",
     "per-cs",
@@ -23,7 +23,13 @@
     "security": "https://github.com/Maatify-ltd/php-per-cs-kit/security/policy"
   },
   "require": {
-    "php": "^8.4"
+    "php": "^8.4",
+    "ext-tokenizer": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Maatify\\PerCsKit\\": "src/"
+    }
   },
   "scripts": {
     "verify:policy": "bash scripts/verify-dependency-policy.sh policy",
@@ -33,6 +39,8 @@
     "verify:php-floor": "bash scripts/check-php-floor.sh",
     "test:gates": "bash scripts/tests/test-verification-gates.sh",
     "whitespace": "bash scripts/check-whitespace.sh",
+    "test:unit": "php tests/run.php",
+    "verify:own-style": "bash scripts/verify-own-php-style.sh",
     "verify:local": "bash scripts/verify-local.sh",
     "test:local-scripts": "bash scripts/tests/test-local-scripts.sh",
     "verify:lane": "bash scripts/verify-dependency-lane.sh",

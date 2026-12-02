@@ -32,6 +32,8 @@ Exit status `0` means every CI gate passed. The script never modifies your check
 | Negative and positive controls of the dependency gate | `composer test:gates` |
 | Regression controls of the local scripts | `composer test:local-scripts` |
 | Dependency lane controls with a disposable specimen | `composer test:lanes` |
+| Unit tests of the verification core (dependency-free, no `vendor/` needed) | `composer test:unit` |
+| Non-circular check of this repository's own PHP with the raw base preset (local, needs network; exits `3` by design while coverage is incomplete, see the [obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md)) | `composer verify:own-style` |
 | Manifest validity | `composer validate --strict` |
 | Dependency policy before resolution | `composer verify:policy` |
 | Dependency lanes: resolve, real platform requirements and audit, in a disposable workspace | `composer verify:lane -- highest` (latest compatible on the actual PHP platform) and `composer verify:lane -- lowest` (lowest bounds on the declared minimum platform 8.4.0) |

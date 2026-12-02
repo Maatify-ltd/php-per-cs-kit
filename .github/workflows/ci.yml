@@ -71,6 +71,10 @@ jobs:
         run: composer test:local-scripts
       - name: Dependency lane controls with a disposable specimen
         run: composer test:lanes
+      - name: PHP lint of the repository-owned source and tests
+        run: |
+          set -euo pipefail
+          find src tests -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 
   compat:
     name: Compat PHP ${{ matrix.php }} (${{ matrix.dependencies }})
@@ -94,6 +98,8 @@ jobs:
           php-version: ${{ matrix.php }}
       - name: Composer validate --strict
         run: composer validate --strict
+      - name: Unit tests of the verification core on this PHP minor
+        run: composer test:unit
       - name: Dependency policy is exact before resolution
         run: composer verify:policy
       - name: Resolve, check platform and audit the ${{ matrix.dependencies }} lane in a disposable workspace

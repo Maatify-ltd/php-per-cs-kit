@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Phase 4, unit P4-01: the internal verification core (`src/`): deterministic source inventory with explicit refusals, PhpToken parsing with explicit parse-failure behavior, exact non-whitespace token comparison, and the result model with documented exit statuses and an incompleteness rule; dependency-free unit tests (`composer test:unit`, also run on the PHP 8.4, 8.5 and 8.6 compatibility jobs); a non-circular check of the repository's own PHP (`composer verify:own-style`, local, non-success by design); and the Phase 4 obligation ledger. No command and no public API yet.
 - Repository foundation: the Composer manifest with the PHP constraint and dependency policy, the license, the README, this changelog, the security policy, and the repository agent instructions.
 - Continuous integration for the foundation: workflow lint, a deterministic check of the technical PHP constraint boundary, a PHP security qualification gate that reads the floors from the pinned standard, a dependency-policy audit, and whitespace verification.
 - Selective adoption of the Maatify engineering standards at a pinned upstream commit, recorded in `docs/php-engineering-standards/STANDARDS_MANIFEST.md`, with decision records `DEC-001` to `DEC-004`, the Package Reference placeholder, the contribution guide, and `llms.txt`.
