@@ -149,7 +149,10 @@ foreach ($comments as $index => $case) {
     $tally[$key] = ($tally[$key] ?? 0) + 1;
     $lines[] = implode("\t", [(string) $index, $donorAccepts ? 'accept' : 'reject', $word, $relation, $semantic, $codes, rtrim(str_replace(["\n", "\t"], [' | ', ' '], substr($comment, 0, 90)))]);
 }
-file_put_contents($commentOutput, implode("\n", $lines) . "\n");
+if (file_put_contents($commentOutput, implode("\n", $lines) . "\n") === false) {
+    fwrite(STDERR, "cannot write $commentOutput\n");
+    exit(2);
+}
 $stale = array_keys(array_diff_key($human, $consumed));
 ksort($tally);
 echo "comment cases: " . count($comments) . "\n";
@@ -168,14 +171,28 @@ if ($stale !== []) {
 $structural = readJson($directory . '/cases.json');
 $lines = ["case\tdonor_expected\tkit_verdict\tcodes"];
 $count = 0;
+$operational = 0;
 foreach ($structural as $name => $case) {
     if (!is_array($case) || !is_string($case[1] ?? null) || stripos($case[1], 'switch') === false) {
         continue;
     }
     [$word, $codes] = verdict($case[1], '');
+    if ($word === 'error' || $word === 'parse-failure') {
+        // An operational failure (an unreadable or unparsable source, a tool error) is not a verdict of the checker: it is
+        // counted on its own and fails the run, never folded into a violation count or an agreement.
+        $operational++;
+    }
     $lines[] = implode("\t", [(string) $name, ($case[0] ?? false) === true ? 'accept' : 'reject', $word, $codes]);
     $count++;
 }
-file_put_contents($structuralOutput, implode("\n", $lines) . "\n");
+if (file_put_contents($structuralOutput, implode("\n", $lines) . "\n") === false) {
+    fwrite(STDERR, "cannot write $structuralOutput\n");
+    exit(2);
+}
 echo "structural switch cases: $count\n";
+echo "structural operational failures: $operational\n";
+if ($operational > 0) {
+    fwrite(STDERR, "$operational structural case(s) ended in an operational failure (error or parse failure) and are not verdicts\n");
+    $attention += $operational;
+}
 exit($attention === 0 ? 0 : 1);

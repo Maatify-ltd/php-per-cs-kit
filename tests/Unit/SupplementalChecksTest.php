@@ -1,0 +1,424 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\PerCsKit\Tests\Unit;
+
+use Maatify\PerCsKit\Report\Diagnostic;
+use Maatify\PerCsKit\Report\RequiredChecks;
+use Maatify\PerCsKit\Supplemental\SupplementalChecker;
+use Maatify\PerCsKit\Tests\TestCase;
+use Maatify\PerCsKit\Token\ParsedSource;
+use Maatify\PerCsKit\Token\SourceTokenizer;
+
+/**
+ * Behavior of the supplemental PER-CS 3.1 checks: pipe spacing, placement and indent, anonymous class attributes and
+ * the `yield from` array. Codes are written `V:` (violation), `U:` (unresolved) or `E:` (tokenizer error).
+ *
+ * The pipe operator parses only on PHP 8.5 and newer. On an older host a pipe source never reaches the checker: the
+ * tokenizer reports PARSE_FAILURE, which each pipe test asserts explicitly instead of skipping.
+ */
+final class SupplementalChecksTest extends TestCase
+{
+    private const string HEADER = "<?php\n\ndeclare(strict_types=1);\n\n";
+
+    public function testTheCheckIdIsTheSupplementalBaselineGapsCheck(): void
+    {
+        $this->assertSame(RequiredChecks::SUPPLEMENTAL_BASELINE_GAPS, SupplementalChecker::CHECK_ID);
+        $this->assertSame([], SupplementalChecker::verify([]));
+    }
+
+    // ---- pipe: spacing (6.2) ----
+
+    public function testPipeSpacingNeedsWhitespaceOnBothSides(): void
+    {
+        $this->assertPipe(['V:PIPE_SPACING'], "\$r = 'v'|>strtoupper(...);");
+        $this->assertPipe(['V:PIPE_SPACING'], "\$r = \$s |>f(...);");
+        $this->assertPipe(['V:PIPE_SPACING'], "\$r = \$s|> f(...);");
+        $this->assertPipe(['V:PIPE_SPACING'], "\$r = \$s /* c */|> f(...);");
+        $this->assertPipe(['V:PIPE_SPACING'], "\$r = \$s |>/* c */ f(...);");
+        $this->assertPipe([], "\$r = 'v' |> strtoupper(...) |> trim(...);");
+        $this->assertPipe([], "\$r = \$s /* c */ |> /* d */ f(...);");
+    }
+
+    public function testEveryPipeOfAChainIsExaminedAndOnlyTheBadOneIsReported(): void
+    {
+        $found = $this->diagnose("\$r = \$s |> a(...)|> b(...) |> c(...);");
+        $this->assertPipeLines(['V:PIPE_SPACING'], [5], $found);
+    }
+
+    // ---- pipe: placement (6.4) ----
+
+    public function testALineBreakAfterThePipeIsATrailingPlacement(): void
+    {
+        $this->assertPipe(['V:PIPE_TRAILING_PLACEMENT'], "\$r = 'v' |>\n    strtoupper(...);");
+        $this->assertPipe(['V:PIPE_TRAILING_PLACEMENT'], "\$r = \$s |> // note\n    f(...);");
+        $this->assertPipe(['V:PIPE_TRAILING_PLACEMENT'], "\$r = \$s |> /* a\n    b */ f(...);");
+        $this->assertPipe([], "\$r = 'v'\n    |> strtoupper(...)\n    |> trim(...);");
+    }
+
+    public function testALineBreakInsideACommentBeforeThePipeRequiresALeadingPipe(): void
+    {
+        $this->assertPipe(['V:PIPE_LEADING_PLACEMENT'], "\$r = \$source /* Normalize the value.\n    End of note. */ |> trim(...);");
+        $this->assertPipe([], "\$r = \$source /* Normalize the value.\n    End of note. */\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_LEADING_PLACEMENT'], "\$r = \$source /* a\n b */ /* c */ |> trim(...);");
+        $this->assertPipe([], "\$r = \$source /* one line */ |> trim(...);");
+        $this->assertPipe([], "\$r = \$source // note\n    |> trim(...);");
+    }
+
+    // ---- pipe: continuation indent (6.4) ----
+
+    public function testTheContinuationIndentIsMeasuredFromTheStatementStart(): void
+    {
+        $this->assertPipe([], "\$r = \$provider\n    ->value()\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = \$provider\n    ->value()\n        |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = \$provider\n    ->value()\n|> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = \$provider\n\t|> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = \$provider\n  |> trim(...);");
+        $this->assertPipe([], "\$r = \$provider\n\n    |> trim(...);");
+    }
+
+    public function testEachPipeOfALongChainIsIndentedAndOnlyTheWrongOneIsReported(): void
+    {
+        $found = $this->diagnose("\$r = \$s\n    |> a(...)\n        |> b(...)\n    |> c(...);");
+        $this->assertPipeLines(['V:PIPE_CONTINUATION_INDENT'], [7], $found);
+        $this->assertPipe([], "\$r = \$s\n    |> a(...)\n    |> b(...)\n    |> c(...)\n    |> d(...);");
+    }
+
+    public function testTheIndentIsRelativeToTheStatementInsideBlocks(): void
+    {
+        $closure = "\$f = function (string \$s): string {\n    return \$s\n        |> trim(...)\n        |> strtoupper(...);\n};";
+        $this->assertPipe([], $closure);
+        $wrong = "\$f = function (string \$s): string {\n    return \$s\n    |> trim(...);\n};";
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], $wrong);
+        $method = "final class Piped\n{\n    public function run(string \$s): string\n    {\n        return \$s\n            |> trim(...);\n    }\n}";
+        $this->assertPipe([], $method);
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], str_replace("\n            |>", "\n        |>", $method));
+    }
+
+    public function testAStatementAfterABlockStartsFreshAndALabelEndsAtItsColon(): void
+    {
+        $this->assertPipe([], "if (\$x) {\n    \$y = 1;\n}\n\$r = \$s\n    |> trim(...);");
+        $this->assertPipe([], "if (\$x) {\n    \$y = 1;\n} else {\n    \$y = 2;\n}\n\$r = \$s\n    |> trim(...);");
+        $this->assertPipe([], "switch (\$x) {\n    case 1:\n        \$r = \$s\n            |> trim(...);\n        break;\n}");
+        $this->assertPipe([], "switch (\$x) {\n    case \$a ? 1 : 2:\n        \$r = \$s\n            |> trim(...);\n        break;\n}");
+        $this->assertPipe([], "switch (\$x) {\n    default:\n        \$r = \$s\n            |> trim(...);\n}");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "switch (\$x) {\n    case 1:\n        \$r = \$s\n        |> trim(...);\n        break;\n}");
+    }
+
+    public function testABlockOperandContinuesTheStatementOfThePipe(): void
+    {
+        $this->assertPipe([], "\$r = function () {\n    return 1;\n}\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = function () {\n    return 1;\n}\n        |> trim(...);");
+        $this->assertPipe([], "\$r = foo(\n    \$a,\n    \$b,\n)\n    |> trim(...);");
+    }
+
+    public function testAnIndentThatTheStandardDoesNotDetermineIsUnresolved(): void
+    {
+        $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "\$r = foo(\n    \$a\n        |> trim(...),\n);");
+        $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "\$r = [\n    \$a\n        |> trim(...),\n];");
+        $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "\$r = match (\$k) {\n    1 => \$s\n        |> trim(...),\n    default => \$s,\n};");
+        $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "\$f = fn(string \$s) => \$s\n    |> trim(...);");
+        $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "if (\$x)\n    \$r = \$s\n        |> trim(...);");
+        $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "foreach (\$items as \$item)\n    \$r = \$item\n        |> trim(...);");
+    }
+
+    public function testInlinePipesInsideSubExpressionsNeedNoIndentDecision(): void
+    {
+        $this->assertPipe([], "\$r = foo(\$a |> trim(...), \$b);");
+        $this->assertPipe([], "\$r = [\$a |> trim(...), \$b |> strtoupper(...)];");
+        $this->assertPipe([], "\$r = match (\$k) {\n    1 => \$s |> trim(...),\n    default => \$s,\n};");
+        $this->assertPipe([], "\$f = fn(string \$s) => \$s |> trim(...);");
+        $this->assertPipe([], "\$f = static function (string \$s): string {\n    return \$s |> trim(...);\n};");
+    }
+
+    // ---- pipe: boundaries ----
+
+    public function testPipeCharactersInsideStringsCommentsAndHeredocsAreNotPipes(): void
+    {
+        $this->assertSame([], $this->codes($this->diagnose("\$a = 'x|>y';\n\$b = \"x|>y {\$a}\";\n// x|>y\n/* x |>\n y */\n\$c = <<<TXT\n    a|>b\n    TXT;")));
+    }
+
+    public function testBitwiseOrAndLogicalOrAreNotPipes(): void
+    {
+        $this->assertSame([], $this->codes($this->diagnose("\$x = \$a | \$b || \$c;\n\$y = f(\$a|\$b, \$c||\$d);\n\$z = \$a > \$b | \$c;")));
+        $this->assertPipe([], "\$r = f(\$a | \$b, g(\$c |> h(...), \$d || \$e));");
+    }
+
+    public function testAValidAndAnInvalidChainInOneFileAreTold(): void
+    {
+        $source = "\$ok = \$s\n    |> trim(...)\n    |> strtoupper(...);\n\n\$bad = \$s\n        |> trim(...);\n\n\$also = \$s |> trim(...);";
+        $found = $this->diagnose($source);
+        $this->assertPipeLines(['V:PIPE_CONTINUATION_INDENT'], [10], $found);
+    }
+
+    public function testAnUnbalancedStreamIsUnresolvedNeverAccepted(): void
+    {
+        $host = $this->hostParsesPipes();
+        $source = "<?php\n\$r = \$a\n    |> f(...));\n";
+        $this->assertSame($host ? ['U:PIPE_UNBALANCED_STRUCTURE'] : [], $this->codes(SupplementalChecker::check($this->unparsed($source))));
+        $open = "<?php\n\$r = (\$a\n    |> f(...);\n";
+        $this->assertSame(
+            $host ? ['U:PIPE_INDENT_UNDECIDED', 'U:PIPE_UNBALANCED_STRUCTURE'] : [],
+            $this->codes(SupplementalChecker::check($this->unparsed($open))),
+        );
+    }
+
+    public function testAPipeSourceThatThisHostCannotParseIsNeverAccepted(): void
+    {
+        $outcome = SourceTokenizer::parseContents('pipe.php', self::HEADER . "\$r = \$s |> trim(...);\n");
+        if ($this->hostParsesPipes()) {
+            $this->assertNotNull($outcome->source, 'PHP 8.5 parses a pipe');
+
+            return;
+        }
+        $this->assertSame(null, $outcome->source);
+        $this->assertNotNull($outcome->diagnostic);
+        $this->assertSame('PARSE_FAILURE', $outcome->diagnostic->code);
+        $this->assertTrue(str_contains($outcome->diagnostic->message, PHP_VERSION), 'the error names the running PHP version');
+    }
+
+    // ---- anonymous class attributes (8, 12) ----
+
+    public function testAnAttributeOnTheLineOfNewIsAViolation(): void
+    {
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($this->diagnose("\$o = new #[Marker] class {\n    public int \$value = 1;\n};")));
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($this->diagnose("\$o = new #[Marker] readonly class {};")));
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($this->diagnose("\$o = new /* c */ #[Marker] class {};")));
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($this->diagnose("\$o = new #[Marker(\n    name: 'value',\n)]\n    class {};")));
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($this->diagnose("\$o = new#[Marker]\n    class {};")));
+    }
+
+    public function testOnlyTheGroupOnTheNewLineIsReported(): void
+    {
+        $found = $this->diagnose("\$o = new #[A]\n    #[B]\n    class {};");
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($found));
+        $this->assertSame(5, $found[0]->line);
+    }
+
+    public function testAttributesOnLaterLinesAreValidInEveryShape(): void
+    {
+        $shapes = [
+            "\$o = new\n    #[Marker]\n    class {};",
+            "\$o = new\n    #[Marker(\n        name: 'value',\n    )]\n    #[Other]\n    class {\n        public int \$value = 1;\n    };",
+            "\$o = new\n    #[Marker]\n    readonly class {};",
+            "\$o = new\n    #[A]\n    #[B]\n    class(1, 2) {};",
+            "\$o = new\n    #[A, B]\n    class {};",
+            "\$o = new\n    #[A] #[B]\n    class {};",
+            "\$o = new\n    /* note */ #[A]\n    class {};",
+            "\$o = new\n    #[Marker]\n    class {\n        public function make(): object\n        {\n            return new\n                #[Inner]\n                class {};\n        }\n    };",
+        ];
+        foreach ($shapes as $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $shape);
+        }
+    }
+
+    public function testAnonymousClassesWithoutAttributesAreNotExamined(): void
+    {
+        $shapes = [
+            "\$o = new class {};",
+            "\$o = new class(1, 2) {\n    public function __construct(public int \$a, public int \$b) {}\n};",
+            "\$o = new readonly class {};",
+            "\$o = new Foo(#[Param] fn() => 1);",
+            "\$o = new class(#[Param] fn() => 1) {};",
+            "\$o = new Foo();\n#[Marker]\nfinal class Named {}",
+            "\$s = 'new #[Marker] class {}';\n// new #[Marker] class {}\n\$h = <<<TXT\n    new #[Marker] class {}\n    TXT;",
+        ];
+        foreach ($shapes as $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $shape);
+        }
+    }
+
+    public function testTheSameConstructTwiceWithOnlyOneWrongIsReportedOnce(): void
+    {
+        $found = $this->diagnose("\$a = new\n    #[Marker]\n    class {};\n\$b = new #[Marker] class {};");
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($found));
+        $this->assertSame(8, $found[0]->line);
+    }
+
+    public function testAnUnclosedOrDanglingAttributeAfterNewIsUnresolved(): void
+    {
+        $unclosed = SupplementalChecker::check($this->unparsed("<?php\n\$o = new\n    #[Marker\n    class {};\n"));
+        $this->assertSame(['U:ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED'], $this->codes($unclosed));
+        $dangling = SupplementalChecker::check($this->unparsed("<?php\n\$o = new\n    #[Marker]\n    Foo;\n"));
+        $this->assertSame(['U:ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED'], $this->codes($dangling));
+        $atEnd = SupplementalChecker::check($this->unparsed("<?php\n\$o = new\n    #[Marker]"));
+        $this->assertSame(['U:ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED'], $this->codes($atEnd));
+    }
+
+    public function testAViolationAndAnUnresolvedShapeAreBothKept(): void
+    {
+        $found = SupplementalChecker::check($this->unparsed("<?php\n\$o = new #[Marker\n    class {};\n"));
+        $this->assertSame(['U:ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED', 'V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($found));
+    }
+
+    // ---- yield from arrays (11) ----
+
+    public function testAMultiLineArrayThatOpensOnALaterLineIsAViolation(): void
+    {
+        $this->assertSame(['V:YIELD_FROM_ARRAY_NEXT_LINE'], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        [\n            1,\n            2,\n        ];\n}")));
+        $this->assertSame(['V:YIELD_FROM_ARRAY_NEXT_LINE'], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        array(\n            1,\n        );\n}")));
+        $this->assertSame(['V:YIELD_FROM_ARRAY_NEXT_LINE'], $this->codes($this->diagnose("function g(): Generator\n{\n    \$x = yield from // note\n        [\n            1,\n        ];\n}")));
+        $this->assertSame(['V:YIELD_FROM_ARRAY_NEXT_LINE'], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from /* a\n    b */ [\n        1,\n    ];\n}")));
+    }
+
+    public function testAnArrayThatOpensOnTheLineOfYieldFromIsValid(): void
+    {
+        $shapes = [
+            "function g(): Generator\n{\n    yield from [\n        1,\n        2,\n    ];\n}",
+            "function g(): Generator\n{\n    yield from [1, 2];\n}",
+            "function g(): Generator\n{\n    yield from array(\n        1,\n    );\n}",
+            "function g(): Generator\n{\n    yield from /* c */ [\n        1,\n    ];\n}",
+            "function g(): Generator\n{\n    \$x = yield from [\n        1,\n    ];\n}",
+            "function g(): Generator\n{\n    yield\n        from [\n            1,\n        ];\n}",
+            "function g(): Generator\n{\n    yield from [\n        [\n            1,\n        ],\n        [2],\n    ];\n}",
+        ];
+        foreach ($shapes as $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $shape);
+        }
+    }
+
+    public function testOperandsThatAreNotArrayLiteralsAreNotExamined(): void
+    {
+        $shapes = [
+            "function g(): Generator\n{\n    yield from foo();\n}",
+            "function g(): Generator\n{\n    yield from\n        foo();\n}",
+            "function g(): Generator\n{\n    yield from \$items;\n}",
+            "function g(): Generator\n{\n    yield from\n        \$items;\n}",
+            "function g(): Generator\n{\n    yield from (\n        [\n            1,\n        ]\n    );\n}",
+            "function g(): Generator\n{\n    yield 1;\n    yield [\n        1,\n    ];\n}",
+            "\$s = 'yield from\n[1,\n2]';\n// yield from\n// [1,\n// 2]\n\$h = <<<TXT\n    yield from\n    [1,\n    2]\n    TXT;",
+        ];
+        foreach ($shapes as $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $shape);
+        }
+    }
+
+    public function testASingleLineArrayOnALaterLineIsUnresolved(): void
+    {
+        $found = $this->diagnose("function g(): Generator\n{\n    yield from\n        [1, 2];\n}");
+        $this->assertSame(['U:YIELD_FROM_ARRAY_PLACEMENT_UNDECIDED'], $this->codes($found));
+        $this->assertSame(8, $found[0]->line);
+    }
+
+    public function testTwoYieldsWithOnlyOneWrongAreReportedOnce(): void
+    {
+        $found = $this->diagnose("function g(): Generator\n{\n    yield from [\n        1,\n    ];\n    yield from\n        [\n            2,\n        ];\n}");
+        $this->assertSame(['V:YIELD_FROM_ARRAY_NEXT_LINE'], $this->codes($found));
+        $this->assertSame(11, $found[0]->line);
+    }
+
+    public function testAnIncompleteYieldFromIsUnresolved(): void
+    {
+        $this->assertSame(['U:YIELD_FROM_UNSUPPORTED'], $this->codes(SupplementalChecker::check($this->unparsed("<?php\nyield from"))));
+        $this->assertSame(['U:YIELD_FROM_UNSUPPORTED'], $this->codes(SupplementalChecker::check($this->unparsed("<?php\nyield from [\n    1,\n"))));
+        $this->assertSame(['U:YIELD_FROM_UNSUPPORTED'], $this->codes(SupplementalChecker::check($this->unparsed("<?php\nyield from array(\n    1,\n"))));
+        $this->assertSame([], $this->codes(SupplementalChecker::check($this->unparsed("<?php\nyield from array"))));
+    }
+
+    // ---- composition ----
+
+    public function testALaterFileWithAViolationIsReportedAfterACleanFile(): void
+    {
+        $clean = $this->parse('clean.php', "function g(): Generator\n{\n    yield from [\n        1,\n    ];\n}\n\$o = new\n    #[Marker]\n    class {};");
+        $dirty = $this->parse('dirty.php', "\$o = new #[Marker] class {};");
+        $found = SupplementalChecker::verify([$clean, $dirty]);
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $this->codes($found));
+        $this->assertSame('dirty.php', $found[0]->path);
+        $this->assertSame([], SupplementalChecker::verify([$clean, $clean]));
+    }
+
+    public function testEveryObligationIsReportedTogetherFromOneFile(): void
+    {
+        $body = "\$o = new #[Marker] class {};\nfunction g(): Generator\n{\n    yield from\n        [\n            1,\n        ];\n}";
+        $this->assertSame(
+            ['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE', 'V:YIELD_FROM_ARRAY_NEXT_LINE'],
+            $this->codes($this->diagnose($body)),
+        );
+        $both = $this->hostParsesPipes() ? ["\$r = \$s|>f(...);\n" . $body, ['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE', 'V:PIPE_SPACING', 'V:YIELD_FROM_ARRAY_NEXT_LINE']] : null;
+        if ($both !== null) {
+            $this->assertSame($both[1], $this->codes($this->diagnose($both[0])));
+        }
+    }
+
+    // ---- helpers ----
+
+    /**
+     * Asserts the verdict of a pipe source: the real codes on a host that parses pipes, otherwise the explicit tokenizer
+     * error that a host older than the syntax produces (the source is never accepted).
+     *
+     * @param list<string> $expected
+     */
+    private function assertPipe(array $expected, string $body): void
+    {
+        $this->assertSame($this->hostParsesPipes() ? $expected : ['E:PARSE_FAILURE'], $this->codes($this->diagnose($body)), $body);
+    }
+
+    /**
+     * @param list<string> $codes
+     * @param list<int> $lines
+     * @param list<Diagnostic> $found
+     */
+    private function assertPipeLines(array $codes, array $lines, array $found): void
+    {
+        if (!$this->hostParsesPipes()) {
+            $this->assertSame(['E:PARSE_FAILURE'], $this->codes($found));
+
+            return;
+        }
+        $this->assertSame($codes, $this->codes($found));
+        $this->assertSame($lines, array_map(static fn(Diagnostic $diagnostic): int => $diagnostic->line, $found));
+    }
+
+    private function hostParsesPipes(): bool
+    {
+        return version_compare((string) phpversion(), '8.5.0', '>=');
+    }
+
+    /**
+     * Parses a body inside the standard file header and checks it; a source the host cannot parse yields the tokenizer error.
+     *
+     * @return list<Diagnostic>
+     */
+    private function diagnose(string $body): array
+    {
+        $outcome = SourceTokenizer::parseContents('s.php', self::HEADER . $body . "\n");
+        if ($outcome->source === null) {
+            return $outcome->diagnostic === null ? [] : [$outcome->diagnostic];
+        }
+
+        return SupplementalChecker::check($outcome->source);
+    }
+
+    private function parse(string $path, string $body): ParsedSource
+    {
+        $outcome = SourceTokenizer::parseContents($path, self::HEADER . $body . "\n");
+        $this->assertNotNull($outcome->source, "$path must parse");
+
+        return $outcome->source;
+    }
+
+    /**
+     * Tokenizes without the engine's grammar parse, to reach shapes that a valid program can never contain.
+     */
+    private function unparsed(string $contents): ParsedSource
+    {
+        return new ParsedSource('u.php', array_values(\PhpToken::tokenize($contents)));
+    }
+
+    /**
+     * @param list<Diagnostic> $found
+     *
+     * @return list<string>
+     */
+    private function codes(array $found): array
+    {
+        $codes = [];
+        foreach ($found as $diagnostic) {
+            $codes[] = strtoupper($diagnostic->outcome->name[0]) . ':' . $diagnostic->code;
+        }
+        sort($codes, SORT_STRING);
+
+        return $codes;
+    }
+}

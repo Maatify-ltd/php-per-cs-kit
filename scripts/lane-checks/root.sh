@@ -18,7 +18,7 @@ for path in src tests phpstan.neon docs/evidence/phase-3/suite; do
 done
 [[ -x vendor/bin/phpstan || -f vendor/bin/phpstan ]] || { echo 'FAIL: phpstan is not installed in the resolved lane' >&2; exit 1; }
 printf 'PHPStan %s (%s lane)\n' "$(php vendor/bin/phpstan --version --no-ansi | head -n1)" "$lane"
-php vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress --no-interaction --no-ansi
+php vendor/bin/phpstan analyse --configuration=phpstan.neon --memory-limit=1G --no-progress --no-interaction --no-ansi
 echo 'PASS: PHPStan level max, zero errors'
 PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 3
 echo 'PASS: unit tests (no skips allowed)'

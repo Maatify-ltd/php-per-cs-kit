@@ -30,5 +30,16 @@ if [[ "$status" != 0 ]]; then
 fi
 echo 'PASS: raw @PER-CS3x0 reports no difference (this is not full PER-CS 3.1 conformance)'
 
+echo 'Strategy B real-tool integration (class_definition, method_argument_space and the base component, DEC-008)'
+php "$root/scripts/tests/integration-strategy-b.php" "$workspace/vendor/bin/php-cs-fixer"
+[[ "$before" == "$(fingerprint)" ]] || { echo 'FAIL: the strategy B integration modified the checkout' >&2; exit 1; }
+
+echo 'Phase 3 probes (16) and mixed specimens (9) through the strategy B components, the supplemental checks and the switch checker'
+result="$(mktemp "${TMPDIR:-/tmp}/per-cs-kit-specimens.XXXXXXXX")"
+php "$root/scripts/evidence-composed-cases.php" "$workspace/vendor/bin/php-cs-fixer" probes "$root/docs/evidence/phase-3/probes" "$result"
+php "$root/scripts/evidence-composed-cases.php" "$workspace/vendor/bin/php-cs-fixer" mixed "$root/docs/evidence/phase-3/mixed" "$result"
+rm -f -- "$result"
+[[ "$before" == "$(fingerprint)" ]] || { echo 'FAIL: the specimen run modified the checkout' >&2; exit 1; }
+
 echo 'Token-based report of the constructs whose obligations the raw preset cannot verify'
 php "$root/scripts/report-own-source-constructs.php" "$root"

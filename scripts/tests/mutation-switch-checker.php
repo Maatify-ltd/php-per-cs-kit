@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Mutation controls for the switch checker (P4-02): each mutant changes one real decision of the checker in a
+// Mutation controls for the switch checker (P4-02), strategy B lanes and supplemental checks (P4-03): each mutant changes one real decision of the checker in a
 // temporary copy of src/ and the unit suite must then FAIL, so that a decision nobody tests cannot silently regress.
 // The mutants sit at the boundaries the contract depends on, not at arbitrary lines. A mutant that survives, or a
 // replacement that no longer matches exactly once, fails this script (exit 1). The checkout is never modified.
@@ -14,6 +14,7 @@ declare(strict_types=1);
 // failed with no ERROR line beside it (tests/MutationVerdict.php, unit-tested). A mutant that breaks the program
 // instead (parse error, type error, crash, truncated run) is INVALID even when an assertion also failed, and fails
 // this script, because it proves nothing about the decision it was meant to test.
+// The pipe mutants are killable only on PHP 8.5 or newer, where the pipe operator parses; run this on such a host.
 // Usage: php scripts/tests/mutation-switch-checker.php
 $root = dirname(__DIR__, 2);
 
@@ -53,6 +54,30 @@ $mutants = [
     ['src/CaseFlow/SwitchLocator.php', "return new CaseLabel(\$keyword, \$colon, \$next, \$isDefault, \$text, \$line);", "return new CaseLabel(\$keyword, \$colon, \$next, \$isDefault, (string) preg_replace('/\\s+/', ' ', \$text), \$line);", 'whitespace inside a literal of a label is normalized (F8-02)'],
     ['src/CaseFlow/SwitchChecker.php', "\$token->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]) && str_contains(\$token->text, \"\\n\")", "\$token->is([T_WHITESPACE]) && str_contains(\$token->text, \"\\n\")", 'a line break inside a comment of a case condition is not seen (F8-03d)'],
     ['src/CaseFlow/SwitchChecker.php', "if (TokenList::isChar(\$tokens->at(\$first), '(') && \$tokens->closer(\$first) === \$last) {", "if (TokenList::isChar(\$tokens->at(\$first), '(')) {", 'a condition that only starts with a group counts as wrapped (F8-03d)'],
+    ["src/StrategyB/ParameterAttributeBlankLine.php", "if (\$structure->isKind(\$previous - 1, T_FUNCTION)) {\n            return true;\n        }", "if (false) {\n            return true;\n        }", "a named function's parameter list is no longer recognized"],
+    ["src/StrategyB/ParameterAttributeBlankLine.php", "!\$original->isChar(\$edit->index, ',') || ", "", "the deleted line is accepted after a token that is not a comma"],
+    ["src/StrategyB/ParameterAttributeBlankLine.php", "if (\$parameterList === null || !\$this->isParameterList(\$original, \$parameterList)) {", "if (\$parameterList === null) {", "a blank line deleted in a call or array is accepted as a parameter edit"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "!str_contains(\$edit->before, \"\\n\") || ", "", "a gap without a line break is accepted as a join"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", " || (\$edit->after !== '' && \$edit->after !== ' ')", "", "a join that leaves other whitespace is accepted"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "return \$structure->isKind(\$before, T_NEW) && \$structure->isKind(\$after, T_CLASS);", "return \$structure->isKind(\$after, T_CLASS);", "an attribute not after `new` counts as the anonymous-class chain"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "if (\$original->isKind(\$group, T_ATTRIBUTE) && \$this->isAnonymousClassChain(\$original, \$group)) {", "if (\$original->isKind(\$group, T_ATTRIBUTE)) {", "a join in the attribute of a named class is accepted"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$expected !== \$actual) {", "if (false) {", "a file added or removed by the tool is accepted"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$comparison->status !== ComparisonStatus::Equal) {", "if (false) {", "a change to a token other than whitespace is accounted as whitespace"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$lane === FixerLane::OtherRules) {", "if (false) {", "the base component permits a pattern"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$rewritten === \$file->contents) {\n                continue;", "if (false) {\n                continue;", "an unchanged file is accounted as a change"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$pattern->matches(\$beforeStructure, \$edit)) {", "if (true) {", "every edit is attributed to the permitted pattern"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$files === []) {", "if (false) {", "an empty input is accepted"],
+    ["src/StrategyB/EditExtractor.php", "if (\$old !== \$new) {", "if (true) {", "unchanged gaps are listed as edits"],
+    ["src/Supplemental/AnonymousClassAttributeChecker.php", "if (\$group->line <= \$new->line) {", "if (false) {", "an anonymous-class attribute on the `new` line is accepted"],
+    ["src/Supplemental/YieldFromChecker.php", "if (\$closer->line > \$opener->line) {", "if (false) {", "a multi-line yield from array opening on a later line is accepted"],
+    ["src/Supplemental/YieldFromChecker.php", "if (\$opener->line <= \$keywordEnd) {\n            return null;", "if (true) {\n            return null;", "yield from placement is never examined"],
+    ["src/Supplemental/PipeChecker.php", "if (\$before === null || !\$before->is(T_WHITESPACE) || \$after === null || !\$after->is(T_WHITESPACE)) {", "if (false) {", "a pipe without surrounding whitespace is accepted"],
+    ["src/Supplemental/PipeChecker.php", "if (self::hasNewline(\$tokens, \$index + 1, \$rightOperand)) {", "if (false) {", "a pipe that ends its line is accepted"],
+    ["src/Supplemental/PipeChecker.php", "if (self::hasNewline(\$tokens, \$leftOperand + 1, \$index) && !\$beginsLine) {", "if (false) {", "a line break inside a comment before a pipe is accepted"],
+    ["src/Supplemental/PipeChecker.php", "if (\$actual === \$base . self::INDENT_UNIT) {", "if (true) {", "an over-indented continuation pipe is accepted"],
+    ["src/Supplemental/SupplementalChecker.php", "...PipeChecker::check(\$source),\n", "", "the pipe checks are not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...AnonymousClassAttributeChecker::check(\$source),\n", "", "the anonymous-class attribute check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...YieldFromChecker::check(\$source),\n", "", "the yield from check is not run"],
 ];
 
 require $root . '/tests/bootstrap.php';

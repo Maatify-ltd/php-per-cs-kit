@@ -49,6 +49,7 @@
     "verify:lane": "bash scripts/verify-dependency-lane.sh",
     "test:lanes": "bash scripts/tests/test-dependency-lanes.sh",
     "test:own-source-report": "bash scripts/tests/test-own-source-report.sh",
+    "test:evidence-corpus": "bash scripts/tests/test-evidence-corpus.sh",
     "test:mutation": "php scripts/tests/mutation-switch-checker.php",
     "test:runner-integrity": "php scripts/tests/verify-runner-ignores-overrides.php"
   },

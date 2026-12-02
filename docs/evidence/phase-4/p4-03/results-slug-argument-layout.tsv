@@ -1,0 +1,85 @@
+case	expected	all	all_agreement	layout	layout_agreement	findings
+anonymous class attributes pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+anonymous class constructor arguments pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+array access is not a literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+attribute syntax is not an array literal	accept	reject	DIFFERENT	accept	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+attributed anonymous constructor pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+attributed parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+by-reference arrow parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+by-reference closure parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+by-reference closure use list pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+clone SHOULD is non-failing	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+closure use list exact indentation pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+destructuring syntax is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+enum private and public constants pass	accept	reject	DIFFERENT	accept	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+foreach destructuring is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+keyed assignment destructuring is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+keyed foreach destructuring is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+keyed nested foreach destructuring is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+multiple anonymous class attributes pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+multiple attributed parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+nested comma structure argument pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+nested destructuring is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+nested foreach destructuring is not an array literal	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+nested protected constant is not enum-level	accept	reject	DIFFERENT	accept	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+parenthesized expression is not an argument list	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject anonymous closure parameter split	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject anonymous closure parameters on one line	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_TOKEN_DIFFERENCE
+reject anonymous constructor arguments on one line	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject anonymous constructor first argument inline	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject anonymous constructor inconsistent indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject anonymous constructor over-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject anonymous constructor under-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject argument array bracket	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_TOKEN_DIFFERENCE
+reject arrow array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject assignment array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attribute indentation	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attribute on new line	reject	reject	agree	reject	agree	Violation:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed constructor arguments on one line	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed constructor first argument inline	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed constructor inconsistent indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed constructor over-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed constructor under-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed parameter next indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject attributed parameter same-line second argument	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject by-reference closure closing parenthesis placement	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject by-reference closure first parameter inline	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject by-reference closure parameter indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject cast expression array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject class indentation different from attributes	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject class on attribute line	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure closing parenthesis placement	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure use closing parenthesis placement	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure use first variable inline	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure use inconsistent indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure use over-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure use under-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject closure use variables on one line	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject conditional array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject enum protected constant	reject	reject	agree	accept	DIFFERENT	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject inconsistent multiple attribute indentation	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject named by-reference function closing parenthesis placement	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject named by-reference function parameter indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject named by-reference method closing parenthesis placement	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject named function closing parenthesis placement	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject named function parameter indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject nested array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject return array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject split call inconsistent indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject split call over-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject split call under-indentation	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject split scalar argument list first inline	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject split scalar arguments after nested value	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_TOKEN_DIFFERENCE
+reject split scalar arguments on one line	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_TOKEN_DIFFERENCE
+reject unary expression array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject unpacked argument array bracket	reject	reject	agree	accept	DIFFERENT	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+reject yield from array bracket	reject	reject	agree	reject	agree	Violation:YIELD_FROM_ARRAY_NEXT_LINE,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+single multiline array argument pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+single multiline closure argument pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+single multiline match argument pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+split anonymous closure parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+split call exact indentation pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+split named by-reference function parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+split named by-reference method parameters pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+split named function parameters exact indentation pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+split named method parameters exact indentation pass	accept	reject	DIFFERENT	accept	agree	other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
