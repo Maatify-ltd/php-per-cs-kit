@@ -12,14 +12,14 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * Production, token-based checks for the PER-CS 3.1 obligations that the upstream `@PER-CS3x0` preset does not verify
  * (the known false negatives of the supplemental baseline gaps).
  *
- * It owns five obligations, each decided from real PhpToken kinds and never from line or regular-expression scanning:
+ * It owns these obligations, each decided from real PhpToken kinds and never from line or regular-expression scanning:
  *
  * - pipe operator spacing (section 6.2), see {@see PipeChecker};
  * - pipe placement, including a line break inside a block comment (section 6.4), see {@see PipeChecker};
  * - pipe continuation indent measured from the statement start (section 6.4), see {@see PipeChecker};
- * - an anonymous class attribute must not sit on the line of `new` (sections 8 and 12), see
+ * - the placement of anonymous class attributes and declaration (sections 8 and 12.2), see
  *   {@see AnonymousClassAttributeChecker};
- * - a multi-line array after `yield from` opens on the line of `yield from` (section 11), see {@see YieldFromChecker}.
+ * - the opening bracket of a multi-line array after `yield from` is not on its own line (section 11), see {@see YieldFromChecker}.
  *
  * A proven breach is a Violation; a shape that cannot be decided is Unresolved; valid code yields no diagnostic. The pipe
  * operator needs PHP 8.5 to be parsed: on an older host the tokenizer already reports a PARSE_FAILURE error for such a

@@ -109,15 +109,15 @@ final class StrategyBLane
             return [[new Diagnostic(Outcome::Error, 'STRATEGY_B_STRUCTURE_UNREADABLE', $path, $edits[0]->line, 'The groups of the original are not balanced, so no edit can be attributed to a structural context.')], 0];
         }
         $pattern = $lane === FixerLane::ClassDefinition ? new AnonymousClassAttributeJoin() : new ParameterAttributeBlankLine();
+        $claimed = array_flip($pattern->claim($beforeStructure, new SourceStructure($after), $edits));
         $diagnostics = [];
-        $accepted = 0;
-        foreach ($edits as $edit) {
-            if ($pattern->matches($beforeStructure, $edit)) {
-                $accepted++;
+        foreach ($edits as $position => $edit) {
+            if (isset($claimed[$position])) {
                 continue;
             }
-            $diagnostics[] = new Diagnostic(Outcome::Violation, 'STRATEGY_B_UNCLASSIFIED_EDIT', $path, $edit->line, sprintf('The %s rule changes whitespace here, which is not a %s: %s became %s.', $lane->value, $pattern->name(), json_encode($edit->before), json_encode($edit->after)));
+            $diagnostics[] = new Diagnostic(Outcome::Violation, 'STRATEGY_B_UNCLASSIFIED_EDIT', $path, $edit->line, sprintf('The %s rule changes whitespace here, which is not part of a complete %s: %s became %s.', $lane->value, $pattern->name(), json_encode($edit->before), json_encode($edit->after)));
         }
+        $accepted = count($claimed);
 
         return [$diagnostics, $accepted];
     }

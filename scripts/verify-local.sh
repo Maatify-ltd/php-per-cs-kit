@@ -61,6 +61,7 @@ step 'PHP lint (source and tests)'; find src tests scripts -iname '*.php' -print
 step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
 step 'Evidence corpus utility controls'; bash scripts/tests/test-evidence-corpus.sh
+step 'Evidence cases utility controls'; bash scripts/tests/test-evidence-cases.sh
 step 'Runner integrity (inherited overrides are ignored)'; php scripts/tests/verify-runner-ignores-overrides.php
 step 'Mutation controls (switch checker)'; php scripts/tests/mutation-switch-checker.php
 step 'Composer validate --strict'; composer validate --strict

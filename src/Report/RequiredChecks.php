@@ -39,9 +39,11 @@ final class RequiredChecks
     public const string METHOD_ARGUMENT_SPACE_LANE = 'method-argument-space-lane';
 
     /**
-     * Supplemental checks for the baseline false negatives: pipes, the anonymous-class attribute on the `new` line and
-     * `yield from` (implemented in P4-03 in `src/Supplemental/`). Shapes that the pinned standard does not decide are
-     * Unresolved, never accepted; see docs/evidence/phase-4/p4-03/.
+     * Supplemental checks for the baseline false negatives: pipe spacing, placement and indent, the anonymous-class
+     * attribute (PER-CS 3.1 sections 8 and 12.2) and the multi-line `yield from` array (section 11), implemented in P4-03
+     * in `src/Supplemental/` for the stated obligations only. It is not verification of those sections as a whole;
+     * remaining coverage is listed in the Phase 4 ledger. Undecidable shapes are Unresolved, never accepted; see
+     * docs/evidence/phase-4/p4-03/.
      */
     public const string SUPPLEMENTAL_BASELINE_GAPS = 'supplemental-baseline-gaps';
 

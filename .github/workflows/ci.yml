@@ -134,6 +134,8 @@ jobs:
         run: composer test:own-source-report
       - name: Evidence corpus utility controls
         run: composer test:evidence-corpus
+      - name: Evidence cases utility controls (an error or unresolved result is never an expected violation)
+        run: composer test:evidence-cases
       - name: Raw @PER-CS3x0 check of this repository's own PHP (not full PER-CS 3.1 conformance; isolated tool root, exact policy and audit)
         run: bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
 

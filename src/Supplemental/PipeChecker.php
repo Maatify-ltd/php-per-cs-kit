@@ -19,20 +19,21 @@ use Maatify\PerCsKit\Token\ParsedSource;
  *
  * Violations, each decided from token kinds and the exact trivia text around the operator:
  *
- * - `PIPE_SPACING` (6.2): the token directly before or after the operator is not whitespace.
- * - `PIPE_LEADING_PLACEMENT` (6.4): a line break lies between the left operand and the operator (including a line
- *   break inside a block comment) but the operator does not begin its line.
+ * - `PIPE_SPACING` (6.2, "preceded and followed by at least one space"): the token directly before or after the operator
+ *   is not whitespace. The number of spaces is not checked.
+ * - `PIPE_LEADING_PLACEMENT` (6.4, "the operator MUST be placed at the beginning of the new line"): a line break lies between
+ *   the left operand and the operator, including a line break inside a block comment, but the operator does not begin its line.
  * - `PIPE_TRAILING_PLACEMENT` (6.4): a line break lies between the operator and its right operand.
- * - `PIPE_CONTINUATION_INDENT` (6.4): an operator that begins its line is not indented exactly once (four spaces)
- *   relative to the line on which its statement starts, never relative to the last line of a multi-line left operand.
+ * - `PIPE_CONTINUATION_INDENT` (6.4, "each subsequent line is indented once"): an operator that begins its line is not
+ *   indented exactly four spaces beyond the line on which its expression begins ({@see PipeExpressionStart}), never beyond the
+ *   last line of a multi-line left operand.
  *
- * Unresolved, never accepted and never a violation: `PIPE_INDENT_UNDECIDED` when the operator begins its line inside a
- * sub-expression or a statement whose start the standard does not determine (see {@see PipeStatementScanner}), and
- * `PIPE_UNBALANCED_STRUCTURE` when the groups of the stream do not nest.
+ * Unresolved, never accepted and never a violation: `PIPE_INDENT_UNDECIDED` when the line on which the expression begins
+ * starts inside a multi-line string or comment (its indentation is not layout), and `PIPE_UNBALANCED_STRUCTURE` when the
+ * nesting of the stream does not allow the expression start to be found.
  *
- * Not proven: how many spaces separate an operator from its neighbors on one line, whether the operators of one chain
- * are consistently placed, and the indent of a pipe that is wrapped inside arguments, arrays, match arms or arrow
- * functions.
+ * Not proven: how many spaces separate an operator from its neighbors on one line, whether the operators of one chain are
+ * consistently placed (an inline `|>` after a leading one is accepted), and the layout of the right operand.
  */
 final class PipeChecker
 {
@@ -60,15 +61,10 @@ final class PipeChecker
             return [];
         }
 
-        $statements = PipeStatementScanner::scan($tokens, $pipe);
-        $lines = explode("\n", implode('', array_map(static fn(\PhpToken $token): string => $token->text, $source->tokens)));
+        $lines = SourceLines::of($source);
         $diagnostics = [];
-        if (!$statements->balanced) {
-            $first = $tokens->at($positions[0]);
-            $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'PIPE_UNBALANCED_STRUCTURE', $source, $first->line ?? 0, 'The groups around a pipe operator do not nest, so its statement cannot be determined.');
-        }
         foreach ($positions as $index) {
-            foreach (self::pipe($source, $tokens, $statements, $lines, $index) as $diagnostic) {
+            foreach (self::pipe($source, $tokens, $lines, $pipe, $index) as $diagnostic) {
                 $diagnostics[] = $diagnostic;
             }
         }
@@ -79,11 +75,11 @@ final class PipeChecker
     /**
      * Verifies one pipe operator.
      *
-     * @param list<string> $lines Source lines.
+     * @param int $pipeId Token id of the pipe operator.
      *
      * @return list<Diagnostic>
      */
-    private static function pipe(ParsedSource $source, TokenList $tokens, PipeStatements $statements, array $lines, int $index): array
+    private static function pipe(ParsedSource $source, TokenList $tokens, SourceLines $lines, int $pipeId, int $index): array
     {
         $pipe = $tokens->at($index);
         if ($pipe === null) {
@@ -114,7 +110,7 @@ final class PipeChecker
             $diagnostics[] = self::diagnostic(Outcome::Violation, 'PIPE_TRAILING_PLACEMENT', $source, $line, 'A pipe operator must not end a line; it begins the next one (PER-CS 3.1 section 6.4).');
         }
         if ($beginsLine) {
-            foreach (self::indentation($source, $statements, $lines, $pipe, $index, $before->text) as $diagnostic) {
+            foreach (self::indentation($source, $tokens, $lines, $pipe, $pipeId, $index, $before->text) as $diagnostic) {
                 $diagnostics[] = $diagnostic;
             }
         }
@@ -125,27 +121,28 @@ final class PipeChecker
     /**
      * Verifies the continuation indent of a pipe operator that begins its line.
      *
-     * @param list<string> $lines Source lines.
      * @param string $gap Text of the whitespace directly before the operator.
      *
      * @return list<Diagnostic>
      */
-    private static function indentation(ParsedSource $source, PipeStatements $statements, array $lines, \PhpToken $pipe, int $index, string $gap): array
+    private static function indentation(ParsedSource $source, TokenList $tokens, SourceLines $lines, \PhpToken $pipe, int $pipeId, int $index, string $gap): array
     {
-        $start = $statements->starts[$index] ?? null;
-        $startToken = $start === null ? null : ($source->tokens[$start] ?? null);
+        $start = PipeExpressionStart::find($tokens, $index, $pipeId);
+        $startToken = $start === null ? null : $tokens->at($start);
         if ($startToken === null) {
-            return [self::diagnostic(Outcome::Unresolved, 'PIPE_INDENT_UNDECIDED', $source, $pipe->line, 'The statement start that this pipe operator is indented from is not determined by the standard here (a sub-expression or a control statement).')];
+            return [self::diagnostic(Outcome::Unresolved, 'PIPE_UNBALANCED_STRUCTURE', $source, $pipe->line, 'The nesting around this pipe operator does not allow the start of its expression to be found.')];
         }
-        $startLine = $lines[$startToken->line - 1] ?? '';
-        $base = preg_match('/\A[ \t]*/', $startLine, $matches) === 1 ? $matches[0] : '';
+        $base = $lines->indent($startToken->line);
+        if ($base === null) {
+            return [self::diagnostic(Outcome::Unresolved, 'PIPE_INDENT_UNDECIDED', $source, $pipe->line, 'The line on which the expression of this pipe begins starts inside a multi-line string or comment, so its indentation is not layout.')];
+        }
         $position = strrpos($gap, "\n");
         $actual = $position === false ? $gap : substr($gap, $position + 1);
         if ($actual === $base . self::INDENT_UNIT) {
             return [];
         }
 
-        return [self::diagnostic(Outcome::Violation, 'PIPE_CONTINUATION_INDENT', $source, $pipe->line, 'A pipe operator that begins a line must be indented once relative to the start of its statement (PER-CS 3.1 section 6.4).')];
+        return [self::diagnostic(Outcome::Violation, 'PIPE_CONTINUATION_INDENT', $source, $pipe->line, 'A pipe operator that begins a line must be indented once beyond the line on which its expression begins (PER-CS 3.1 section 6.4).')];
     }
 
     /**

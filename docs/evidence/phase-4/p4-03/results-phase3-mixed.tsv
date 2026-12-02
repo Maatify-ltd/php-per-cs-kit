@@ -1,10 +1,10 @@
-case	expected	all	all_agreement	layout	layout_agreement	findings
-M1-fp-attribute-plus-real-anonymous-class-spacing	reject	reject	agree	reject	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-M2-fp-blank-line-plus-adjacent-argument-spacing	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-M3-clear-comment-plus-missing-comment-in-same-switch	reject	reject	agree	reject	agree	Violation:SWITCH_FALLTHROUGH_UNDOCUMENTED
-M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
-M5-several-false-positives-only	accept	accept	agree	accept	agree	-
-M6-fp-pattern-with-two-blank-lines	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-M7-fall-through-comment-on-the-final-case	reject	reject	agree	reject	agree	Violation:SWITCH_CLAIM_ON_FINAL_CASE,Violation:SWITCH_FINAL_CASE_UNTERMINATED
-M8-question-comment-is-not-clear	reject	reject	agree	reject	agree	Violation:SWITCH_CLAIM_NOT_CLEAR
-M9-comment-not-adjacent-to-the-case-boundary	reject	reject	agree	reject	agree	Violation:SWITCH_CLAIM_MISPLACED,Violation:SWITCH_FALLTHROUGH_UNDOCUMENTED
+case	expected	all	all_agreement	layout	layout_agreement	parse	supplemental	switch	class_definition	method_argument_space	other_rules	findings
+M1-fp-attribute-plus-real-anonymous-class-spacing	reject	violation	agree	violation	agree	accepted	accepted	accepted	violation	accepted	accepted	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+M2-fp-blank-line-plus-adjacent-argument-spacing	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+M3-clear-comment-plus-missing-comment-in-same-switch	reject	violation	agree	violation	agree	accepted	accepted	violation	accepted	accepted	accepted	-
+M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	violation	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+M5-several-false-positives-only	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-
+M6-fp-pattern-with-two-blank-lines	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+M7-fall-through-comment-on-the-final-case	reject	violation	agree	violation	agree	accepted	accepted	violation	accepted	accepted	accepted	-
+M8-question-comment-is-not-clear	reject	violation	agree	violation	agree	accepted	accepted	violation	accepted	accepted	accepted	-
+M9-comment-not-adjacent-to-the-case-boundary	reject	violation	agree	violation	agree	accepted	accepted	violation	accepted	accepted	accepted	-

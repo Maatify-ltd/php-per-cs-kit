@@ -1,17 +1,17 @@
-case	expected	all	all_agreement	layout	layout_agreement	findings
-cd-invalid-anonymous-keyword-spacing	reject	reject	agree	reject	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-cd-invalid-anonymous-space-before-parenthesis	reject	reject	agree	reject	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-cd-invalid-first-item-same-line	reject	reject	agree	reject	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-cd-invalid-keyword-spacing	reject	reject	agree	reject	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
-cd-invalid-two-per-line	reject	reject	agree	reject	agree	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-cd-valid-anonymous-args	accept	accept	agree	accept	agree	-
-cd-valid-extends-implements	accept	accept	agree	accept	agree	-
-cd-valid-multiline-implements	accept	accept	agree	accept	agree	-
-mas-invalid-declaration-spacing	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-mas-invalid-multiple-spaces-after-comma	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-mas-invalid-no-space-after-comma	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-mas-invalid-partly-multiline-call	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-mas-invalid-space-before-comma	reject	reject	agree	reject	agree	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
-mas-valid-call	accept	accept	agree	accept	agree	-
-mas-valid-multiline-call	accept	accept	agree	accept	agree	-
-mas-valid-param-attribute-standalone	accept	accept	agree	accept	agree	-
+case	expected	all	all_agreement	layout	layout_agreement	parse	supplemental	switch	class_definition	method_argument_space	other_rules	findings
+cd-invalid-anonymous-keyword-spacing	reject	violation	agree	violation	agree	accepted	accepted	accepted	violation	accepted	accepted	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+cd-invalid-anonymous-space-before-parenthesis	reject	violation	agree	violation	agree	accepted	accepted	accepted	violation	accepted	accepted	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+cd-invalid-first-item-same-line	reject	violation	agree	violation	agree	accepted	accepted	accepted	violation	accepted	accepted	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+cd-invalid-keyword-spacing	reject	violation	agree	violation	agree	accepted	accepted	accepted	violation	accepted	violation	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,other_rules:Violation:STRATEGY_B_BASE_RULE_DIFFERENCE
+cd-invalid-two-per-line	reject	violation	agree	violation	agree	accepted	accepted	accepted	violation	accepted	accepted	class_definition:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+cd-valid-anonymous-args	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-
+cd-valid-extends-implements	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-
+cd-valid-multiline-implements	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-
+mas-invalid-declaration-spacing	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+mas-invalid-multiple-spaces-after-comma	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+mas-invalid-no-space-after-comma	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+mas-invalid-partly-multiline-call	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT,method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+mas-invalid-space-before-comma	reject	violation	agree	violation	agree	accepted	accepted	accepted	accepted	violation	accepted	method_argument_space:Violation:STRATEGY_B_UNCLASSIFIED_EDIT
+mas-valid-call	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-
+mas-valid-multiline-call	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-
+mas-valid-param-attribute-standalone	accept	accepted	agree	accepted	agree	accepted	accepted	accepted	accepted	accepted	accepted	-

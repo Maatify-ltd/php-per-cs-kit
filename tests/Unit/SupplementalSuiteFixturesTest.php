@@ -24,14 +24,14 @@ use Maatify\PerCsKit\Token\SourceTokenizer;
  */
 final class SupplementalSuiteFixturesTest extends TestCase
 {
-    /** Expected violation code of every failing fixture that this checker owns. */
+    /** Expected violation codes of every failing fixture that this checker owns. */
     private const array VIOLATIONS = [
-        'pipe-missing-spaces' => 'PIPE_SPACING',
-        'pipe-trailing-placement' => 'PIPE_TRAILING_PLACEMENT',
-        'pipe-comment-line-break-trailing' => 'PIPE_LEADING_PLACEMENT',
-        'pipe-multiline-operand-overindent' => 'PIPE_CONTINUATION_INDENT',
-        'anonymous-class-attribute-same-line' => 'ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE',
-        'array-yield-from-invalid' => 'YIELD_FROM_ARRAY_NEXT_LINE',
+        'pipe-missing-spaces' => ['PIPE_SPACING'],
+        'pipe-trailing-placement' => ['PIPE_TRAILING_PLACEMENT'],
+        'pipe-comment-line-break-trailing' => ['PIPE_LEADING_PLACEMENT'],
+        'pipe-multiline-operand-overindent' => ['PIPE_CONTINUATION_INDENT'],
+        'anonymous-class-attribute-same-line' => ['ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE', 'ANONYMOUS_CLASS_DECLARATION_SAME_LINE'],
+        'array-yield-from-invalid' => ['YIELD_FROM_ARRAY_OPENER_OWN_LINE'],
     ];
 
     /** Passing fixtures that this checker owns. */
@@ -68,7 +68,9 @@ final class SupplementalSuiteFixturesTest extends TestCase
                 $this->assertSame([], $codes, "$name must be accepted");
                 continue;
             }
-            $this->assertSame(['Violation:' . (self::VIOLATIONS[$name] ?? '')], $codes, "$name must be exactly the proven violation");
+            $expected = array_map(static fn(string $code): string => 'Violation:' . $code, self::VIOLATIONS[$name] ?? []);
+            sort($codes, SORT_STRING);
+            $this->assertSame($expected, $codes, "$name must be exactly the proven violations");
         }
         $this->assertSame(13, $covered, 'the owned fixtures of the suite are 13');
     }

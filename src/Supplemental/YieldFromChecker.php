@@ -10,20 +10,26 @@ use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Token\ParsedSource;
 
 /**
- * Verifies the placement of an array literal after `yield from` (PER-CS 3.1 section 11, canonical fixtures
- * `array-yield-from-valid` and `array-yield-from-invalid`).
+ * Verifies the opening bracket of a multi-line array literal that is the operand of `yield from` (PER-CS 3.1 section 11).
  *
- * The operand of `yield from` is an array literal when its first meaningful token is `[`, or `array` followed by `(`.
- * When that literal is multi-line (its closing token starts on a later line than its opening token) it must open on the
- * line where `yield from` ends: otherwise `YIELD_FROM_ARRAY_NEXT_LINE` is a violation. Comments between `from` and the
- * opening token count as the same trivia: a line break inside them is a line break.
+ * Section 11: "Array declarations MAY be split across multiple lines ... When an array declaration is split across multiple
+ * lines, the opening bracket MUST NOT be placed on its own line." The standard has no separate `yield from` sentence, so
+ * the obligation proven here is this one, applied where the preset misses it: after `yield from` the opening bracket of a
+ * multi-line literal sits on its own line when only whitespace precedes it on its line (the canonical invalid fixture puts
+ * it on the line after `yield from`).
  *
- * Unresolved: `YIELD_FROM_ARRAY_PLACEMENT_UNDECIDED` for a single-line array literal that starts on a later line (the
- * canonical fixtures only decide the multi-line case), and `YIELD_FROM_UNSUPPORTED` for an operand that is missing or
- * whose literal is not closed.
+ * The operand is an array literal when its first meaningful token is `[`, or `array` followed by `(` (the long form is not
+ * conforming syntax anyway; it is treated alike so that it cannot hide the same placement). The array is multi-line when its
+ * closing token starts on a later line than its opening token. Violation `YIELD_FROM_ARRAY_OPENER_OWN_LINE` when the
+ * opening token begins its line.
  *
- * Not proven: an operand that is not an array literal (a call, a variable, a parenthesized array) is not examined, and
- * neither are the indentation or the layout inside the array, which the formatter owns.
+ * Not applicable, so nothing is reported: a single-line array literal wherever it sits (an array that is not split across
+ * lines has no opening bracket rule), an opener that shares its line with the end of a preceding block comment (the bracket is
+ * not on its own line), and every operand that is not an array literal (a call, a variable, a
+ * parenthesized array): this check does not examine them, which is not a statement that their layout is valid.
+ *
+ * Unresolved `YIELD_FROM_UNSUPPORTED` for a missing operand or an array literal that is not closed (neither occurs in a
+ * source that parsed).
  */
 final class YieldFromChecker
 {
@@ -75,15 +81,15 @@ final class YieldFromChecker
         if ($closer === null) {
             return self::diagnostic(Outcome::Unresolved, 'YIELD_FROM_UNSUPPORTED', $source, $opener->line, 'The array literal after `yield from` is not closed.');
         }
-        $keywordEnd = $keyword->line + substr_count($keyword->text, "\n");
-        if ($opener->line <= $keywordEnd) {
+        if ($closer->line <= $opener->line) {
             return null;
         }
-        if ($closer->line > $opener->line) {
-            return self::diagnostic(Outcome::Violation, 'YIELD_FROM_ARRAY_NEXT_LINE', $source, $opener->line, 'A multi-line array after `yield from` must open on the line of `yield from` (PER-CS 3.1 section 11).');
+        $before = $tokens->at($open - 1);
+        if ($before === null || !$before->is(T_WHITESPACE) || !str_contains($before->text, "\n")) {
+            return null;
         }
 
-        return self::diagnostic(Outcome::Unresolved, 'YIELD_FROM_ARRAY_PLACEMENT_UNDECIDED', $source, $opener->line, 'A single-line array literal starts on a line after `yield from`; the canonical fixtures decide only the multi-line case.');
+        return self::diagnostic(Outcome::Violation, 'YIELD_FROM_ARRAY_OPENER_OWN_LINE', $source, $opener->line, 'The opening bracket of a multi-line array must not be placed on its own line (PER-CS 3.1 section 11).');
     }
 
     private static function diagnostic(Outcome $outcome, string $code, ParsedSource $source, int $line, string $message): Diagnostic

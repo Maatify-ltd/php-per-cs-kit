@@ -6,6 +6,11 @@ set -euo pipefail
 # check mode (nothing is written) over this repository's own PHP and reports the constructs whose obligations the raw
 # preset cannot verify. A clean result here is NOT PER-CS 3.1 conformance: see docs/implementation/PHASE4_OBLIGATION_LEDGER.md.
 # Arguments: <workspace> <repository root> <lane>
+# The tool's environment-check bypass is an unsupported mode (DEC-005): refuse it before any invocation of the tool.
+if [[ -n "${PHP_CS_FIXER_IGNORE_ENV+set}" ]]; then
+  echo 'FAIL: PHP_CS_FIXER_IGNORE_ENV is set; the unsupported-mode override is refused' >&2
+  exit 1
+fi
 workspace="${1:?workspace}" root="${2:?repository root}" lane="${3:?lane}"
 tool_version=3.95.32
 cd "$root"
@@ -36,8 +41,8 @@ php "$root/scripts/tests/integration-strategy-b.php" "$workspace/vendor/bin/php-
 
 echo 'Phase 3 probes (16) and mixed specimens (9) through the strategy B components, the supplemental checks and the switch checker'
 result="$(mktemp "${TMPDIR:-/tmp}/per-cs-kit-specimens.XXXXXXXX")"
-php "$root/scripts/evidence-composed-cases.php" "$workspace/vendor/bin/php-cs-fixer" probes "$root/docs/evidence/phase-3/probes" "$result"
-php "$root/scripts/evidence-composed-cases.php" "$workspace/vendor/bin/php-cs-fixer" mixed "$root/docs/evidence/phase-3/mixed" "$result"
+php "$root/scripts/evidence-composed-cases.php" "$workspace/vendor/bin/php-cs-fixer" probes "$root/docs/evidence/phase-3/probes" "$result" 16
+php "$root/scripts/evidence-composed-cases.php" "$workspace/vendor/bin/php-cs-fixer" mixed "$root/docs/evidence/phase-3/mixed" "$result" 9
 rm -f -- "$result"
 [[ "$before" == "$(fingerprint)" ]] || { echo 'FAIL: the specimen run modified the checkout' >&2; exit 1; }
 

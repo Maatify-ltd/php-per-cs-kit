@@ -15,9 +15,16 @@ interface EditPattern
     public function name(): string;
 
     /**
-     * Tells whether one changed gap is exactly this permitted edit in its exact structural context.
+     * Returns the edits that this pattern accounts for, judged as whole patterns on the original and the rewrite.
+     *
+     * A pattern claims an edit only when the complete permitted edit is proven, never because one gap looks like part of
+     * it. Unclaimed edits stay violations. A pattern must not claim an edit that another construct explains.
      *
      * @param SourceStructure $original The original source's structure; the context is always read from the original.
+     * @param SourceStructure $rewritten The rewrite's structure; its non-whitespace tokens equal the original's.
+     * @param list<GapEdit> $edits Every changed gap of the file, in source order.
+     *
+     * @return list<int> Positions in `$edits` that are claimed, ascending.
      */
-    public function matches(SourceStructure $original, GapEdit $edit): bool;
+    public function claim(SourceStructure $original, SourceStructure $rewritten, array $edits): array;
 }

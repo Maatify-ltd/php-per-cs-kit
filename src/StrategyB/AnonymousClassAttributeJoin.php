@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\StrategyB;
 
 /**
- * `class_definition`: a multi-line attribute group on an anonymous class joined onto one line.
+ * `class_definition`: one multi-line attribute group on an anonymous class joined onto a single line (DEC-008 decision 2).
  *
- * The edit is one gap inside an attribute group whose chain follows `new` and precedes `class` (other attribute groups
- * and `readonly` may sit between). The original gap holds a line break; the rewritten gap holds none and is empty or a
- * single space. The surrounding tokens are already proved identical by the token comparison, so the join cannot have
- * touched a string, a comment or any code.
+ * The permitted edit is the whole join of one attribute group whose chain follows `new` and precedes `class` (other groups
+ * and `readonly` may sit between), proven on the original and the rewrite together:
+ *
+ * - every changed gap lies inside that group, had a line break and is now empty or one space;
+ * - no gap of the group, at any depth, holds a line break in the rewrite, so the group really is one line (a partial join,
+ *   or a change of only a nested list inside a group that stays multi-line, is not the join);
+ * - gaps without a line break did not change.
+ *
+ * The surrounding tokens are already proved identical by the token comparison, so the join cannot have touched a string, a
+ * comment or any code. A group that does not meet every condition claims none of its edits.
  */
 final class AnonymousClassAttributeJoin implements EditPattern
 {
@@ -19,18 +25,66 @@ final class AnonymousClassAttributeJoin implements EditPattern
         return 'anonymous-class attribute join';
     }
 
-    public function matches(SourceStructure $original, GapEdit $edit): bool
+    public function claim(SourceStructure $original, SourceStructure $rewritten, array $edits): array
     {
-        if (!str_contains($edit->before, "\n") || ($edit->after !== '' && $edit->after !== ' ')) {
-            return false;
+        $byGroup = [];
+        foreach ($edits as $position => $edit) {
+            $group = $this->chainGroup($original, $edit);
+            if ($group !== null) {
+                $byGroup[$group][] = $position;
+            }
         }
+        $claimed = [];
+        foreach ($byGroup as $group => $positions) {
+            if ($this->isWholeJoin($rewritten, $group, $edits, $positions)) {
+                array_push($claimed, ...$positions);
+            }
+        }
+        sort($claimed);
+
+        return $claimed;
+    }
+
+    /**
+     * Returns the outermost attribute group around an edit that sits between `new` and `class`, or null.
+     */
+    private function chainGroup(SourceStructure $original, GapEdit $edit): ?int
+    {
+        $found = null;
         foreach ($original->groupsAroundGap($edit->index) as $group) {
             if ($original->isKind($group, T_ATTRIBUTE) && $this->isAnonymousClassChain($original, $group)) {
-                return true;
+                $found = $group;
             }
         }
 
-        return false;
+        return $found;
+    }
+
+    /**
+     * Tells whether the edits of one group are exactly its whole join.
+     *
+     * @param list<GapEdit> $edits
+     * @param list<int> $positions The edits that lie inside the group.
+     */
+    private function isWholeJoin(SourceStructure $rewritten, int $group, array $edits, array $positions): bool
+    {
+        $close = $rewritten->closerOf($group);
+        if ($close === null) {
+            return false;
+        }
+        foreach ($positions as $position) {
+            $edit = $edits[$position];
+            if (!str_contains($edit->before, "\n") || ($edit->after !== '' && $edit->after !== ' ')) {
+                return false;
+            }
+        }
+        for ($index = $group; $index < $close; $index++) {
+            if (str_contains($rewritten->gap($index) ?? "\n", "\n")) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

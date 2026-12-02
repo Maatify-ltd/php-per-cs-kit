@@ -20,16 +20,24 @@ use Maatify\PerCsKit\Source\SourceFile;
  */
 final class ProcessFixerRunner implements FixerRunner
 {
-    /**
-     * @param string $toolBinary Path of the tool's executable (`vendor/bin/php-cs-fixer` of an isolated tool root).
-     * @param int $timeoutSeconds Longest time one tool invocation may take.
-     */
+    /** Environment variables of the caller that the tool must never inherit: they bypass the tool's own environment checks (DEC-005). */
+    private const array SCRUBBED_ENVIRONMENT = ['PHP_CS_FIXER_IGNORE_ENV'];
+
     private readonly string $toolBinary;
 
-    public function __construct(string $toolBinary, private readonly int $timeoutSeconds = 300)
+    private readonly string $workspaceRoot;
+
+    /**
+     * @param string $toolBinary Executable of the tool.
+     * @param int $timeoutSeconds Longest time one tool invocation may take.
+     * @param string|null $workspaceRoot Directory that holds the disposable workspace; the system temporary directory when null.
+     * @param string $phpBinary The PHP that runs the tool.
+     */
+    public function __construct(string $toolBinary, private readonly int $timeoutSeconds = 300, ?string $workspaceRoot = null, private readonly string $phpBinary = PHP_BINARY)
     {
         // The tool runs with the disposable workspace as its working directory, so the path must not depend on the caller's.
         $this->toolBinary = realpath($toolBinary) ?: $toolBinary;
+        $this->workspaceRoot = $workspaceRoot ?? sys_get_temp_dir();
     }
 
     public function run(FixerLane $lane, array $files): FixerRunResult
@@ -37,8 +45,8 @@ final class ProcessFixerRunner implements FixerRunner
         if (!is_file($this->toolBinary)) {
             return FixerRunResult::failed($this->failure('STRATEGY_B_TOOL_MISSING', 'The base tool executable does not exist.'));
         }
-        $workdir = sys_get_temp_dir() . '/per-cs-kit-lane-' . bin2hex(random_bytes(8));
-        if (!mkdir($workdir . '/copy', 0700, true)) {
+        $workdir = $this->workspaceRoot . '/per-cs-kit-lane-' . bin2hex(random_bytes(8));
+        if (!@mkdir($workdir . '/copy', 0700, true)) {
             return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'The disposable workspace cannot be created.'));
         }
         try {
@@ -107,6 +115,10 @@ final class ProcessFixerRunner implements FixerRunner
                 return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'A source copy cannot be written.', $file->path));
             }
         }
+        $identity = self::rootIdentity($workdir . '/copy');
+        if ($identity === null) {
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The copy root is not a real directory.'));
+        }
         $config = $workdir . '/config.php';
         if (file_put_contents($config, self::configuration($lane)) === false) {
             return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'The tool configuration cannot be written.'));
@@ -134,9 +146,16 @@ final class ProcessFixerRunner implements FixerRunner
             return FixerRunResult::failed($this->failure('STRATEGY_B_COVERAGE_MISMATCH', 'The tool examines a different set of files than the inventory captured (' . count($listed) . ' listed, ' . count($given) . ' captured).'));
         }
 
+        if (self::rootIdentity($workdir . '/copy') !== $identity) {
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The tool listing replaced or redirected the copy root.'));
+        }
         $rewrite = $this->invoke($workdir, ['fix', '--config=' . $config, '--using-cache=no', '--no-interaction', '--no-ansi', '--show-progress=none'], 'fix');
         if ($rewrite instanceof Diagnostic) {
             return FixerRunResult::failed($rewrite);
+        }
+
+        if (self::rootIdentity($workdir . '/copy') !== $identity) {
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The tool replaced or redirected the copy root.'));
         }
 
         return $this->readBack($workdir . '/copy', array_keys($expected));
@@ -151,11 +170,12 @@ final class ProcessFixerRunner implements FixerRunner
     {
         $out = $workdir . '/' . $name . '.out';
         $err = $workdir . '/' . $name . '.err';
-        $process = proc_open(
-            [PHP_BINARY, $this->toolBinary, ...$arguments],
+        $process = @proc_open(
+            [$this->phpBinary, $this->toolBinary, ...$arguments],
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']],
             $pipes,
             $workdir,
+            self::environment(),
         );
         if (!is_resource($process)) {
             return $this->failure('STRATEGY_B_TOOL_START_FAILED', 'The base tool cannot be started.');
@@ -192,6 +212,18 @@ final class ProcessFixerRunner implements FixerRunner
      * @param list<string> $paths
      */
     private function readBack(string $copy, array $paths): FixerRunResult
+    {
+        try {
+            return $this->collect($copy, $paths);
+        } catch (\Throwable $error) {
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read: ' . $error->getMessage()));
+        }
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    private function collect(string $copy, array $paths): FixerRunResult
     {
         $found = [];
         $iterator = new \RecursiveIteratorIterator(
@@ -241,9 +273,39 @@ final class ProcessFixerRunner implements FixerRunner
         };
     }
 
+    /**
+     * Returns the caller's environment without the variables that would let the tool bypass its own checks.
+     *
+     * @return array<string, string>
+     */
+    private static function environment(): array
+    {
+        $environment = [];
+        foreach (getenv() as $name => $value) {
+            if (!in_array($name, self::SCRUBBED_ENVIRONMENT, true)) {
+                $environment[$name] = $value;
+            }
+        }
+
+        return $environment;
+    }
+
+    /**
+     * Returns the device and inode of a path that is a real directory (not a link), or null.
+     */
+    private static function rootIdentity(string $path): ?string
+    {
+        $stat = @lstat($path);
+        if ($stat === false || ($stat['mode'] & 0170000) !== 0040000) {
+            return null;
+        }
+
+        return $stat['dev'] . ':' . $stat['ino'];
+    }
+
     private static function isSafeRelativePath(string $path): bool
     {
-        if ($path === '' || str_starts_with($path, '/') || str_contains($path, "\0") || str_contains($path, "\n") || str_contains($path, '\\')) {
+        if ($path === '' || str_starts_with($path, '/') || preg_match('/[\x00-\x1f\x7f\\\\]/', $path) === 1) {
             return false;
         }
         foreach (explode('/', $path) as $segment) {
@@ -267,6 +329,7 @@ final class ProcessFixerRunner implements FixerRunner
 
             return;
         }
+        @chmod($path, 0700);
         foreach (scandir($path) ?: [] as $entry) {
             if ($entry !== '.' && $entry !== '..') {
                 self::remove($path . '/' . $entry);

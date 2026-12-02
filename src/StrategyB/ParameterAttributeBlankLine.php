@@ -19,7 +19,22 @@ final class ParameterAttributeBlankLine implements EditPattern
         return 'parameter-attribute blank line';
     }
 
-    public function matches(SourceStructure $original, GapEdit $edit): bool
+    public function claim(SourceStructure $original, SourceStructure $rewritten, array $edits): array
+    {
+        $claimed = [];
+        foreach ($edits as $position => $edit) {
+            if ($this->isExactDeletion($original, $edit)) {
+                $claimed[] = $position;
+            }
+        }
+
+        return $claimed;
+    }
+
+    /**
+     * Tells whether one changed gap is exactly the permitted deletion in its parameter-list context.
+     */
+    private function isExactDeletion(SourceStructure $original, GapEdit $edit): bool
     {
         if (!$original->isChar($edit->index, ',') || !$original->isKind($edit->index + 1, T_ATTRIBUTE)) {
             return false;

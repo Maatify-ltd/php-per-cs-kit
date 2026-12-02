@@ -14,6 +14,8 @@ use Maatify\PerCsKit\Source\SourceInventory;
 use Maatify\PerCsKit\StrategyB\FixerLane;
 use Maatify\PerCsKit\StrategyB\ProcessFixerRunner;
 use Maatify\PerCsKit\StrategyB\StrategyBLane;
+use Maatify\PerCsKit\Supplemental\SupplementalChecker;
+use Maatify\PerCsKit\Token\SourceTokenizer;
 
 require dirname(__DIR__, 2) . '/tests/bootstrap.php';
 
@@ -108,6 +110,36 @@ foreach (FixerLane::cases() as $lane) {
 }
 $check($sourceBefore === $digest(), 'the checkout\'s own source tree is unchanged');
 
+// 7b. The central suite 2.0.0 fixtures of the displaced rules, executed directly (not recreated) through the three components
+// and the supplemental checks: each outcome must equal the fixture's `passes` flag. The full 28-fixture composed run is a later unit.
+$suite = require $root . '/docs/evidence/phase-3/suite/fixtures.php';
+$directFixtures = ['parameter-attribute-blank-line', 'parameter-attribute-inline-multiline', 'anonymous-class-attribute', 'anonymous-class-multiline-attribute', 'anonymous-class-attribute-same-line'];
+$directFiles = [];
+foreach ($directFixtures as $name) {
+    if (!isset($suite[$name])) {
+        $check(false, 'the central suite has the fixture ' . $name);
+        continue;
+    }
+    $directFiles[$name] = new SourceFile($name . '.php', $suite[$name]['source']);
+}
+$worst = [];
+foreach (FixerLane::cases() as $lane) {
+    $result = (new StrategyBLane(new ProcessFixerRunner($tool)))->verify($lane, array_values($directFiles));
+    foreach ($result->diagnostics as $diagnostic) {
+        $worst[basename($diagnostic->path, '.php')][] = $lane->value . ':' . $diagnostic->outcome->name . ':' . $diagnostic->code;
+    }
+    $check($result->examined === count($directFiles), $lane->value . ' lane examined all ' . count($directFiles) . ' central fixtures');
+}
+foreach ($directFiles as $name => $file) {
+    $parsed = Maatify\PerCsKit\Token\SourceTokenizer::parse($file)->source;
+    foreach ($parsed === null ? [] : Maatify\PerCsKit\Supplemental\SupplementalChecker::check($parsed) as $diagnostic) {
+        $worst[$name][] = 'supplemental:' . $diagnostic->outcome->name . ':' . $diagnostic->code;
+    }
+    $found = $worst[$name] ?? [];
+    $passes = $suite[$name]['passes'];
+    $check($passes ? $found === [] : ($found !== [] && !array_filter($found, static fn(string $f): bool => str_contains($f, ':Error:') || str_contains($f, ':Unresolved:'))), 'central fixture ' . $name . ' (' . ($passes ? 'passes' : 'fails') . '): ' . ($found === [] ? 'accepted' : implode(' ', $found)));
+}
+
 // 8. Tool failures, coverage and tree problems are errors, with their own codes.
 $tmp = sys_get_temp_dir() . '/per-cs-kit-fake-tool-' . bin2hex(random_bytes(6));
 mkdir($tmp, 0700, true);
@@ -136,11 +168,100 @@ foreach ($cases as [$expected, $binary]) {
     $expectedOutcome = $expected === 'STRATEGY_B_TOKEN_DIFFERENCE' ? Outcome::Violation : Outcome::Error;
     $check($codes === [$expected] && $r->outcome() === $expectedOutcome, 'failure control ' . basename($binary, '.php') . ' is ' . $expected . ' (never an accept)');
 }
+$listing = 'if ($argv[1] === "list-files") { echo "\'./copy/a.php\'\n"; exit(0); } ';
+$laneWith = static fn(ProcessFixerRunner $runner): array => (static function () use ($runner, $one): array {
+    $result = (new StrategyBLane($runner))->verify(FixerLane::ClassDefinition, $one);
+
+    return [$result, array_map(static fn($d): string => $d->code, $result->diagnostics)];
+})();
+$controls = [
+    ['STRATEGY_B_TOOL_TIMEOUT', new ProcessFixerRunner($fake('sleeps', 'if ($argv[1] === "list-files") { sleep(10); } exit(0);'), 1)],
+    ['STRATEGY_B_TOOL_START_FAILED', new ProcessFixerRunner($fake('noop', 'exit(0);'), 5, null, $tmp . '/no-such-php')],
+    ['STRATEGY_B_WORKSPACE_FAILED', new ProcessFixerRunner($fake('noop2', 'exit(0);'), 5, $tmp . '/noop.php/not-a-directory')],
+    ['STRATEGY_B_TREE_CHANGED', new ProcessFixerRunner($fake('root-symlink', $listing . 'rename(getcwd() . "/copy", getcwd() . "/copy-real"); symlink(getcwd() . "/copy-real", getcwd() . "/copy"); exit(0);'))],
+    ['STRATEGY_B_TREE_CHANGED', new ProcessFixerRunner($fake('root-replaced', $listing . '$c = getcwd(); mkdir($c . "/copy2"); copy($c . "/copy/a.php", $c . "/copy2/a.php"); rename($c . "/copy", $c . "/copy-old"); rename($c . "/copy2", $c . "/copy"); exit(0);'))],
+];
+if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
+    $controls[] = ['STRATEGY_B_TREE_UNREADABLE', new ProcessFixerRunner($fake('unreadable', $listing . '$c = getcwd(); mkdir($c . "/copy/locked"); chmod($c . "/copy/locked", 0); exit(0);'))];
+} else {
+    echo "NOTE the unreadable-directory control is not exercised: it needs a non-root user\n";
+}
+foreach ($controls as [$expected, $runner]) {
+    [$r, $codes] = $laneWith($runner);
+    $check($codes === [$expected] && $r->outcome() === Outcome::Error, 'failure control ' . $expected . ' (' . count($codes) . ' diagnostic) is an Error, never an accept');
+}
+$guard = $fake('env-probe', $listing . 'exit(getenv("PHP_CS_FIXER_IGNORE_ENV") === false ? 0 : 77);');
+putenv('PHP_CS_FIXER_IGNORE_ENV=1');
+[$r, $codes] = $laneWith(new ProcessFixerRunner($guard));
+$check($codes === [] && $r->outcome() === Outcome::Accepted, 'an inherited PHP_CS_FIXER_IGNORE_ENV never reaches the tool process');
+[$r] = $run(FixerLane::ClassDefinition, $one);
+$check($r->outcome() === Outcome::Accepted && $r->changedFiles === 1, 'the real tool still runs with its normal environment when the override is present in the caller');
+putenv('PHP_CS_FIXER_IGNORE_ENV');
+$check(getenv('PHP_CS_FIXER_IGNORE_ENV') === false, 'the control restored the caller environment');
+[$r, $codes] = $run(FixerLane::ClassDefinition, [new SourceFile("a\tb.php", "<?php\n")]);
+$check($codes === ['STRATEGY_B_PATH_REFUSED'], 'a path with a control character is refused');
+[$r, $codes] = $run(FixerLane::ClassDefinition, [new SourceFile('a.php', $anon), new SourceFile('a.php', $anon)]);
+$check($codes === ['STRATEGY_B_PATH_REFUSED'], 'a path given twice is refused');
 $unsafe = [new SourceFile('../escape.php', "<?php\n")];
 [$r, $codes] = $run(FixerLane::ClassDefinition, $unsafe);
 $check($codes === ['STRATEGY_B_PATH_REFUSED'] && $r->outcome() === Outcome::Error, 'a traversal path is refused before any write');
 $check(!file_exists(sys_get_temp_dir() . '/escape.php'), 'no file was written outside the disposable workspace');
 shell_exec('rm -rf ' . escapeshellarg($tmp));
+
+// 5. Paired inputs for the PER-CS 3.1 obligations that the preset does not verify (sections 8, 11 and 12.2). Each variant is
+// otherwise conformant (strict_types header, the fixer's own `class {};` body) so that the only finding is the obligation
+// under test: the real class_definition and method_argument_space lanes and the base component accept it, and only the
+// supplemental checker reports exactly the one code. The 8-space variant is also rewritten by an indentation rule of the base
+// component: that is a second, correct finding of another rule, so only the supplemental code is asserted for it.
+$header = "<?php\n\ndeclare(strict_types=1);\n\n";
+$gen = "function g(): iterable\n{\n";
+$paired = [
+    ['conformant anonymous class', "\$o = new\n    #[A]\n    class {};\n", [], true],
+    ['two attribute blocks on separate lines', "\$o = new\n    #[A]\n    #[B]\n    class {};\n", [], true],
+    ['attribute on the new line', "\$o = new #[A]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], true],
+    ['attribute not on the next line', "\$o = new\n\n    #[A]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_NOT_NEXT_LINE'], true],
+    ['attribute indented twice', "\$o = new\n        #[A]\n        class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], false],
+    ['class keyword on the attribute line', "\$o = new\n    #[A] class {};\n", ['ANONYMOUS_CLASS_DECLARATION_SAME_LINE'], true],
+    ['two attribute blocks on one line', "\$o = new\n    #[A] #[B]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_SHARED_LINE'], true],
+    ['blank line between attribute blocks', "\$o = new\n    #[A]\n\n    #[B]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE'], true],
+    ['declaration indented differently from the attribute', "\$o = new\n    #[A]\nclass {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT'], true],
+    ['yield from array, bracket on the yield line', $gen . "    yield from [\n        1,\n        2,\n    ];\n}\n", [], true],
+    ['yield from array, bracket on its own line', $gen . "    yield from\n    [\n        1,\n        2,\n    ];\n}\n", ['YIELD_FROM_ARRAY_OPENER_OWN_LINE'], true],
+    ['yield from single-line array on a later line (not applicable)', $gen . "    yield from\n        [1, 2];\n}\n", [], true],
+];
+foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
+    $source = $header . $body;
+    $parsed = SourceTokenizer::parseContents('paired.php', $source);
+    $found = $parsed->source === null ? ['PARSE'] : array_map(static fn($d): string => $d->code, SupplementalChecker::check($parsed->source));
+    $check($found === $expectedCodes, 'paired input "' . $label . '": the supplemental checker reports ' . ($expectedCodes === [] ? 'nothing' : implode(',', $expectedCodes)));
+    if ($lanesClean) {
+        foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
+            [$r] = $run($lane, [new SourceFile('paired.php', $source)]);
+            $check($r->outcome() === Outcome::Accepted, 'paired input "' . $label . '": the ' . $lane->name . ' lane reports nothing (the preset does not verify this obligation)');
+        }
+    }
+}
+
+// 6. KNOWN GAPS, pinned so that they cannot be mistaken for coverage. These shapes break a PER-CS 3.1 obligation (section 11
+// opening bracket on its own line; section 9 protected enum constants are not allowed) that neither the preset nor any check of
+// this unit verifies. They are outside the five assigned gaps and are recorded as remaining coverage in the ledger. The control
+// asserts the present behavior (nothing reports them) and fails when a later unit covers one, so that the record is updated.
+$gaps = [
+    ['return with the array bracket on its own line', "function f(): array\n{\n    return\n    [\n        1,\n        2,\n    ];\n}\n"],
+    ['array cast with the bracket on its own line', "\$x = (array)\n[\n    1,\n    2,\n];\n"],
+    ['enum protected constant', "enum E\n{\n    case A;\n\n    protected const X = 1;\n}\n"],
+];
+foreach ($gaps as [$label, $body]) {
+    $source = $header . $body;
+    $parsed = SourceTokenizer::parseContents('gap.php', $source);
+    $found = $parsed->source === null ? ['PARSE'] : array_map(static fn($d): string => $d->code, SupplementalChecker::check($parsed->source));
+    $lanes = [];
+    foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
+        [$r] = $run($lane, [new SourceFile('gap.php', $source)]);
+        $lanes[] = $r->outcome() === Outcome::Accepted;
+    }
+    $check($found === [] && $lanes === [true, true, true], 'KNOWN GAP (not covered, not claimed): ' . $label . ' is reported by no lane and no check');
+}
 
 echo $failures === 0 ? "PASS strategy B real-tool integration\n" : "FAIL strategy B real-tool integration: $failures failing check(s)\n";
 exit($failures === 0 ? 0 : 1);

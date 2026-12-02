@@ -1,102 +1,128 @@
 # Supplemental checks (check id `supplemental-baseline-gaps`): implementation notes
 
-Code: `src/Supplemental/` (`SupplementalChecker` entry point; `PipeChecker`, `PipeStatementScanner`, `PipeFrame`,
-`PipeStatements`, `AnonymousClassAttributeChecker`, `YieldFromChecker`). Tests: `tests/Unit/SupplementalChecksTest.php`,
-`tests/Unit/SupplementalSuiteFixturesTest.php`. Ground truth: suite 2.0.0 `docs/evidence/phase-3/suite/fixtures.php`
-(its `passes` flag) and the pipe regression example of `PHP_CODING_STYLE_STANDARD.md` section 5.
+Code: `src/Supplemental/` (`SupplementalChecker` entry point; `PipeChecker`, `PipeExpressionStart`, `SourceLines`,
+`AnonymousClassAttributeChecker`, `YieldFromChecker`). Tests: `tests/Unit/SupplementalChecksTest.php`,
+`tests/Unit/SupplementalSuiteFixturesTest.php`.
 
-Common rules: tokens come from `PhpToken` (TOKEN_PARSE through `SourceTokenizer`); punctuation is matched by token id,
-never by text; a proven breach is a Violation, an undecidable shape is Unresolved, valid code yields nothing.
-Donor material: php-persistence at `670df1f651ac216070d1e18b2b62facac8d915a4` (`scripts/check-per-cs-3-1.php`, `pipeChains`,
-`checkPipe`, `checkAnonymousClassAttributes`) and php-slug at `474fc1d2f5f9b903f6c184dae1bc04faa527601a`
-(`tools/ci/verify-per-cs31.php` `verifyAnonymousClassAttributes`, `tools/ci/test-per-cs31.php` yield-from regression input) were
-read as ideas only; no donor code or dependency was copied.
+Obligations are derived from the reference standard (PHP-FIG PER Coding Style 3.1, sections 6.2, 6.4, 8, 11, 12.2, read verbatim
+from https://www.php-fig.org/per/coding-style/) and from the pinned example in `PHP_CODING_STYLE_STANDARD.md` section 5. The 28
+suite fixtures (`docs/evidence/phase-3/suite/fixtures.php`) are consistency evidence, not the source of the rules.
 
-Host limit (pipes): `T_PIPE` exists only on PHP 8.5+. On an older PHP the tokenizer returns a `PARSE_FAILURE` Error naming the
-running version, so the checker never sees (and never accepts) a pipe source; `PipeChecker` returns nothing when `T_PIPE` is
-not defined. Tests assert that explicit outcome on PHP < 8.5 (no skip) and the real verdicts on >= 8.5. The suite run in this
-work was on PHP 8.5.13 only; the < 8.5 branch is code-reviewed, not executed here.
+Common rules: tokens come from `PhpToken` (TOKEN_PARSE through `SourceTokenizer`); punctuation is matched by token id, never by
+text; a proven breach is a Violation, an undecidable shape is Unresolved, valid code yields nothing. Donor material (php-persistence
+`670df1f651ac216070d1e18b2b62facac8d915a4` `scripts/check-per-cs-3-1.php`: `checkPipe`, `pipeChains`, `operatorExpressionStart`,
+`PIPE_CHAIN_BOUNDARIES`, `checkAnonymousClassAttributes`; php-slug `474fc1d2f5f9b903f6c184dae1bc04faa527601a`
+`tools/ci/verify-per-cs31.php` `verifyAnonymousClassAttributes`, `tools/ci/test-per-cs31.php` yield-from input) was read as
+mechanism only and rewritten on tokens; nothing is imported.
 
-## 1. Pipe spacing (section 6.2)
+Host limit (pipes): `T_PIPE` exists only on PHP 8.5+. On an older PHP the tokenizer returns a `PARSE_FAILURE` Error naming the running
+version, so the checker never sees (and never accepts) a pipe source; `PipeChecker` returns nothing when `T_PIPE` is undefined. The
+tests assert that explicit outcome on PHP < 8.5 and the real verdicts on >= 8.5 (no skips). Executed on 8.4.26, 8.5.13 and 8.6.0.
 
-- Rule enforced: fixture `pipe-missing-spaces` (fail, `'value'|>strtoupper(...)`) versus `pipe-single-line-spacing` (pass).
-  The token directly before and after every `T_PIPE` must be `T_WHITESPACE`.
-- Procedure: for each `T_PIPE` index i, tokens i-1 and i+1 must exist and be whitespace; else `PIPE_SPACING` (Violation).
-  A comment directly adjacent (`$s /* c */|> f`) is not whitespace and is a violation.
-- Not proven: the number of spaces (one versus several), tabs on one line. Only presence of whitespace is decided.
+## 1. Pipe spacing (6.2)
+
+Standard: "All binary operators MUST be preceded and followed by at least one space" (the list includes `|>`).
+- Enforced: the token directly before and after every `T_PIPE` is `T_WHITESPACE`; else `PIPE_SPACING`. A comment directly adjacent
+  (`$s /* c */|> f`) is not whitespace and is a violation.
+- Not enforced: exactly one space (the standard says at least one), tabs on a line.
 - Fixtures: pipe-missing-spaces, pipe-single-line-spacing.
-- Donor: persistence `checkPipe` (whitespace token before/after). Not adopted: its "requires a newer PHP" finding (the tokenizer
-  owns that).
 
-## 2. Pipe placement incl. line break inside a block comment (section 6.4)
+## 2. Pipe placement (6.4)
 
-- Rule enforced: `pipe-comment-line-break-trailing` (fail: `$source /* Normalize...\n End of note. */ |> trim(...)`) versus
-  `pipe-comment-line-break-leading` (pass: pipe at the start of the next line); `pipe-leading-placement` (pass) and
-  `pipe-trailing-placement` (fail: `'value' |>\n    strtoupper(...)`).
-- Procedure: between the last meaningful token before the pipe and the pipe, any trivia text containing `\n` (whitespace, line
-  comment terminator, or the inside of a block comment) is a line break; then the token directly before the pipe must itself be
-  whitespace containing `\n` (the pipe begins its line); else `PIPE_LEADING_PLACEMENT`. Any `\n` in the trivia between the pipe and
-  the next meaningful token is `PIPE_TRAILING_PLACEMENT`.
-- Not proven: consistency of a whole chain (a chain with `a |> b` inline after a leading pipe on the same line is accepted: the
-  fixtures and standard state no rule for it); a line break inside the right operand.
+Standard: "the operator MUST be placed at the beginning of the new line".
+- Enforced: if any trivia between the left operand and the pipe contains a line break (a whitespace break, a line comment, or a break
+  inside a block comment), the token directly before the pipe must be whitespace containing the break (the pipe begins its line); else
+  `PIPE_LEADING_PLACEMENT`. Any line break between the pipe and the next meaningful token is `PIPE_TRAILING_PLACEMENT`.
+- Not enforced: consistency of a whole chain. `$a |> f(...) |> g(...)` on one line after a leading pipe is accepted: the standard
+  requires the operator at the line start only where a line break occurs around it.
 - Fixtures: pipe-comment-line-break-trailing/-leading, pipe-leading-placement, pipe-trailing-placement.
-- Donor: persistence `checkPipe` split-chain rule ("each line starts with the operator", per chain). Deliberately not adopted: the
-  whole-chain "split" rule and the `pipeChains` grouping; the kit enforces per operator only what the fixtures state. Adapted: the
-  idea that a comment before the pipe is part of the break.
 
-## 3. Pipe continuation indent from the statement start (section 6.4)
+## 3. Pipe continuation indent (6.4 and the pinned section 5 example)
 
-- Rule enforced: `pipe-multiline-operand-indent` (pass) versus `pipe-multiline-operand-overindent` (fail); standard text: "the pipe
-  is indented once relative to the start of the statement", not relative to the last line of a multi-line left operand.
-- Procedure: only for a pipe that begins its line. `PipeStatementScanner` walks tokens once with a stack of frames (matched by
-  kind). The statement start is the first meaningful token after the last `;`, open tag, or block boundary of the enclosing
-  file-level or `{ }` frame. The expected indent is the leading whitespace of the line of that start token plus four spaces; the
-  pipe's actual indent is the text after the last `\n` of the whitespace before it. Not equal: `PIPE_CONTINUATION_INDENT`.
-  A `}` ends the statement unless the next meaningful token is `|>`, `->`, `?->`, `::`, `(` or `[` (a closure or match operand).
-  `case X:` / `default:` labels end at their own colon (ternary-aware).
-- Unresolved (`PIPE_INDENT_UNDECIDED`) where the standard states no statement start: a leading pipe inside parentheses,
-  brackets, an attribute, a match, after an arrow `=>`, or in a statement that begins with `if/else/elseif/for/foreach/while/do/
-  switch/declare` (possible brace-less body). `PIPE_UNBALANCED_STRUCTURE` (Unresolved) when groups do not nest.
-- Open question for the owner: the indent base of a wrapped pipe inside call arguments, array elements, match arms or an arrow
-  function body (donor persistence picks an expression start; the standard does not state it). Left Unresolved on purpose.
-- Not proven: indentation of a pipe with a tab or odd whitespace is only compared as exact text (`    ` x base); a statement
-  continuing after a `}` that is followed by another operator token is treated as a fresh statement.
-- Fixtures: pipe-multiline-operand-indent, pipe-multiline-operand-overindent, pipe-leading-placement.
-- Donor: persistence `operatorExpressionStart` + `indentOf(...)+4`. Adapted to token frames; not adopted: its expression-start
-  boundary heuristics inside arguments (they would guess where the standard is silent).
+Standard: "each subsequent line is indented once"; the pinned example: "the pipe is indented once relative to the start of the statement",
+not the last line of a multi-line left operand.
+- Enforced (`PIPE_CONTINUATION_INDENT`): a pipe that begins its line must be indented exactly four spaces beyond the indentation of the
+  line on which its expression begins. `PipeExpressionStart` finds that expression by walking backward at the same nesting level
+  (closed groups and earlier pipes of the chain are skipped) to the nearest boundary; the expression starts at the next meaningful
+  token. Boundaries (operators that bind looser than `|>`, checked against PHP 8.5): any opening bracket, `,`, `;`, `=>`, `=` and
+  every compound assignment, `?`, `:` (not a closure return type colon), `<`, `>`, `<=`, `>=`, `==`, `!=`, `<>`, `===`, `!==`, `<=>`,
+  `&`, `^`, `|`, `&&`, `||`, `??`, `and`, `or`, `xor`, and the keywords `return`, `echo`, `print`, `throw`, `yield`, `yield from`,
+  `include*`, `require*`, `else`, `do`, `case`, plus the open/close tag and inline HTML. `.`, `+`, `-`, `*`, `/`, `<<`, `>>`, `->`,
+  casts, `!` and `instanceof` bind tighter and belong to the left operand (PHP 8.5 evaluated: `'a' . ' b' |> strtoupper(...)` is
+  `'A B'`; `"a" == "A" |> strtoupper(...)` is false).
+- Contexts decided (paired positive/negative tests for each): statement start, `return`/`echo`, brace-less `if`/`else`/`foreach`
+  bodies (the expression starts after the closed condition), closure and method bodies, `case X:` labels (ternary-aware), call
+  arguments (argument line), named arguments, array elements, match arms, arrow function bodies, ternary and `??` branches,
+  comparison and logical operand chains, and a `}` operand followed by `|>` (closure with or without return type, match).
+- A `}` continues the expression only when the next meaningful token is `|>`, `->`, `?->`, `::`, `(` or `[`; otherwise it ends the
+  previous statement. A `}` that closes a string interpolation is skipped with its string.
+- Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the expression begins starts inside a
+  multi-line comment, string or heredoc (its leading bytes are token content, not layout); `PIPE_UNBALANCED_STRUCTURE` when the group
+  nesting of the stream does not allow the expression start to be found (cannot occur in a source that parsed).
+- Ambiguous canonical reading (open question for the owner, decided as the donor's `operatorExpressionStart` does): the standard's only
+  worked example is a statement. For a sub-expression of lower-precedence operators the reference line is taken to be the line where
+  that sub-expression begins: `$ok = $first\n    === $other\n        |> trim(...);` is valid (the pipe belongs to `$other`, which begins on
+  the `===` line, indent 4, so 8). The alternative reading (always the statement line, indent 4) would reject it. Evidence: donor
+  `PerCodingStyleDeltaCheckTest` "comparison operator starts a higher precedence pipe expression" and "ternary branches have separate
+  chains"; no normative text either way. The reference line is the line of the first token of the expression even when that token is not
+  first on its line (`$r = $provider` uses the `$r` line).
+- Fixtures: pipe-multiline-operand-indent/-overindent, pipe-leading-placement.
 
-## 4. Anonymous class attribute not on the line of `new` (sections 8 and 12)
+## 4. Anonymous class attributes (8 and 12.2)
 
-- Rule enforced: `anonymous-class-attribute` and `anonymous-class-multiline-attribute` (pass) versus
-  `anonymous-class-attribute-same-line` (fail: `new #[Marker] class {`).
-- Procedure: for each `T_NEW` whose next meaningful token is `T_ATTRIBUTE`, walk the consecutive attribute groups (closer by
-  kind); each group whose start line is not after the `new` line is `ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE`. After the groups
-  the next token must be `class` or `readonly class`, else `ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED` (Unresolved; also for an
-  unclosed group; unreachable from a valid parse, covered through an unparsed token stream).
-- Not proven (deliberately not enforced, since no canonical fixture states them): attribute indent of one level after `new`, one
-  group per line (`#[A] #[B]` on one later line is accepted), the `class` keyword on its own line, attributes on constructor
-  arguments of the anonymous class (not attributes of the class; not examined).
-- Fixtures: the three above.
-- Donor: persistence `checkAnonymousClassAttributes` and slug `verifyAnonymousClassAttributes` (the `new` line versus attribute
-  line idea). Not adopted: the indentation and class-line rules of both (library convention beyond the fixtures).
+Standard, section 8: "they MUST be placed starting on the next line after the new keyword, indented once, and otherwise follow the same
+rules as other attributes specified in section 12. The remaining anonymous class declaration after the final attribute MUST start on a new
+line and keep the same indentation as the attributes." Section 12.2: "If two separate attribute blocks are used in a multi-line context,
+they MUST be on separate lines with no blank lines between them"; "There MUST NOT be any blank lines between ... the attributes and the
+structure".
+- One code per obligation, for every `new` whose next token starts an attribute block: `ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE` (first
+  block on the `new` line), `ANONYMOUS_CLASS_ATTRIBUTE_NOT_NEXT_LINE` (first block more than one line after `new`),
+  `ANONYMOUS_CLASS_ATTRIBUTE_INDENT` (a block that begins its line is not indented exactly four spaces beyond the line of `new`; tabs
+  and other widths are violations), `ANONYMOUS_CLASS_ATTRIBUTE_SHARED_LINE` (a block starts on the line where the previous block ends),
+  `ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE` (blank line between blocks or between the last block and the declaration),
+  `ANONYMOUS_CLASS_DECLARATION_SAME_LINE` (`class` / `readonly class` starts on the line where the last block ends),
+  `ANONYMOUS_CLASS_DECLARATION_INDENT` (the declaration begins its line with an indentation other than that of the last block's line,
+  decided only when that block begins its line).
+- The `new` line is the base of the indent, so nested anonymous classes are each measured from their own `new`.
+- Unresolved: `ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED` (unclosed block, or blocks not followed by a class declaration; unreachable from
+  a parsed source, tested through an unparsed token stream), `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED` (the `new` line begins inside a
+  multi-line comment or string; the line rules still apply).
+- A single `new #[A] class {` therefore yields two violations (on-new-line and declaration-same-line), both true.
+- Not proven: layout inside a block and its arguments, 12.1 spacing (`#[ A]`), compound attributes (12.3), rules for anonymous classes
+  without attributes, and attributes of closures in the arguments of `new class(...)` (not attributes of the class).
+- Fixtures: anonymous-class-attribute, anonymous-class-multiline-attribute (pass); anonymous-class-attribute-same-line (fail).
+- Donor mechanisms matched by the standard text and now adopted: next-line, indent-once, class-on-a-new-line-with-attribute-indent
+  (persistence `checkAnonymousClassAttributes`, slug `verifyAnonymousClassAttributes`). The earlier classification of these as
+  donor conventions was wrong.
 
-## 5. Multi-line `yield from` array (section 11, obligation O10)
+## 5. `yield from` array (11)
 
-- What the canonical evidence states: `array-yield-from-valid` (`yield from [` then elements on following lines) passes;
-  `array-yield-from-invalid` (`yield from` line break, then `[` ... multi-line) fails. The standard text of this repository
-  does not carry a separate sentence for it; the obligation proven is derived from the two fixtures.
-- Rule enforced: the operand of `T_YIELD_FROM` is an array literal when its first meaningful token is `[` or `array(`. If that
-  literal is multi-line (its closing token starts on a later line than its opening token) it must open on the line where
-  `yield from` ends (the `T_YIELD_FROM` token may itself contain a newline, `yield\n from`); otherwise
-  `YIELD_FROM_ARRAY_NEXT_LINE` (Violation). A comment (line or block, with a line break) between `from` and the opener counts as a
-  line break.
-- Unresolved: `YIELD_FROM_ARRAY_PLACEMENT_UNDECIDED` for a SINGLE-line array literal that starts on a later line (no fixture
-  decides it; open question for the owner: should it be a violation); `YIELD_FROM_UNSUPPORTED` for a missing operand or an unclosed
-  literal (unreachable from a valid parse).
-- Not proven: an operand that is not an array literal (`yield from foo()`, a variable, a parenthesized array `yield from (\n[...])`)
-  is not examined; the layout inside the array; `yield [` (plain yield) is out of scope. `array(` is treated like `[`: an
-  extension of the fixture's `[` by the same array-literal reading, tested but not a canonical fixture.
+Standard, section 11: "When an array declaration is split across multiple lines, the opening bracket MUST NOT be placed on its own
+line." There is no separate `yield from` sentence; the obligation is the section 11 rule at the `yield from` operand, which the preset
+does not verify (known false negative).
+- Enforced (`YIELD_FROM_ARRAY_OPENER_OWN_LINE`): the operand is `[` (or long `array(`, the same placement); if the literal is multi-line
+  (its closing token starts on a later line than its opening token) and the opening token begins its line (the token before it is
+  whitespace containing a line break), it is a violation. Covers a bracket after a line break, after a line comment, after a block
+  comment ended on the previous line, and the `yield\nfrom` token (a break inside the keyword does not make the bracket own-line).
+- Not applicable, nothing reported (a single-line array has no split opening-bracket rule): a single-line array literal anywhere, even
+  on the line after `yield from`; a bracket that shares its line with the end of a block comment (`yield from /* a` newline `b */ [`,
+  the bracket is not on its own line); the section 11 rule that the first value be on the next line (`yield from [1,` newline `2];`)
+  which this check does not examine; every operand that is not an array literal (a call, a variable, a parenthesized array). This is
+  "not examined by this check", not a statement that those layouts are valid.
+- Unresolved: `YIELD_FROM_UNSUPPORTED` for a missing operand or unclosed literal (unreachable from a parsed source).
 - Fixtures: array-yield-from-valid, array-yield-from-invalid.
-- Donor: slug `reject yield from array bracket` regression input (the invalid shape) and persistence's generic "array bracket on the
-  next line" idea; both are "partial" per prior-art O10. Not adopted: their general rule for every array operand (assignment,
-  return, argument), which is wider than the `yield from` obligation the fixtures state.
+- Donor: slug "reject yield from array bracket" input; persistence's array-bracket idea. Not adopted: their wider rule for every array
+  operand (assignment, return, argument), which is outside the `yield from` gap.
+
+## Mutation targets (file, search text)
+
+`PipeChecker.php`: `!$before->is(T_WHITESPACE) ||`, `|| !$after->is(T_WHITESPACE))`, `&& !$beginsLine`,
+`self::hasNewline($tokens, $index + 1, $rightOperand)`, `$actual === $base . self::INDENT_UNIT`, `INDENT_UNIT = '    '`.
+`PipeExpressionStart.php`: each boundary entry of `isBoundary` (the `[',', ';', '=', ...]` list and the token list), `$following->id === $pipe`,
+`T_IF, T_ELSEIF, T_WHILE`, `T_ELSE, T_DO, T_CASE`. Two mutants are equivalent in canonical layout and are expected to survive:
+`return !self::isReturnTypeColon($tokens, $index);` and `$head->is([T_FUNCTION, T_FN, T_USE])` (the closing parenthesis of a closure
+header sits at the indentation of its `function` line, so starting at the return type gives the same base).
+`SourceLines.php`: `isset($this->inside[$line])`.
+`AnonymousClassAttributeChecker.php`: `$first->line === $new->line`, `$first->line > $new->line + 1`, `$lines->indent($group->line) !== $base . self::INDENT_UNIT`,
+`$group->line <= $closer->line`, `substr_count($token->text, "\n") >= 2`, `$token->line <= $closer->line`, `$lines->indent($token->line) !== $expected`.
+`YieldFromChecker.php`: `$closer->line <= $opener->line`, `!str_contains($before->text, "\n")`, `$opener->is(T_ARRAY)`.

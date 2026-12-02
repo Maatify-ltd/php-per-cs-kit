@@ -258,6 +258,60 @@ final class StrategyBLaneTest extends TestCase
         $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT', 'V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$source, $fixed]])));
     }
 
+    public function testOnlyTheCompleteJoinOfAnAttributeIsTheApprovedEdit(): void
+    {
+        $source = "<?php\n\$o = new\n    #[Outer(\n        items: [\n            1,\n            2,\n        ],\n    )]\n    class {};\n";
+        $nestedOnly = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$source, str_replace("1,\n            2,", '1, 2,', $source)]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($nestedOnly), 'a nested list joined while the attribute stays multi-line is not the approved join');
+        $this->assertSame(0, $nestedOnly->acceptedEdits);
+
+        $partial = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$source, str_replace("(\n        items", '(items', $source)]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($partial), 'a partial join leaves the attribute multi-line');
+
+        $whole = str_replace(["(\n        items: [\n            1,\n            2,\n        ],\n    )]"], ['(items: [1, 2, ], )]'], $source);
+        $complete = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$source, $whole]]);
+        $this->assertSame([], $this->codes($complete), 'the complete join is accepted');
+        $this->assertSame(5, $complete->acceptedEdits);
+
+        $mixed = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source . "\$x = foo(1,   2);\n"], ['a.php' => [$source . "\$x = foo(1,   2);\n", $whole . "\$x = foo(1, 2);\n"]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($mixed), 'the complete join does not excuse an unrelated edit');
+        $this->assertSame(5, $mixed->acceptedEdits);
+    }
+
+    public function testAJoinThatLeavesOtherWhitespaceIsNotTheApprovedEdit(): void
+    {
+        $source = "<?php\n\$a = new #[A(\n    1,\n)] class {};\n";
+        foreach (['  ', "\t", ' ' . "\t"] as $gap) {
+            $rewritten = "<?php\n\$a = new #[A($gap" . "1,\n)] class {};\n";
+            $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$source, $rewritten]]);
+            $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($result), 'a gap of ' . json_encode($gap) . ' is not an exact join');
+        }
+        $both = "<?php\n\$a = new #[A(1,  )] class {};\n";
+        $spaced = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$source, $both]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT', 'V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($spaced), 'a join whose later gap becomes two spaces');
+        $this->assertSame(0, $spaced->acceptedEdits);
+    }
+
+    public function testEachAttributeIsJudgedAsItsOwnWholeJoin(): void
+    {
+        $two = "<?php\n\$a = new #[A(\n    1,\n)] class {};\n\$b = new #[B(\n    2,\n)] class {};\n";
+        $firstOnly = "<?php\n\$a = new #[A(1, )] class {};\n\$b = new #[B(\n    2,\n)] class {};\n";
+        $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $two], ['a.php' => [$two, $firstOnly]]);
+        $this->assertSame([], $this->codes($result), 'an untouched attribute is not an edit');
+        $this->assertSame(2, $result->acceptedEdits);
+
+        $partialSecond = "<?php\n\$a = new #[A(1, )] class {};\n\$b = new #[B(2,\n)] class {};\n";
+        $mixed = $this->lane(FixerLane::ClassDefinition, ['a.php' => $two], ['a.php' => [$two, $partialSecond]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($mixed), 'the second attribute is only partly joined');
+        $this->assertSame(2, $mixed->acceptedEdits, 'the first attribute is a complete join');
+
+        $groups = "<?php\n\$o = new #[A(\n    1,\n)] #[B(\n    2,\n)] class {};\n";
+        $oneGroup = "<?php\n\$o = new #[A(1, )] #[B(\n    2,\n)] class {};\n";
+        $both = $this->lane(FixerLane::ClassDefinition, ['a.php' => $groups], ['a.php' => [$groups, $oneGroup]]);
+        $this->assertSame([], $this->codes($both), 'each group of one chain is judged on its own');
+        $this->assertSame(2, $both->acceptedEdits);
+    }
+
     public function testTheLanesNameTheirRequiredChecks(): void
     {
         $this->assertSame(RequiredChecks::CLASS_DEFINITION_LANE, FixerLane::ClassDefinition->requiredCheck());

@@ -62,6 +62,16 @@ for minor in 8.3 7.4 junk 8.; do
   [[ "$status" == 2 ]] && ok "unknown minor '$minor' is refused" || bad "unknown minor '$minor' gave status $status"
 done
 
+# The tool's environment-check bypass (an unsupported mode, DEC-005) is refused wherever the tool would be started.
+for minor in 8.4 8.5 8.6; do
+  status=0; PHP_CS_FIXER_IGNORE_ENV=1 bash "$root/scripts/check-own-source-host.sh" "$minor" >/dev/null 2>&1 || status=$?
+  [[ "$status" == 2 ]] && ok "an inherited PHP_CS_FIXER_IGNORE_ENV is refused on PHP $minor (never an unsupported-mode run)" || bad "PHP $minor with the override gave status $status, expected 2"
+done
+status=0; PHP_CS_FIXER_IGNORE_ENV= bash "$root/scripts/check-own-source-host.sh" 8.5 >/dev/null 2>&1 || status=$?
+[[ "$status" == 2 ]] && ok 'an empty but set PHP_CS_FIXER_IGNORE_ENV is refused too' || bad "an empty override gave status $status, expected 2"
+status=0; PHP_CS_FIXER_IGNORE_ENV=1 bash "$root/scripts/lane-checks/php-cs-fixer.sh" "$work" "$root" highest >"$work/out" 2>&1 || status=$?
+[[ "$status" == 1 ]] && grep -q 'unsupported-mode override is refused' "$work/out" && ok 'the own-source lane hook refuses the override before starting the tool' || bad "the lane hook with the override gave status $status"
+
 mkdir -p "$work/empty/src" "$work/empty/tests" "$work/empty/scripts"
 status=0; report "$work/empty" || status=$?
 [[ "$status" == 2 ]] && ok 'an input without PHP files is refused, not reported as clean' || bad "an empty input exited $status"
