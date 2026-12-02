@@ -29,6 +29,12 @@ if ($argv[1] === 'list-files') {
     exit(0);
 }
 foreach ($files as $file) {
+    if (str_starts_with($file, 'link') && $argv[1] !== 'list-files') {
+        // A path-specific whole-lane failure: the tool leaves a symbolic link in the copy.
+        unlink($dir . '/' . $file);
+        symlink($dir . '/other.php', $dir . '/' . $file);
+        exit(0);
+    }
     if (str_starts_with($file, 'break')) {
         file_put_contents($dir . '/' . $file, "<?php\n\$x = (;\n");
     }
@@ -92,5 +98,14 @@ row="$(grep '^broken' "$work/o.tsv")"
 [[ "$row" == *$'\tnot-run\tnot-run\tnot-run\tnot-run\tnot-run\t'* && "$row" == *'parse:Error:PARSE_FAILURE'* ]] && ok 'the components that never ran are written as not-run, never accepted, and the parse code is kept' || { bad "an unparsable row was: $row"; }
 grep -q '^fine' "$work/o.tsv" && [[ "$(grep '^fine' "$work/o.tsv")" != *not-run* ]] && ok 'a parsable case beside it keeps its real component outcomes' || bad 'a parsable case was marked not-run'
 
+mkdir -p "$work/abort"
+mk "$work/abort" link-me reject; mk "$work/abort" other accept
+status=0; run "$work/tool.php" probes "$work/abort" "$work/abort.tsv" 2 || status=$?
+[[ "$status" == 2 ]] && grep -q 'failed as a whole (STRATEGY_B_TREE_CHANGED at link-me.php)' "$work/err" && grep -q 'never verified' "$work/err" && ok 'a path-specific whole-lane failure fails the run and names the originating diagnostic' || { bad "a whole-lane failure exited $status"; cat "$work/err" >&2; }
+[[ ! -s "$work/abort.tsv" ]] && ok 'no row is written for the other, never-verified file (no false accepted component)' || bad 'a result file was written after a whole-lane failure'
+mkdir -p "$work/abort-corpus"
+printf '{"link-me":[false,"<?php\\n\\n$x = 1;\\n"],"other":[true,"<?php\\n\\n$x = 2;\\n"]}' > "$work/abort-corpus/cases.json"
+status=0; run "$work/tool.php" corpus "$work/abort-corpus" "$work/abort2.tsv" 2 || status=$?
+[[ "$status" == 2 && ! -s "$work/abort2.tsv" ]] && grep -q 'failed as a whole' "$work/err" && ok 'the comparative corpus mode fails the same way and leaves no apparently valid rows' || { bad "a whole-lane failure in corpus mode exited $status"; cat "$work/err" >&2; }
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence cases utility controls'

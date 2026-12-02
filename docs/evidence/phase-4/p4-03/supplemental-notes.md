@@ -42,30 +42,32 @@ Standard: "the operator MUST be placed at the beginning of the new line".
 Standard: "each subsequent line is indented once"; the pinned example: "the pipe is indented once relative to the start of the statement",
 not the last line of a multi-line left operand.
 - Enforced (`PIPE_CONTINUATION_INDENT`): a pipe that begins its line must be indented exactly four spaces beyond the indentation of the
-  line on which its expression begins. `PipeExpressionStart` finds that expression by walking backward at the same nesting level
-  (closed groups and earlier pipes of the chain are skipped) to the nearest boundary; the expression starts at the next meaningful
-  token. Boundaries (operators that bind looser than `|>`, checked against PHP 8.5): any opening bracket, `,`, `;`, `=>`, `=` and
-  every compound assignment, `?`, `:` (not a closure return type colon), `<`, `>`, `<=`, `>=`, `==`, `!=`, `<>`, `===`, `!==`, `<=>`,
-  `&`, `^`, `|`, `&&`, `||`, `??`, `and`, `or`, `xor`, and the keywords `return`, `echo`, `print`, `throw`, `yield`, `yield from`,
-  `include*`, `require*`, `else`, `do`, `case`, plus the open/close tag and inline HTML. `.`, `+`, `-`, `*`, `/`, `<<`, `>>`, `->`,
-  casts, `!` and `instanceof` bind tighter and belong to the left operand (PHP 8.5 evaluated: `'a' . ' b' |> strtoupper(...)` is
-  `'A B'`; `"a" == "A" |> strtoupper(...)` is false).
-- Contexts decided (paired positive/negative tests for each): statement start, `return`/`echo`, brace-less `if`/`else`/`foreach`
-  bodies (the expression starts after the closed condition), closure and method bodies, `case X:` labels (ternary-aware), call
-  arguments (argument line), named arguments, array elements, match arms, arrow function bodies, ternary and `??` branches,
-  comparison and logical operand chains, and a `}` operand followed by `|>` (closure with or without return type, match).
+  line on which its reference begins. `PipeExpressionStart` finds the reference by walking backward at the same nesting level
+  (closed groups and earlier pipes of the chain are skipped) to the nearest boundary; the reference starts at the next meaningful
+  token. Boundaries are only the separators and keywords that begin a nested element, argument, arm, body or statement: any opening
+  bracket, `,`, `;`, `=>`, a label or named-argument `:` (not a closure return type colon, not a ternary colon), the keywords `return`,
+  `echo`, `print`, `throw`, `yield`, `yield from`, `include*`, `require*`, `else`, `do`, `case`, and the open/close tag and inline HTML.
+- Lead determination (R2, from PER-CS 3.1 section 6.4 and the pinned section 5 example; an implementation interpretation of the existing
+  standard, not a change of `DEC-008` and not a new Owner policy): for a flat statement with several operators the continuation
+  reference is the statement. Assignment, comparison, `&`, `^`, `|`, `&&`, `||`, `??`, a ternary, `and`, `or`, `xor` and the operators
+  that bind tighter than the pipe (`.`, `+`, `-`, `*`, `/`, `<<`, `>>`, `->`, casts, `!`, `instanceof`) are **not** boundaries: precedence
+  (PHP 8.5: `'a' . ' b' |> strtoupper(...)` is `'A B'`; `"a" == "A" |> strtoupper(...)` is false) says which expression owns the pipe, it
+  does not open a new indentation scope for a right operand that starts on a later line. So `$ok = $first\n    === $other\n    |> trim(...);`
+  is valid (4 spaces) and the 8-space version is `PIPE_CONTINUATION_INDENT`; the same holds for `$r =\n    $provider\n    |> trim(...);`.
+  A ternary colon is told from a label or named-argument colon by an unpaired `?` earlier at the same level, in the same element,
+  argument or statement (`case $a ? 1 : 2:` keeps its label colon).
+- Nested contexts keep their own reference (paired positive/negative tests for each): the argument of a call (the argument start line),
+  a named argument, an array element, a match arm, an arrow function body, closure and method bodies, brace-less `if`/`else`/`foreach`
+  bodies (the reference starts after the closed condition), `case X:` bodies, and a `}` operand followed by `|>` (closure with or without
+  return type, match). A flat comparison inside a call argument is continued from that argument, not from the statement. Where a distinct
+  nested reference cannot be established from these clauses the result is Unresolved, never a choice by donor preference.
 - A `}` continues the expression only when the next meaningful token is `|>`, `->`, `?->`, `::`, `(` or `[`; otherwise it ends the
   previous statement. A `}` that closes a string interpolation is skipped with its string.
-- Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the expression begins starts inside a
+- Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the reference begins starts inside a
   multi-line comment, string or heredoc (its leading bytes are token content, not layout); `PIPE_UNBALANCED_STRUCTURE` when the group
-  nesting of the stream does not allow the expression start to be found (cannot occur in a source that parsed).
-- Ambiguous canonical reading (exact pair for the Lead; the Lead accepts the expression start where the reference is established and keeps genuinely undecidable contexts Unresolved; section 6.4 speaks of statement continuation and the pinned example rejects measuring from the last line of the operand, neither fixes the base for a sub-expression of a looser operator. The pair is `$ok = $first\n    === $other\n        |> trim(...);` (valid at 8 spaces under the expression-start reading) against `$ok = $first\n    === $other\n    |> trim(...);` (valid at 4 under the statement reading). What would decide it: a normative sentence or fixture that fixes the reference line for a pipe inside a lower-precedence operand. Until then the first reading is implemented, as the donor does; decided by the implementation, not by the standard; decided as the donor's `operatorExpressionStart` does): the standard's only
-  worked example is a statement. For a sub-expression of lower-precedence operators the reference line is taken to be the line where
-  that sub-expression begins: `$ok = $first\n    === $other\n        |> trim(...);` is valid (the pipe belongs to `$other`, which begins on
-  the `===` line, indent 4, so 8). The alternative reading (always the statement line, indent 4) would reject it. Evidence: donor
-  `PerCodingStyleDeltaCheckTest` "comparison operator starts a higher precedence pipe expression" and "ternary branches have separate
-  chains"; no normative text either way. The reference line is the line of the first token of the expression even when that token is not
-  first on its line (`$r = $provider` uses the `$r` line).
+  nesting of the stream does not allow the reference to be found (cannot occur in a source that parsed). The reference line is the line of
+  the first token of the statement or nested element even when that token is not first on its line (`$r = $provider` uses the `$r` line).
+  The donor's wider reading (a looser operand starts its own chain) is not adopted.
 - Fixtures: pipe-multiline-operand-indent/-overindent, pipe-leading-placement.
 
 ## 4. Anonymous class attributes (8 and 12.2)
@@ -118,7 +120,7 @@ does not verify (known false negative).
 
 `PipeChecker.php`: `!$before->is(T_WHITESPACE) ||`, `|| !$after->is(T_WHITESPACE))`, `&& !$beginsLine`,
 `self::hasNewline($tokens, $index + 1, $rightOperand)`, `$actual === $base . self::INDENT_UNIT`, `INDENT_UNIT = '    '`.
-`PipeExpressionStart.php`: each boundary entry of `isBoundary` (the `[',', ';', '=', ...]` list and the token list), `$following->id === $pipe`,
+`PipeExpressionStart.php`: the ternary-colon decision (`isTernaryColon` use and its unpaired-`?` test), the `T_DOUBLE_ARROW` entry and the other entries of `isBoundary`, `$following->id === $pipe`,
 `T_IF, T_ELSEIF, T_WHILE`, `T_ELSE, T_DO, T_CASE`. Two mutants are equivalent in canonical layout and are expected to survive:
 `return !self::isReturnTypeColon($tokens, $index);` and `$head->is([T_FUNCTION, T_FN, T_USE])` (the closing parenthesis of a closure
 header sits at the indentation of its `function` line, so starting at the return type gives the same base).

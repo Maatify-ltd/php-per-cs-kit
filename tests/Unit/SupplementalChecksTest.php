@@ -154,31 +154,43 @@ final class SupplementalChecksTest extends TestCase
         $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = array_map(\n    fn(string \$s) => \$s\n    |> trim(...),\n    \$items,\n);");
     }
 
-    public function testASubExpressionOfLowerPrecedenceStartsItsOwnChain(): void
+    public function testAFlatStatementIsContinuedFromItsOwnStartWhateverItsOperators(): void
     {
-        $this->assertPipe([], "\$ok = \$first\n    === \$other\n        |> trim(...);");
-        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$ok = \$first\n    === \$other\n    |> trim(...);");
+        $this->assertPipe([], "\$ok = \$first\n    === \$other\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$ok = \$first\n    === \$other\n        |> trim(...);");
         $this->assertPipe([], "\$a = \$b\n    . ' suffix'\n    |> trim(...);");
         $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$a = \$b\n    . ' suffix'\n        |> trim(...);");
-        $this->assertPipe([], "\$value = \$condition\n    ? \$first |> trim(...)\n    : \$second\n        |> trim(...)\n        |> strtoupper(...);");
-        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$value = \$condition\n    ? \$first |> trim(...)\n    : \$second\n    |> trim(...);");
-        $this->assertPipe([], "\$value = \$first |> trim(...)\n    ?? \$second\n        |> trim(...)\n        |> strtoupper(...);");
-        $this->assertPipe([], "\$value = \$a\n    && \$b\n        |> trim(...);");
+        $this->assertPipe([], "\$value = \$condition\n    ? \$first |> trim(...)\n    : \$second\n    |> trim(...)\n    |> strtoupper(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT', 'V:PIPE_CONTINUATION_INDENT'], "\$value = \$condition\n    ? \$first |> trim(...)\n    : \$second\n        |> trim(...)\n        |> strtoupper(...);");
+        $this->assertPipe([], "\$value = \$first |> trim(...)\n    ?? \$second\n    |> trim(...)\n    |> strtoupper(...);");
+        $this->assertPipe([], "\$value = \$a\n    && \$b\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$value = \$a\n    && \$b\n        |> trim(...);");
+        $this->assertPipe([], "return \$a\n    === \$b\n    |> trim(...);");
+        $this->assertPipe([], "\$r = \$a ?: \$b\n    |> trim(...);");
     }
 
-    public function testEveryOperatorOfLowerPrecedenceThanThePipeEndsTheExpression(): void
+    public function testASubExpressionInsideANestedContextIsContinuedFromThatContext(): void
     {
+        $this->assertPipe([], "\$r = foo(\n    \$a\n        === \$b\n        |> trim(...),\n);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = foo(\n    \$a\n        === \$b\n    |> trim(...),\n);");
+        $this->assertPipe([], "\$r = [\n    'k' => \$a\n        ?? \$b\n        |> trim(...),\n];");
+        $this->assertPipe([], "\$r = foo(\n    flag: \$a\n        ? \$b\n        : \$c\n        |> trim(...),\n);");
+        $this->assertPipe([], "switch (\$x) {\n    case \$a ? 1 : 2:\n        \$r = \$s\n            === \$t\n            |> trim(...);\n        break;\n}");
+    }
+
+    public function testEveryOperatorOfAFlatStatementKeepsTheStatementReference(): void
+    {
+        $this->assertPipe([], "\$r =\n    \$provider\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r =\n    \$provider\n        |> trim(...);");
         $this->assertPipe([], "\$r = [\n    'k' =>\n        \$v\n            |> trim(...),\n];");
         $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = [\n    'k' =>\n        \$v\n        |> trim(...),\n];");
         $this->assertPipe([], "foo(\$a,\n    \$b\n        |> trim(...));");
         $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "foo(\$a,\n    \$b\n    |> trim(...));");
-        $this->assertPipe([], "\$r =\n    \$provider\n        |> trim(...);");
-        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r =\n    \$provider\n    |> trim(...);");
         $this->assertPipe([], "if (\$x) {\n        foo();\n    \$s\n        |> trim(...);\n}");
         $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "if (\$x) {\n        foo();\n    \$s\n    |> trim(...);\n}");
         foreach (['|', '^', '&', '<', '>', '<=', '>=', '==', '!=', '!==', '<=>', '&&', '||', '??', 'and', 'or', 'xor', '+=', '.=', '??='] as $operator) {
-            $this->assertPipe([], "\$r = \$a\n    $operator \$b\n        |> trim(...);");
-            $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = \$a\n    $operator \$b\n    |> trim(...);");
+            $this->assertPipe([], "\$r = \$a\n    $operator \$b\n    |> trim(...);");
+            $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$r = \$a\n    $operator \$b\n        |> trim(...);");
         }
         foreach (['+', '-', '*', '/', '.', '<<', '>>', 'instanceof'] as $operator) {
             $this->assertPipe([], "\$r = \$a\n    $operator \$b\n    |> trim(...);");

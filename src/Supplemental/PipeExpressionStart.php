@@ -11,11 +11,14 @@ use Maatify\PerCsKit\CaseFlow\TokenList;
  *
  * PER-CS 3.1 section 6.4 indents every continuation line once, relative to where the split statement or expression
  * begins. The expression of a pipe chain begins after the nearest token, walking backward at the same nesting level, that
- * ends an expression of higher precedence than the pipe: an opening bracket of any kind, a comma, a semicolon, `=>`, an
- * assignment, a comparison, `&`, `^`, `|`, `&&`, `||`, `??`, a ternary `?` or `:`, `and`, `or`, `xor`, and the keywords
- * `return`, `echo`, `print`, `throw`, `yield`, `yield from`, `include`, `require`, `else`, `do` and `case`. Operators that bind
- * tighter than the pipe (`.`, `+`, `-`, `*`, `<<`, `->`, a cast, `!`, `instanceof`) belong to the left operand. Closed
- * groups are skipped whole, and so are earlier pipes of the same chain.
+ * begins a new reference: an opening bracket of any kind, a comma, a semicolon, `=>`, a label or named-argument colon, and the
+ * keywords `return`, `echo`, `print`, `throw`, `yield`, `yield from`, `include`, `require`, `else`, `do` and `case`. Operators
+ * of a flat statement (assignment, comparison, `&`, `^`, `|`, `&&`, `||`, `??`, a ternary, `and`, `or`, `xor`) are not
+ * boundaries, and neither are the operators that bind tighter than the pipe (`.`, `+`, `-`, `*`, `<<`, `->`, a cast, `!`,
+ * `instanceof`): precedence decides which expression owns the pipe, not the indentation reference, and PER-CS 3.1 section
+ * 6.4 indents the continuation lines of a statement once relative to its start (decided by the Lead for `$ok = $first` /
+ * `=== $other` / `|> trim(...)`: the continuation reference is the statement). Closed groups are skipped whole, and so
+ * are earlier pipes of the same chain.
  *
  * Special cases, all decided by token kind:
  *
@@ -86,28 +89,65 @@ final class PipeExpressionStart
     }
 
     /**
-     * Tells whether a token ends an expression of higher precedence than the pipe.
+     * Tells whether a token begins a new indentation reference for a pipe: a separator or keyword that starts a nested list
+     * element, argument, arm, body or statement. Operators of a flat statement are not boundaries: a flat comparison,
+     * assignment, ternary, `??`, logical or bitwise chain continues the statement, and the continuation reference is the start
+     * of that statement (or of the nested element, argument, arm or body that holds it), not the line on which the right
+     * operand happens to begin.
      */
     private static function isBoundary(TokenList $tokens, int $index, \PhpToken $token): bool
     {
         if (TokenList::isChar($token, ':')) {
-            return !self::isReturnTypeColon($tokens, $index);
+            return !self::isReturnTypeColon($tokens, $index) && !self::isTernaryColon($tokens, $index);
         }
-        foreach ([',', ';', '=', '?', '<', '>', '|', '^'] as $character) {
-            if (TokenList::isChar($token, $character)) {
-                return true;
-            }
+        if (TokenList::isChar($token, ',') || TokenList::isChar($token, ';')) {
+            return true;
         }
 
         return $token->is([
-            T_DOUBLE_ARROW, T_BOOLEAN_AND, T_BOOLEAN_OR, T_COALESCE, T_LOGICAL_AND, T_LOGICAL_OR, T_LOGICAL_XOR,
-            T_IS_EQUAL, T_IS_NOT_EQUAL, T_IS_IDENTICAL, T_IS_NOT_IDENTICAL, T_IS_SMALLER_OR_EQUAL, T_IS_GREATER_OR_EQUAL,
-            T_SPACESHIP, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG,
-            T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_CONCAT_EQUAL, T_MOD_EQUAL, T_AND_EQUAL, T_OR_EQUAL,
-            T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL, T_POW_EQUAL, T_COALESCE_EQUAL,
+            T_DOUBLE_ARROW,
             T_RETURN, T_ECHO, T_PRINT, T_THROW, T_YIELD, T_YIELD_FROM, T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE,
             T_ELSE, T_DO, T_CASE, T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML,
         ]);
+    }
+
+    /**
+     * Tells whether the colon at an index is the colon of a ternary: an earlier `?` at the same nesting level, in the same
+     * element, argument or statement, is not yet paired with another colon. A label, named argument or alternative-syntax
+     * colon has no such `?`.
+     */
+    private static function isTernaryColon(TokenList $tokens, int $colon): bool
+    {
+        $pending = 0;
+        for ($index = $colon - 1; $index >= 0; $index--) {
+            $token = $tokens->at($index);
+            if ($token === null || $tokens->isTrivia($index)) {
+                continue;
+            }
+            if (self::isCloser($token)) {
+                $open = self::opener($tokens, $index);
+                if ($open === null) {
+                    return false;
+                }
+                $index = $open;
+
+                continue;
+            }
+            if ($tokens->opensGroup($index) || TokenList::isChar($token, ',') || TokenList::isChar($token, ';')
+                || $token->is([T_DOUBLE_ARROW, T_CASE, T_DEFAULT, T_ELSE, T_DO, T_OPEN_TAG, T_CLOSE_TAG])) {
+                return false;
+            }
+            if (TokenList::isChar($token, ':') && !self::isReturnTypeColon($tokens, $index)) {
+                $pending++;
+            } elseif (TokenList::isChar($token, '?')) {
+                if ($pending === 0) {
+                    return true;
+                }
+                $pending--;
+            }
+        }
+
+        return false;
     }
 
     /**

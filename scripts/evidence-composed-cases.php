@@ -143,11 +143,18 @@ foreach ($cases as $name => [, $source]) {
     }
 }
 $lanes = new StrategyBLane(new ProcessFixerRunner($tool));
+$perFileCodes = [
+    'STRATEGY_B_REWRITE_UNPARSABLE', 'STRATEGY_B_UNACCOUNTED_CHANGE', 'STRATEGY_B_STRUCTURE_UNREADABLE',
+    'STRATEGY_B_TOKEN_DIFFERENCE', 'STRATEGY_B_BASE_RULE_DIFFERENCE', 'STRATEGY_B_UNCLASSIFIED_EDIT',
+];
 foreach (FixerLane::cases() as $lane) {
     $result = $lanes->verify($lane, array_values($files));
     foreach ($result->diagnostics as $diagnostic) {
-        if ($diagnostic->path === '' || !isset($nameOf[$diagnostic->path])) {
-            refuse('the ' . $lane->value . ' lane failed as a whole (' . $diagnostic->code . '), so no case can be judged');
+        // Only these codes belong to one file's own rewrite. Any other diagnostic, even one that names a path, aborted the whole
+        // lane before any other file was accounted (the lane returns early): the files that did not get a diagnostic were never
+        // verified in this lane, so no row may be written for them, accepted or otherwise.
+        if (!in_array($diagnostic->code, $perFileCodes, true) || $diagnostic->path === '' || !isset($nameOf[$diagnostic->path])) {
+            refuse('the ' . $lane->value . ' lane failed as a whole (' . $diagnostic->code . ($diagnostic->path === '' ? '' : ' at ' . $diagnostic->path) . '), so the other files were never verified in it and no case can be judged');
         }
         $components[$nameOf[$diagnostic->path]][$lane->value][] = $diagnostic->outcome;
         $codes[$nameOf[$diagnostic->path]][] = $lane->value . ':' . $diagnostic->outcome->name . ':' . $diagnostic->code;
