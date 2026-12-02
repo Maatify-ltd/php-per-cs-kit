@@ -10,9 +10,10 @@ declare(strict_types=1);
 // Every run (the baseline and each mutant) is the complete unit suite of a disposable copy of the whole tree (src/, tests/
 // and the suite fixtures), started with a clean environment, so no source or test selection can be inherited from or
 // leaked to a real qualification run: the real runner reads no override at all. A mutant counts as killed only when
-// the suite finishes, discovers exactly the baseline's tests, skips none, and an assertion failed. A mutant that breaks
-// the program instead (parse error, type error, crash, truncated run) is INVALID and fails this script, because it
-// proves nothing about the decision it was meant to test.
+// the suite finishes with exit status 1, discovers exactly the baseline's tests, skips none, and an ordinary assertion
+// failed with no ERROR line beside it (tests/MutationVerdict.php, unit-tested). A mutant that breaks the program
+// instead (parse error, type error, crash, truncated run) is INVALID even when an assertion also failed, and fails
+// this script, because it proves nothing about the decision it was meant to test.
 // Usage: php scripts/tests/mutation-switch-checker.php
 $root = dirname(__DIR__, 2);
 
@@ -54,6 +55,10 @@ $mutants = [
     ['src/CaseFlow/SwitchChecker.php', "if (TokenList::isChar(\$tokens->at(\$first), '(') && \$tokens->closer(\$first) === \$last) {", "if (TokenList::isChar(\$tokens->at(\$first), '(')) {", 'a condition that only starts with a group counts as wrapped (F8-03d)'],
 ];
 
+require $root . '/tests/bootstrap.php';
+
+use Maatify\PerCsKit\Tests\MutationVerdict;
+
 $php = PHP_BINARY;
 $copy = static function (string $work) use ($root): void {
     foreach (['src', 'tests', 'docs/evidence/phase-3/suite'] as $path) {
@@ -61,8 +66,16 @@ $copy = static function (string $work) use ($root): void {
             fwrite(STDERR, "FAIL: missing $path\n");
             exit(1);
         }
-        @mkdir(dirname($work . '/' . $path), 0o777, true);
-        exec('cp -R ' . escapeshellarg($root . '/' . $path) . ' ' . escapeshellarg($work . '/' . $path));
+        $parent = dirname($work . '/' . $path);
+        if (!is_dir($parent) && !mkdir($parent, 0o777, true)) {
+            fwrite(STDERR, "FAIL: cannot create $parent\n");
+            exit(1);
+        }
+        exec('cp -R ' . escapeshellarg($root . '/' . $path) . ' ' . escapeshellarg($work . '/' . $path), $ignored, $copyStatus);
+        if ($copyStatus !== 0 || !file_exists($work . '/' . $path)) {
+            fwrite(STDERR, "FAIL: cannot copy $path into the disposable tree\n");
+            exit(1);
+        }
     }
 };
 
@@ -95,7 +108,10 @@ $summary = static function (string $output): ?array {
 };
 
 $baselineDirectory = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
-mkdir($baselineDirectory);
+if (!mkdir($baselineDirectory)) {
+    fwrite(STDERR, "FAIL: cannot create the disposable directory\n");
+    exit(1);
+}
 $copy($baselineDirectory);
 [$status, $output] = $run($baselineDirectory);
 exec('rm -rf ' . escapeshellarg($baselineDirectory));
@@ -109,7 +125,10 @@ $expected = $baseline[0];
 $bad = 0;
 foreach ($mutants as $number => [$file, $search, $replace, $why]) {
     $work = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
-    mkdir($work);
+    if (!mkdir($work)) {
+        fwrite(STDERR, "FAIL: cannot create the disposable directory\n");
+        exit(1);
+    }
     $copy($work);
     $path = $work . '/' . $file;
     $original = (string) file_get_contents($path);
@@ -119,18 +138,20 @@ foreach ($mutants as $number => [$file, $search, $replace, $why]) {
         exec('rm -rf ' . escapeshellarg($work));
         continue;
     }
-    file_put_contents($path, str_replace($search, $replace, $original));
+    if (file_put_contents($path, str_replace($search, $replace, $original)) === false) {
+        fwrite(STDERR, "FAIL: cannot write mutant $number into $file\n");
+        exit(1);
+    }
     [$status, $output] = $run($work);
     exec('rm -rf ' . escapeshellarg($work));
-    $result = $summary($output);
-    if ($status === 0) {
+    $verdict = MutationVerdict::classify($status, $output, $expected);
+    if ($verdict === MutationVerdict::SURVIVED) {
         fwrite(STDERR, sprintf("FAIL mutant %d SURVIVED: %s (%s)\n", $number + 1, $why, $file));
         $bad++;
         continue;
     }
-    $assertionFailures = preg_match('/^FAIL /m', $output) === 1;
-    if ($result === null || $result[0] + $result[1] !== $expected || $result[2] !== 0 || !$assertionFailures) {
-        fwrite(STDERR, sprintf("FAIL mutant %d INVALID: the run did not finish like the baseline with an assertion failure, so it proves nothing (%s, %s)\n", $number + 1, $why, $file));
+    if ($verdict === MutationVerdict::INVALID) {
+        fwrite(STDERR, sprintf("FAIL mutant %d INVALID: the run is not an ordinary complete assertion failure (an ERROR, a crash, a wrong exit status, a short run or a skip), so it proves nothing (%s, %s)\n", $number + 1, $why, $file));
         $bad++;
         continue;
     }

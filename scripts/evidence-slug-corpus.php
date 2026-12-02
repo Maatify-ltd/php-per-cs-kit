@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // P4-02 evidence: runs php-slug's regression corpus (the 169 fall-through comment cases and the switch-related
 // structural cases, each with the DONOR's own expected verdict) through the production switch checker, and
-// adjudicates every difference against the DEC-006 contract, not against the donor's policy.
+// adjudicates every difference against the DEC-008 contract (DEC-006 carried forward), not against the donor's policy.
 // The donor's verdicts are the donor's policy; they are not normative. The corpus is dumped from the donor at its exact
 // commit by docs/evidence/phase-3/prior-art/dump-slug-corpus.sh into a scratch directory, and nothing of the donor is
 // copied into this repository or used at runtime.
@@ -75,7 +75,7 @@ function verdict(string $source, string $records): array
 /**
  * Reads the committed human adjudication of the donor-rejected cases that the checker accepts.
  *
- * Each row is a person's judgement against DEC-006, with its basis. It is deliberately not computed from the checker's own
+ * Each row is a person's judgement against DEC-008, with its basis. It is deliberately not computed from the checker's own
  * predicates, because a checker cannot be its own witness.
  *
  * @return array<int, string> Case index to UNRELATED, CONTRADICTORY or AMBIGUOUS.
@@ -94,6 +94,10 @@ function humanAdjudication(string $path): array
             fwrite(STDERR, "malformed adjudication row: $line\n");
             exit(2);
         }
+        if (isset($classes[(int) $fields[0]])) {
+            fwrite(STDERR, "duplicate adjudication row for case {$fields[0]}\n");
+            exit(2);
+        }
         $classes[(int) $fields[0]] = $fields[1];
     }
 
@@ -101,8 +105,9 @@ function humanAdjudication(string $path): array
 }
 
 $comments = readJson($directory . '/comment-cases.json');
-$lines = ["index\tdonor_expected\tkit_verdict\tadjudication\tcodes\tcomment_first_line"];
+$lines = ["index\tdonor_expected\tmechanical_verdict\trelation\thuman_semantic\tcodes\tcomment_first_line"];
 $tally = [];
+$consumed = [];
 foreach ($comments as $index => $case) {
     if (!is_array($case) || !is_string($case[0] ?? null)) {
         fwrite(STDERR, "unexpected comment case shape at $index\n");
@@ -117,35 +122,46 @@ foreach ($comments as $index => $case) {
     $records = $label === null ? '' : "case.php\t$line\t$label\t$comment\n";
     [$word, $codes] = verdict($source, $records);
 
-    $accepted = $word === 'accept';
-    $adjudication = match (true) {
-        $donorAccepts && $word === 'accept' => 'agree',
-        !$donorAccepts && !$accepted => 'agree',
-        $donorAccepts && $word === 'unresolved' => 'non-success-burden',
-        $donorAccepts && $word === 'violation' => 'unusual-wording-needs-record',
-        $donorAccepts => 'NEEDS-ATTENTION',
-        !isset($human[$index]) => 'NEEDS-ATTENTION',
-        $human[$index] === 'UNRELATED' => 'accepted-human-unrelated',
-        default => 'KNOWN-UNSOLVED-' . $human[$index],
-    };
-    unset($human[$index]);
-    $key = ($donorAccepts ? 'donor-accept' : 'donor-reject') . ' -> ' . $word . ' [' . $adjudication . ']';
+    // The mechanical verdict and the semantic judgement are different things and stay in different columns. The relation
+    // to the donor is computed only from a completed run: an operational error or a parse failure is never agreement.
+    $semantic = '-';
+    if ($word === 'error' || $word === 'parse-failure') {
+        $relation = 'OPERATIONAL-ERROR';
+    } else {
+        $relation = match (true) {
+            $donorAccepts && $word === 'accept' => 'agree',
+            !$donorAccepts && $word !== 'accept' => 'agree',
+            $donorAccepts && $word === 'unresolved' => 'non-success-burden',
+            $donorAccepts && $word === 'violation' => 'unusual-wording-needs-record',
+            default => 'mechanically-accepted-donor-reject',
+        };
+        if ($relation === 'mechanically-accepted-donor-reject') {
+            if (!isset($human[$index])) {
+                $relation = 'NEEDS-ATTENTION';
+            } else {
+                $semantic = $human[$index];
+                $consumed[$index] = true;
+                $relation = $semantic === 'UNRELATED' ? 'mechanically-accepted-human-unrelated' : 'mechanically-accepted-DISPUTED';
+            }
+        }
+    }
+    $key = ($donorAccepts ? 'donor-accept' : 'donor-reject') . ' -> ' . $word . ' [' . $relation . ($semantic === '-' ? '' : ', human ' . $semantic) . ']';
     $tally[$key] = ($tally[$key] ?? 0) + 1;
-    $lines[] = implode("\t", [(string) $index, $donorAccepts ? 'accept' : 'reject', $word, $adjudication, $codes, rtrim(str_replace(["\n", "\t"], [' | ', ' '], substr($comment, 0, 90)))]);
+    $lines[] = implode("\t", [(string) $index, $donorAccepts ? 'accept' : 'reject', $word, $relation, $semantic, $codes, rtrim(str_replace(["\n", "\t"], [' | ', ' '], substr($comment, 0, 90)))]);
 }
 file_put_contents($commentOutput, implode("\n", $lines) . "\n");
-$stale = array_keys($human);
+$stale = array_keys(array_diff_key($human, $consumed));
 ksort($tally);
 echo "comment cases: " . count($comments) . "\n";
 $attention = 0;
 foreach ($tally as $key => $count) {
     echo str_pad((string) $count, 4, ' ', STR_PAD_LEFT) . "  $key\n";
-    if (str_contains($key, 'NEEDS-ATTENTION')) {
+    if (str_contains($key, 'NEEDS-ATTENTION') || str_contains($key, 'OPERATIONAL-ERROR')) {
         $attention += $count;
     }
 }
 if ($stale !== []) {
-    fwrite(STDERR, 'adjudication rows for cases that are not accepted donor-rejects: ' . implode(',', $stale) . "\n");
+    fwrite(STDERR, 'adjudication rows that do not match an accepted donor-rejected case (stale or out of range): ' . implode(',', $stale) . "\n");
     $attention += count($stale);
 }
 

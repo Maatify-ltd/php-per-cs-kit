@@ -12,7 +12,7 @@ use Maatify\PerCsKit\Tests\TestCase;
 use Maatify\PerCsKit\Token\SourceTokenizer;
 
 /**
- * Behavior of strategy A for PER-CS 3.1 section 5.2 under the DEC-006 contract. Each case states the expected
+ * Behavior of the mechanical part of strategy A for PER-CS 3.1 section 5.2 under the DEC-008 contract (DEC-006 carried forward). Each case states the expected
  * diagnostics as `V:` (violation, exit 8), `U:` (unresolved, exit 3) or nothing (accepted by this check).
  */
 final class SwitchCheckerTest extends TestCase

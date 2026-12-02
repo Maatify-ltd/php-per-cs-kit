@@ -10,10 +10,19 @@ use Maatify\PerCsKit\Report\RequiredChecks;
 use Maatify\PerCsKit\Token\ParsedSource;
 
 /**
- * Strategy A for PER-CS 3.1 section 5.2: the checker that owns the whole `switch`/`case` obligation that the
- * upstream `no_break_comment` rule is disabled for (DEC-006).
+ * Strategy A for PER-CS 3.1 section 5.2: the checker that owns the mechanical part of the `switch`/`case` obligation
+ * that the upstream `no_break_comment` rule is disabled for (DEC-008, which carries DEC-006's strategy forward).
  *
- * For every switch of a parsed source it verifies, per label and from real tokens:
+ * **What this check proves, and what it does not.** It proves, from real tokens: which switch and label own which code,
+ * whether each case ends with a terminating statement, where a comment sits, that a required claim is present and is
+ * either the clear canonical form or an exact reviewed unusual wording, and every contradiction, uncertainty, invalid
+ * placement and unsupported structure that its closed tests can establish. It does **not** prove the meaning of free
+ * prose. A comment that the tests do not flag is not certified as consistent with the claim: whether arbitrary
+ * surrounding prose is clear and non-contradictory remains part of ordinary code review, and no outcome of this class
+ * is a semantic conformance statement. A review record is human evidence about one occurrence; it never overrides a
+ * mechanical finding.
+ *
+ * For every switch of a parsed source it verifies, per label:
  *
  * - **Termination.** A non-empty case ends with a terminating statement, or carries a valid fall-through claim. The
  *   final case must terminate and must carry no claim, even with a record. Nested breaks and returns are never
@@ -21,21 +30,20 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - **Claims.** A claim is a single-line comment between the last code token of a case and the next label that says
  *   `no break` or a fall-through form, or that matches a claim record. Clear wording per the closed pattern is
  *   accepted; uncertain wording is a violation even with a record; unusual wording needs an exact claim record and
- *   is unresolved when its own wording opposes a fall-through. A claim elsewhere at the top level of a case is a
- *   violation. A claim in a multi-line block comment is an unsupported form: unresolved.
- * - **Neighbors.** Comments beside a claim are judged only when they name the construct, and consecutive neighbor
- *   comments are judged as one text, so a statement wrapped across comment lines is read whole. A neighbor that names
- *   a break or a fall-through form and is uncertain, opposes, or states a break, and a neighbor that names `case` or
- *   `switch` and negates it, avoids it (`skip`, `stop`, `bypass`, `prevent`...) or asks whether control enters it, is a
- *   known contradiction that no record can override (unresolved). A neighbor that names `case` or `switch` and uses an
- *   exit verb (`return`, `exit`, `instead`...) is ambiguous: it is unresolved until an exact context record attests
- *   that one comment together with the claim; a record attests one exact comment, never a joined group. Every other
- *   comment is judged ordinary prose and ignored. **Known limit, not a contract choice:** a comment that names none of
- *   `break`, a fall-through form, `case` or `switch` but contradicts the claim (for example `We must return immediately.`
- *   or `This branch must return false.`) cannot be told lexically from unrelated prose such as `Return home immediately.`,
- *   so it is accepted. DEC-006 part 2 asks for both behaviors and a decision procedure without a keyword list; no bounded
- *   no-NLP rule satisfies both, so this residual is reported as unsolved and handed to the Lead, with the adjudicated
- *   corpus rows, instead of being declared acceptable.
+ *   is unresolved when its own English wording opposes a fall-through. A claim elsewhere at the top level of a case is
+ *   a violation. A claim in a multi-line block comment is an unsupported form: unresolved. A recorded claim in a script
+ *   the closed English tests cannot read is accepted on the record's authority alone (the central Arabic fixture), which
+ *   is human semantic evidence for that occurrence, not a mechanical proof of its meaning.
+ * - **Neighbors.** Comments beside a claim are examined only by the closed mechanical tests, and consecutive neighbor
+ *   comments are examined as one text so that a statement wrapped across comment lines is read whole. A neighbor that
+ *   names a break or a fall-through form and is uncertain, opposes, or states a break, and a neighbor that names `case`
+ *   or `switch` and negates it, avoids it (`skip`, `stop`, `bypass`, `prevent`...) or asks whether control enters it, is
+ *   a mechanically established contradiction that no record can override (unresolved). A neighbor that names `case` or
+ *   `switch` and uses an exit verb (`return`, `exit`, `instead`...) is unresolved until an exact context record attests
+ *   that one comment together with the claim. Any other neighbor is not flagged, and that is all it means: the tests
+ *   found nothing, not that the prose is unrelated. A contradiction that names none of these words (for example
+ *   `We must return immediately.` beside a claim) is therefore not found by this check; it is left to code review and
+ *   is recorded in the evidence as a disputed pass, never as a conforming one.
  * - **Structure.** An unsupported structure in a case body (a goto label, inline HTML) is reported whatever claim the
  *   case carries, and code after an unconditional terminator is reported as unreachable and never excused by a claim.
  * - **Records.** A record binds one occurrence (source and byte offset); a record that matches two distinct
@@ -43,9 +51,9 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - **Case conditions.** A case condition that spans lines, anywhere inside it, must be wrapped in one pair of
  *   parentheses; a newline that belongs to a string literal is not a line break of the layout.
  *
- * Outcomes follow DEC-006: a proven violation is Violation, a genuine ambiguity or unsupported shape is Unresolved,
- * and nothing here is ever an Accept for the whole verification. {@see RequiredChecks::SWITCH_CASE_VERIFICATION}
- * is the only check this class completes.
+ * Outcomes follow DEC-006 and DEC-008: a proven violation is Violation, a genuine ambiguity or unsupported shape is
+ * Unresolved, and nothing here is ever an Accept for the whole verification. {@see RequiredChecks::SWITCH_CASE_VERIFICATION}
+ * is the only check this class completes, and it completes the mechanical part only.
  */
 final class SwitchChecker
 {

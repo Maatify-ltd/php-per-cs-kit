@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\CaseFlow;
 
 /**
- * The closed, versioned wording grammar that decides what a fall-through comment means. There is no natural-language
- * parser: every decision is one of the fixed tests below, pinned by unit tests, and a text outside every test is
- * never guessed at, it is left to the exact review record or reported as unresolved.
+ * The closed, versioned wording grammar that establishes what a fall-through comment mechanically says. There is no
+ * natural-language parser and no claim to understand prose: every decision is one of the fixed tests below, pinned by
+ * unit tests. A text outside every test is never guessed at; it is left to the exact review record (human evidence for one
+ * occurrence), reported as unresolved, or left to ordinary code review. The tests flag what they can establish; a
+ * comment that none of them flags is not certified as unrelated or consistent.
  *
- * The tests, in the order a comment is judged (see DEC-006 part 2):
+ * The tests, in the order a comment is judged (see DEC-008):
  *
  * - {@see FallThroughWording::mentionsFallThrough()}: the comment is a claim candidate. It says `no break` or a
  *   `fall through` form.
@@ -27,7 +29,8 @@ namespace Maatify\PerCsKit\CaseFlow;
  *   construct itself. A neighbor that names `break` or a fall-through form is judged in full; a neighbor that names
  *   only `case` or `switch` is judged for negation (never overridable) and for avoidance verbs (needs an exact
  *   context record), so an unrelated question about "the next case" stays ordinary; a comment that names none of
- *   them is ordinary prose, needs no record, and is ignored however many other control-flow words it contains.
+ *   them is not flagged and needs no record, whatever other control-flow words it contains; that is the absence of a
+ *   finding, not a judgement that the prose is unrelated.
  * - {@see FallThroughWording::negates()}: the explicit negators, a subset of the opposition vocabulary.
  * - {@see FallThroughWording::avoids()}: the verbs that say the next case is skipped, stopped or kept from running, the
  *   other part of the explicit contradiction of a neighbor that names `case` or `switch`.

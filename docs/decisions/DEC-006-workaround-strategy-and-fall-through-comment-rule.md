@@ -2,12 +2,12 @@
 
 - **Decision ID:** `DEC-006`
 - **Title:** Workaround strategy and fall-through comment rule
-- **Status:** `ACTIVE`
+- **Status:** `SUPERSEDED`
 - **Date:** `2026-12-01`
 - **Decision Authority:** Phase 3 of [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1), started by the Project Owner's instruction [recorded here](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7314141438). The Roadmap reserves the workaround strategy and the fall-through comment rule for a decision after evidence. The Owner approved the two design choices below ([Owner decision record](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7329988312), 2026-12-02, after the [Lead acceptance for design decision](https://github.com/Maatify-ltd/php-per-cs-kit/pull/5#pullrequestreview-6142332209) of head `85c8d561482e993814051d18196aa5a58758a751`). This record becomes `ACTIVE` only when its pull request is merged with the Owner's separate explicit authorization; until then `main` carries it as absent and the status in this candidate is not in effect. It records a design decision and the normative contract only: it is not an approval of the prototype, of production proof, or of a merge, and it authorizes no code, release or consumer change.
 - **Scope / Concern:** How the kit handles the three confirmed false positives of the base preset (`no_break_comment`, `class_definition`, `method_argument_space`) so that every displaced obligation stays verified, and how a "clear" fall-through comment is decided without a natural-language parser.
 - **Supersedes:** —
-- **Superseded By:** —
+- **Superseded By:** [`DEC-008`](./DEC-008-mechanical-proof-boundary-for-fall-through-verification.md)
 - **Canonical Contract / Current Owner:** The pinned [PHP Coding Style Standard §4 and §5](../php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) (normative, unchanged) and central `DEC-062`. The shared PER-CS suite 2.0.0 is evidence and no tool qualifies by it alone. Tool constraint and distribution: [`DEC-005`](./DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md).
 
 ## Context
