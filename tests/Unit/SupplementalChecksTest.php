@@ -210,6 +210,48 @@ final class SupplementalChecksTest extends TestCase
         $this->assertPipe([], "if (\$x) {\n    foo();\n} else\n    foo(\$s)\n        |> trim(...);");
     }
 
+    public function testTheFirstStatementOfARegionIsAReferenceWithoutAnyHeaderBlock(): void
+    {
+        $this->assertPipeSource([], "<?php\n\n\$result = \$source\n    |> trim(...);\n");
+        $this->assertPipeSource(['V:PIPE_CONTINUATION_INDENT'], "<?php\n\n\$result = \$source\n        |> trim(...);\n");
+        $this->assertPipeSource([], "<?php\n\$result = \$source\n    === \$other\n    |> trim(...);\n");
+        $this->assertPipeSource([], "<?php\n\n\$result = \$input\n    |> trim(...)\n    |> strtoupper(...);\n");
+        $this->assertPipeSource([], "<?php\n\ndeclare(strict_types=1);\n\n\$result = \$source\n    |> trim(...);\n");
+        $this->assertPipeSource(['V:PIPE_CONTINUATION_INDENT'], "<?php\n\ndeclare(strict_types=1);\n\n\$result = \$source\n        |> trim(...);\n");
+        $this->assertPipeSource([], "<?php\n    \$deep = 1;\n?>\n<p>text</p>\n<?php\n\$result = \$source\n    |> trim(...);\n");
+        $this->assertPipeSource(['V:PIPE_CONTINUATION_INDENT'], "<?php\n    \$deep = 1;\n?>\n<p>text</p>\n<?php\n\$result = \$source\n        |> trim(...);\n");
+        $this->assertPipeSource([], "<?= \$source\n    |> trim(...) ?>\n");
+        $this->assertPipeSource([], "<?php\n\n\$result = \$provider\n    ->value()\n    |> trim(...);\n");
+        $this->assertPipeSource(['V:PIPE_CONTINUATION_INDENT'], "<?php\n\n\$result = \$provider\n    ->value()\n        |> trim(...);\n");
+        $this->assertPipeSource([], "<?php\n\n\$result = \$source /* Normalize the value.\n    End of note. */\n    |> trim(...);\n");
+        $this->assertPipeSource(['V:PIPE_LEADING_PLACEMENT'], "<?php\n\n\$result = \$source /* Normalize the value.\n    End of note. */ |> trim(...);\n");
+    }
+
+    public function testAnExpressionBraceFollowedByAnOperatorStaysInTheFlatStatement(): void
+    {
+        $match = "\$result = match (\$x) {\n    default => 'a',\n}";
+        $this->assertPipe([], $match . "\n    . 'b'\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], $match . "\n    . 'b'\n        |> trim(...);");
+        $this->assertPipe([], $match . "\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], $match . "\n        |> trim(...);");
+        $closure = "\$result = function (): string {\n    return 'a';\n}";
+        $this->assertPipe([], $closure . "\n    . 'b'\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], $closure . "\n    . 'b'\n        |> trim(...);");
+        $withUse = "\$result = static function () use (\$a): ?string {\n    return \$a;\n}";
+        $this->assertPipe([], $withUse . "\n    ?? 'b'\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], $withUse . "\n    ?? 'b'\n        |> trim(...);");
+        $this->assertPipe([], "\$result = foo(\n    match (\$x) {\n        default => 'a',\n    }\n        . 'b'\n        |> trim(...),\n);");
+    }
+
+    public function testABlockOfAStatementStillEndsTheStatementBeforeIt(): void
+    {
+        $this->assertPipe([], "if (\$x) {\n    \$y = 1;\n}\n\$r = \$s\n    . 'b'\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "if (\$x) {\n    \$y = 1;\n}\n\$r = \$s\n    . 'b'\n        |> trim(...);");
+        $this->assertPipe([], "function named(): string\n{\n    return 'a';\n}\n\$r = \$s\n    . 'b'\n    |> trim(...);");
+        $this->assertPipe([], "foreach (\$items as \$item) {\n    foo(\$item);\n}\n\$r = \$s\n    . 'b'\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "foreach (\$items as \$item) {\n    foo(\$item);\n}\n\$r = \$s\n    . 'b'\n        |> trim(...);");
+    }
+
     public function testALineThatBeginsInsideACommentLeavesTheIndentUndecided(): void
     {
         $this->assertPipe(['U:PIPE_INDENT_UNDECIDED'], "/* a\n */ \$r = \$s\n    |> trim(...);");
@@ -509,6 +551,18 @@ final class SupplementalChecksTest extends TestCase
     private function assertPipe(array $expected, string $body): void
     {
         $this->assertSame($this->hostParsesPipes() ? $expected : ['E:PARSE_FAILURE'], $this->codes($this->diagnose($body)), $body);
+    }
+
+    /**
+     * Asserts the codes of a complete source, without the standard file header.
+     *
+     * @param list<string> $expected
+     */
+    private function assertPipeSource(array $expected, string $source): void
+    {
+        $outcome = SourceTokenizer::parseContents('s.php', $source);
+        $found = $outcome->source === null ? ($outcome->diagnostic === null ? [] : [$outcome->diagnostic]) : SupplementalChecker::check($outcome->source);
+        $this->assertSame($this->hostParsesPipes() ? $expected : ['E:PARSE_FAILURE'], $this->codes($found), $source);
     }
 
     /**

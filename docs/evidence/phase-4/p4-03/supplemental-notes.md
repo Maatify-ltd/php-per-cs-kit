@@ -61,7 +61,14 @@ not the last line of a multi-line left operand.
   bodies (the reference starts after the closed condition), `case X:` bodies, and a `}` operand followed by `|>` (closure with or without
   return type, match). A flat comparison inside a call argument is continued from that argument, not from the statement. Where a distinct
   nested reference cannot be established from these clauses the result is Unresolved, never a choice by donor preference.
-- A `}` continues the expression only when the next meaningful token is `|>`, `->`, `?->`, `::`, `(` or `[`; otherwise it ends the
+- The tag of a PHP region (`<?php`, `<?=`, `?>`, inline HTML) is a boundary tested before trivia is skipped: the first statement of a
+  region is its own reference, so a pipe in a first statement with no `declare` or other header block is decided (PER-CS 3.1 section 3
+  permits those blocks to be omitted; the section 6.4 example has none), and nothing before a tag is ever scanned. The shared
+  `TokenList` behavior (the tag is ignorable) is unchanged for the other checks.
+- A `}` that closes the body of a `match` or of a closure (with or without `use` and a return type) is an operand and never ends the
+  statement, whatever operator follows it (`$result = match (...) {...}` then `. 'b'` then `|>` is one flat statement, reference `$result`).
+  Any other `}` (a block of `if`, a loop, a function declaration, a class) continues the expression only when the next meaningful token is
+  `|>`, `->`, `?->`, `::`, `(` or `[`; otherwise it ends the
   previous statement. A `}` that closes a string interpolation is skipped with its string.
 - Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the reference begins starts inside a
   multi-line comment, string or heredoc (its leading bytes are token content, not layout); `PIPE_UNBALANCED_STRUCTURE` when the group

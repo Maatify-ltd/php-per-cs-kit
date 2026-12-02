@@ -22,8 +22,9 @@ use Maatify\PerCsKit\CaseFlow\TokenList;
  *
  * Special cases, all decided by token kind:
  *
- * - A `}` continues the expression (a closure or match operand) only when the next meaningful token is a pipe, `->`, `?->`,
- *   `::`, `(` or `[`; otherwise it ends the previous statement.
+ * - A `}` that closes the body of a `match` or of a closure is an operand: it never ends the statement, whatever operator follows
+ *   it. Any other `}` continues the expression only when the next meaningful token is a pipe, `->`, `?->`, `::`, `(` or `[`;
+ *   otherwise it ends the previous statement.
  * - The `)` that closes the condition of `if`, `elseif`, `while`, `for`, `foreach`, `switch` or `declare` ends the
  *   header; the expression of a brace-less body begins after it.
  * - A `:` that directly follows the parameter or `use` list of a closure or arrow function is a return type colon and does
@@ -40,7 +41,15 @@ final class PipeExpressionStart
     {
         for ($index = $pipeIndex - 1; $index >= 0; $index--) {
             $token = $tokens->at($index);
-            if ($token === null || $tokens->isTrivia($index)) {
+            if ($token === null) {
+                continue;
+            }
+            // The tag of a PHP region is trivia for token navigation, but it is where the first statement of the region
+            // begins: it is tested before trivia is skipped, and nothing before it is ever scanned.
+            if ($token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML])) {
+                return $tokens->firstCode($index + 1, $pipeIndex);
+            }
+            if ($tokens->isTrivia($index)) {
                 continue;
             }
             if (self::isCloser($token)) {
@@ -80,12 +89,66 @@ final class PipeExpressionStart
         if (!TokenList::isChar($closer, '}') || $tokens->at($open)?->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) === true) {
             return false;
         }
+        if (self::isExpressionBrace($tokens, $open)) {
+            return false;
+        }
         $next = $tokens->firstCode($close + 1, $tokens->count());
         $following = $next === null ? null : $tokens->at($next);
 
         return $following === null || !($following->id === $pipe
             || $following->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON])
             || TokenList::isChar($following, '(') || TokenList::isChar($following, '['));
+    }
+
+    /**
+     * Tells whether the brace group opened at an index is an operand of an expression, and therefore never ends the statement
+     * that contains it: the body of a `match`, or the body of a closure (`function (...) {`, with or without `use` and a return
+     * type). A block of a statement (`if`, a loop, a function declaration, a class) is not.
+     */
+    private static function isExpressionBrace(TokenList $tokens, int $open): bool
+    {
+        $index = $tokens->lastCode(0, $open);
+        if ($index === null) {
+            return false;
+        }
+        $head = $tokens->at($index);
+        if ($head === null) {
+            return false;
+        }
+        if (!TokenList::isChar($head, ')')) {
+            // A return type: walk back over the type to its colon.
+            while ($index !== null) {
+                $token = $tokens->at($index);
+                if ($token === null) {
+                    return false;
+                }
+                if (TokenList::isChar($token, ':')) {
+                    return self::isReturnTypeColon($tokens, $index);
+                }
+                if (TokenList::isChar($token, ')')) {
+                    $group = self::opener($tokens, $index);
+                    $index = $group === null ? null : $tokens->lastCode(0, $group);
+
+                    continue;
+                }
+                if (!$token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_NS_SEPARATOR, T_STATIC, T_ARRAY, T_CALLABLE, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG])
+                    && !TokenList::isChar($token, '?') && !TokenList::isChar($token, '|') && !TokenList::isChar($token, '(')) {
+                    return false;
+                }
+                $index = $tokens->lastCode(0, $index);
+            }
+
+            return false;
+        }
+        $group = self::opener($tokens, $index);
+        $before = $group === null ? null : $tokens->lastCode(0, $group);
+        $owner = $before === null ? null : $tokens->at($before);
+        if ($owner !== null && $owner->is(T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG)) {
+            $before = $tokens->lastCode(0, (int) $before);
+            $owner = $before === null ? null : $tokens->at($before);
+        }
+
+        return $owner !== null && $owner->is([T_MATCH, T_FUNCTION, T_USE]);
     }
 
     /**
