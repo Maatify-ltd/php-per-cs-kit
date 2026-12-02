@@ -12,10 +12,10 @@ set -euo pipefail
 #                                       example tools/php-cs-fixer, an isolated tool root). Default: the repository root.
 # After the audit, the lane runs the repository-owned checks that must see the RESOLVED dependencies through the
 # hook scripts/lane-checks/<name>.sh (name: "root" for the repository root, otherwise the manifest directory's
-# basename). The hook is MANDATORY: a missing hook fails the lane, so deleting it can never leave resolution and audit
-# green without PHPStan, the tests or the raw style check. Only a deliberately hook-free test specimen may opt out,
-# with PER_CS_KIT_LANE_HOOKS=optional in its own invocation (scripts/tests/test-dependency-lanes.sh); CI and
-# verify-local never set it. The hook receives the workspace, the repository root and the lane, runs inside the
+# basename). The hook is MANDATORY and there is no opt-out, no flag and no environment variable: a missing hook, an
+# empty hook, or a hook with only blank lines and comments fails the lane, so deleting or emptying it can never leave
+# resolution and audit green without PHPStan, the tests or the raw style check. A hook-free test specimen supplies its
+# own explicit no-op hook (scripts/tests/test-dependency-lanes.sh). The hook receives the workspace, the repository root and the lane, runs inside the
 # disposable workspace's resolved vendor/, and its failure fails the lane. The root hook runs PHPStan max and the unit
 # tests; the php-cs-fixer hook runs the raw preset and the construct report.
 # The lane then checks real platform requirements and runs the dependency audit gate in the workspace. The checkout's
@@ -91,15 +91,14 @@ if [[ -f "$workspace/composer.lock" ]]; then
   printf 'Resolved packages: %s\n' "$(composer_run show --locked --format=json | jq -c 'if type == "array" then [] else [.locked[] | {(.name): .version}] end')"
 fi
 
-# Repository-owned checks that need the resolved dependencies (static analysis, tests, the base tool). A missing hook
-# fails the lane unless a hook-free specimen opted out; a hook that fails fails the lane.
+# Repository-owned checks that need the resolved dependencies (static analysis, tests, the base tool). A missing or
+# empty hook fails the lane, and so does a hook that fails.
 hook="$root/scripts/lane-checks/$hook_name.sh"
-if [[ -f "$hook" ]]; then
-  printf 'Lane checks: %s\n' "scripts/lane-checks/$hook_name.sh"
-  bash "$hook" "$workspace" "$root" "$lane"
-elif [[ "${PER_CS_KIT_LANE_HOOKS:-required}" == optional ]]; then
-  echo "No lane hook for $hook_name (PER_CS_KIT_LANE_HOOKS=optional: hook-free specimen only)"
-else
-  echo "FAIL: the required lane hook scripts/lane-checks/$hook_name.sh is missing, so the required checks did not run" >&2
+# A hook must exist and contain at least one line that is neither blank nor a comment; otherwise it would "succeed"
+# without running anything.
+if [[ ! -f "$hook" ]] || ! grep -qvE '^[[:space:]]*(#|$)' "$hook"; then
+  echo "FAIL: the required lane hook scripts/lane-checks/$hook_name.sh is missing or empty, so the required checks did not run" >&2
   exit 1
 fi
+printf 'Lane checks: %s\n' "scripts/lane-checks/$hook_name.sh"
+bash "$hook" "$workspace" "$root" "$lane"
