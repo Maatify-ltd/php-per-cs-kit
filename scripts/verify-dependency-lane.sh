@@ -10,10 +10,14 @@ set -euo pipefail
 #   verify-dependency-lane.sh <lane> <manifest-dir>
 #                                       The same lane for the Composer manifest in a repository subdirectory (for
 #                                       example tools/php-cs-fixer, an isolated tool root). Default: the repository root.
-# After the audit, the lane runs the repository-owned checks that must see the RESOLVED dependencies, if the hook
-# scripts/lane-checks/<name>.sh exists (name: "root" for the repository root, otherwise the manifest directory's
-# basename). The hook receives the workspace, the repository root and the lane, runs inside the disposable
-# workspace's resolved vendor/, and its failure fails the lane. The root hook runs PHPStan max and the unit tests.
+# After the audit, the lane runs the repository-owned checks that must see the RESOLVED dependencies through the
+# hook scripts/lane-checks/<name>.sh (name: "root" for the repository root, otherwise the manifest directory's
+# basename). The hook is MANDATORY: a missing hook fails the lane, so deleting it can never leave resolution and audit
+# green without PHPStan, the tests or the raw style check. Only a deliberately hook-free test specimen may opt out,
+# with PER_CS_KIT_LANE_HOOKS=optional in its own invocation (scripts/tests/test-dependency-lanes.sh); CI and
+# verify-local never set it. The hook receives the workspace, the repository root and the lane, runs inside the
+# disposable workspace's resolved vendor/, and its failure fails the lane. The root hook runs PHPStan max and the unit
+# tests; the php-cs-fixer hook runs the raw preset and the construct report.
 # The lane then checks real platform requirements and runs the dependency audit gate in the workspace. The checkout's
 # composer.json is only read, and no composer.lock or vendor/ is created in it. The workspace uses an empty Composer
 # home, so a developer's global Composer configuration (including a global platform setting) cannot change the
@@ -88,9 +92,14 @@ if [[ -f "$workspace/composer.lock" ]]; then
 fi
 
 # Repository-owned checks that need the resolved dependencies (static analysis, tests, the base tool). A missing hook
-# is not an error (a specimen manifest has none); a hook that fails fails the lane.
+# fails the lane unless a hook-free specimen opted out; a hook that fails fails the lane.
 hook="$root/scripts/lane-checks/$hook_name.sh"
 if [[ -f "$hook" ]]; then
   printf 'Lane checks: %s\n' "scripts/lane-checks/$hook_name.sh"
   bash "$hook" "$workspace" "$root" "$lane"
+elif [[ "${PER_CS_KIT_LANE_HOOKS:-required}" == optional ]]; then
+  echo "No lane hook for $hook_name (PER_CS_KIT_LANE_HOOKS=optional: hook-free specimen only)"
+else
+  echo "FAIL: the required lane hook scripts/lane-checks/$hook_name.sh is missing, so the required checks did not run" >&2
+  exit 1
 fi

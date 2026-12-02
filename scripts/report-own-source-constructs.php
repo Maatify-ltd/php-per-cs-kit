@@ -5,7 +5,7 @@ declare(strict_types=1);
 // Token-based report of the constructs in this repository's own PHP whose PER-CS 3.1 obligations the raw
 // @PER-CS3x0 preset cannot verify: `switch` (no_break_comment false positive and the two case false negatives),
 // attributes (class_definition and method_argument_space false positives), anonymous classes, the pipe operator and
-// `yield from` (false negatives). It uses the engine tokenizer on every maintained PHP file, so strings and comments
+// `yield from` (false negatives), including the `new readonly class` form. It uses the engine tokenizer on every maintained PHP file, so strings and comments
 // that only mention a construct are never counted. Exit 0: none occurs. Exit 1: a construct occurs and its
 // obligation is not mechanically verified yet (the run must not be read as compliant). Exit 2: an input problem.
 // Usage: php scripts/report-own-source-constructs.php <repository root>
@@ -19,9 +19,20 @@ $files = [];
 foreach (['src', 'tests', 'scripts'] as $directory) {
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$directory", FilesystemIterator::SKIP_DOTS));
     foreach ($iterator as $item) {
-        if ($item instanceof SplFileInfo && $item->isFile() && str_ends_with($item->getFilename(), '.php')) {
-            $files[] = $item->getPathname();
+        if (!$item instanceof SplFileInfo) {
+            continue;
         }
+        $name = $item->getFilename();
+        if (strcasecmp(substr($name, -4), '.php') !== 0) {
+            continue;
+        }
+        // One source universe for lint, the raw check, PHPStan and this report: lower-case `.php` regular files only.
+        // Anything else that looks like PHP is refused, never skipped, so no file can escape one of the checks.
+        if ($item->isLink() || !$item->isFile() || !str_ends_with($name, '.php')) {
+            fwrite(STDERR, sprintf("unsupported entry %s: a PHP source must be a regular file with the lower-case suffix .php\n", $item->getPathname()));
+            exit(2);
+        }
+        $files[] = $item->getPathname();
     }
 }
 sort($files, SORT_STRING);
@@ -47,6 +58,10 @@ foreach ($files as $file) {
     $relative = substr($file, strlen($root) + 1);
     foreach ($significant as $index => $token) {
         $next = $significant[$index + 1] ?? null;
+        // `new readonly class {}` is an anonymous class too: skip the readonly modifier after `new`.
+        if ($token->is(T_NEW) && $next !== null && $next->is(T_READONLY)) {
+            $next = $significant[$index + 2] ?? null;
+        }
         $construct = match (true) {
             $token->is(T_SWITCH) => 'switch',
             $token->is(T_ATTRIBUTE) => 'attribute',

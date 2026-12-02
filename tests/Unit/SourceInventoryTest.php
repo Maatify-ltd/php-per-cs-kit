@@ -225,6 +225,50 @@ final class SourceInventoryTest extends TestCase
         $this->assertSame('locked.php', $result->diagnostics[0]->path);
     }
 
+    public function testNonPhpRegularFilesFollowTheSameRefusalContractWithoutBeingTreatedAsPhp(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/ok.php", '<?php // fine');
+        file_put_contents("$root/data.bin", "binary\0data");
+        file_put_contents("$root/notes.txt", str_repeat('x', 100));
+        file_put_contents("$root/plain.txt", 'ordinary text is data, not PHP');
+        $result = SourceInventory::collect($root, 50);
+        $codes = [];
+        foreach ($result->diagnostics as $diagnostic) {
+            $codes[$diagnostic->path] = $diagnostic->code;
+        }
+        $this->assertSame(['data.bin' => 'NUL_BYTE_REFUSED', 'notes.txt' => 'FILE_TOO_LARGE'], $codes);
+        $this->assertSame(['ok.php'], array_map(static fn($f) => $f->path, $result->files));
+        $this->assertSame(['plain.txt'], $result->ignored);
+        $this->assertTrue(!$result->isComplete());
+    }
+
+    public function testUnreadableNonPhpFileIsRefused(): void
+    {
+        $this->requireNonRoot();
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/ok.php", '<?php');
+        file_put_contents("$root/secret.txt", 'x');
+        chmod("$root/secret.txt", 0000);
+        try {
+            $result = SourceInventory::collect($root);
+        } finally {
+            chmod("$root/secret.txt", 0600);
+        }
+        $this->assertSame('UNREADABLE_FILE', $result->diagnostics[0]->code);
+        $this->assertSame('secret.txt', $result->diagnostics[0]->path);
+    }
+
+    public function testNonPhpFileDataIsNeverCapturedAsSource(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/a.php", '<?php');
+        file_put_contents("$root/b.txt", 'not php');
+        $result = SourceInventory::collect($root);
+        $this->assertTrue($result->isComplete());
+        $this->assertSame(['a.php'], array_map(static fn($f) => $f->path, $result->files));
+    }
+
     public function testExcessiveDepthIsRefused(): void
     {
         $root = $this->temporaryDirectory();

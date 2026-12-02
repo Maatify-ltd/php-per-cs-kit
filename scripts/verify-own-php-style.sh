@@ -19,10 +19,17 @@ set -euo pipefail
 #      design until the composed command exists; see docs/implementation/PHASE4_OBLIGATION_LEDGER.md).
 #
 # CI runs the same lane directly (`bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer`) as a raw
-# check and names it as such. The base tool's native PHP 8.6 execution is unsupported (DEC-005 release gate) and is not
-# attempted here or in CI. Prerequisites: php, composer, jq, network access to Packagist. The checkout is only read.
+# check and names it as such. The base tool's native PHP 8.6 execution is unsupported (DEC-005 release gate): on 8.6 or
+# later this script does not attempt it and exits 3 (see scripts/check-own-source-host.sh); CI runs it on 8.4 and 8.5 only. Prerequisites: php, composer, jq, network access to Packagist. The checkout is only read.
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
+host_status=0
+bash scripts/check-own-source-host.sh || host_status=$?
+if [[ "$host_status" == 3 ]]; then
+  echo 'Exit status 3 (non-success): the raw base-tool check was not attempted on this PHP. Run it on PHP 8.4 or 8.5.' >&2
+  exit 3
+fi
+[[ "$host_status" == 0 ]] || exit "$host_status"
 bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer || { echo 'FAIL: the own-source raw check failed' >&2; exit 1; }
 cat <<'REPORT'
 RAW CHECK PASSED. INCOMPLETE: this does not demonstrate PER-CS 3.1 compliance. Verification surface still missing:

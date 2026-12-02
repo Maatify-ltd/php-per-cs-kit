@@ -10,9 +10,13 @@ use Maatify\PerCsKit\Report\Outcome;
 /**
  * Deterministic, read-only traversal that captures every PHP source file below one root directory.
  *
- * Source selection: a regular file is PHP source when its name ends with the suffix `.php`, compared without regard
- * to case. Every other regular file is not examined, and its path is listed in {@see InventoryResult::$ignored} so
- * that nothing leaves the inventory unseen. An inventory that captures no PHP file and has no refusal is reported
+ * File universe and source selection: every regular file below the root is validated with the same bounded read
+ * (readable, within the size bound, no NUL byte), whatever its name. Only a file whose name ends with the suffix
+ * `.php`, compared without regard to case, is captured as PHP source and later tokenized. Every other regular file
+ * is ordinary data: it is validated, never treated as PHP, and its path is listed in
+ * {@see InventoryResult::$ignored}. PHP kept under another suffix (for example `.phtml`) is therefore reported as
+ * ignored and not examined; selecting additional suffixes is an open composition obligation, so an inventory is never
+ * a claim of complete coverage of every PHP file a project may hold. An inventory that captures no PHP file and has no refusal is reported
  * as `EMPTY_INVENTORY` (Unresolved), never as a clean pass.
  *
  * Refusals: anything that cannot be read exactly is refused with an Error diagnostic instead of being skipped: a
@@ -141,47 +145,52 @@ final class SourceInventory
                 self::walk($full, $path, $depth + 1, $maxFileBytes, $files, $ignored, $diagnostics);
             } elseif (!is_file($full)) {
                 $diagnostics[] = self::refusal('SPECIAL_FILE_REFUSED', $path, 'The entry is neither a regular file nor a directory.');
-            } elseif (strcasecmp(substr($name, -4), '.php') === 0) {
-                self::capture($full, $path, $maxFileBytes, $files, $diagnostics);
             } else {
-                $ignored[] = $path;
+                $contents = self::read($full, $path, $maxFileBytes, $diagnostics);
+                if ($contents === null) {
+                    continue;
+                }
+                if (strcasecmp(substr($name, -4), '.php') === 0) {
+                    $files[] = new SourceFile($path, $contents);
+                } else {
+                    $ignored[] = $path;
+                }
             }
         }
     }
 
     /**
-     * Reads one PHP file exactly or records why it was refused.
+     * Reads one regular file exactly, or records why it was refused and returns null.
      *
-     * @param list<SourceFile> $files Captured files, appended to.
      * @param list<Diagnostic> $diagnostics Refusals, appended to.
      */
-    private static function capture(string $full, string $path, int $maxFileBytes, array &$files, array &$diagnostics): void
+    private static function read(string $full, string $path, int $maxFileBytes, array &$diagnostics): ?string
     {
         $size = self::quietly(static fn(): int|false => filesize($full));
         if (!is_int($size)) {
             $diagnostics[] = self::refusal('UNREADABLE_FILE', $path, 'The file size cannot be read.');
 
-            return;
+            return null;
         }
         if ($size > $maxFileBytes) {
             $diagnostics[] = self::refusal('FILE_TOO_LARGE', $path, sprintf('The file exceeds the %d byte bound.', $maxFileBytes));
 
-            return;
+            return null;
         }
 
         $contents = self::quietly(static fn(): string|false => file_get_contents($full));
         if (!is_string($contents) || strlen($contents) !== $size) {
             $diagnostics[] = self::refusal('UNREADABLE_FILE', $path, 'The file cannot be read completely.');
 
-            return;
+            return null;
         }
         if (str_contains($contents, "\0")) {
             $diagnostics[] = self::refusal('NUL_BYTE_REFUSED', $path, 'The file contains a NUL byte.');
 
-            return;
+            return null;
         }
 
-        $files[] = new SourceFile($path, $contents);
+        return $contents;
     }
 
     /**

@@ -25,7 +25,8 @@ specimen() { # specimen <name> <abandoned for 2.0.0: true|false>
       | del(.["require-dev"], .autoload) | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
   echo "$dir"
 }
-lane() { bash "$1/scripts/verify-dependency-lane.sh" "$2" >"$1.$2.out" 2>&1; }
+# Specimens have no real hook, so they opt out explicitly; the hook controls below clear the opt-out where it matters.
+lane() { PER_CS_KIT_LANE_HOOKS="${HOOKS:-optional}" bash "$1/scripts/verify-dependency-lane.sh" "$2" >"$1.$2.out" 2>&1; }
 selected() { jq -r '.[0]["vendor/probe"] // "none"' < <(sed -n 's/^Resolved packages: //p' "$1.$2.out"); }
 
 if php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);'; then expected_highest=2.0.0; else expected_highest=1.0.0; fi
@@ -98,6 +99,13 @@ printf '#!/usr/bin/env bash\necho hook-failed >&2\nexit 1\n' > "$d/scripts/lane-
 status=0; lane "$d" lowest || status=$?
 if [[ "$status" != 0 ]] && grep -q 'hook-failed' "$d.lowest.out"; then ok 'a failing lane hook fails the lane'
 else bad "a failing lane hook did not fail the lane (status $status)"; cat "$d.lowest.out" >&2; fi
+d="$(specimen hook-absent false)"
+status=0; HOOKS=required lane "$d" highest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'required lane hook scripts/lane-checks/root.sh is missing' "$d.highest.out"; then ok 'an absent required lane hook fails the lane even though resolution and audit pass'
+else bad "an absent required lane hook did not fail the lane (status $status)"; cat "$d.highest.out" >&2; fi
+for real in root php-cs-fixer; do
+  [[ -s "$root/scripts/lane-checks/$real.sh" ]] && ok "the real required hook scripts/lane-checks/$real.sh exists and is not empty" || bad "the real required hook $real.sh is missing or empty"
+done
 for manifest in ../escape /abs/path a/../b missing-dir; do
   status=0; bash "$d/scripts/verify-dependency-lane.sh" highest "$manifest" >"$d.manifest.out" 2>&1 || status=$?
   [[ "$status" == 2 ]] && ok "the manifest directory '$manifest' is refused" || bad "the manifest directory '$manifest' was not refused (status $status)"

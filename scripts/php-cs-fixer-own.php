@@ -18,4 +18,4 @@ return (new Config())
     ->setRules(['@PER-CS3x0' => true])
     ->setRiskyAllowed(false)
     ->setUsingCache(false)
-    ->setFinder(Finder::create()->in([$root . '/src', $root . '/tests', $root . '/scripts'])->name('*.php'));
+    ->setFinder(Finder::create()->in([$root . '/src', $root . '/tests', $root . '/scripts'])->name('/\\.php$/i'));

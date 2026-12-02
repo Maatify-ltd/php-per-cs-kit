@@ -57,16 +57,27 @@ step 'Whitespace'; bash scripts/check-whitespace.sh
 step 'Gate controls'; bash scripts/tests/test-verification-gates.sh
 step 'Local script controls'; bash scripts/tests/test-local-scripts.sh
 step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
-step 'PHP lint (source and tests)'; find src tests scripts -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
+step 'PHP lint (source and tests)'; find src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
 step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
 step 'Dependency lane (resolve, platform requirements, audit, PHPStan max, unit tests)'
 bash scripts/verify-dependency-lane.sh "$( ((lowest)) && echo lowest || echo highest)"
+own_source=1
 step 'Own-source raw base-tool check (isolated tool root; not full PER-CS conformance)'
-bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
+host_status=0
+bash scripts/check-own-source-host.sh "$minor" || host_status=$?
+case "$host_status" in
+  0) bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer ;;
+  3) own_source=0 ;;
+  *) exit "$host_status" ;;
+esac
 
+if ((own_source == 0)); then
+  printf '\nREDUCED RUN: every other gate passed on PHP %s, but the own-source raw base-tool check is UNQUALIFIED on this PHP (the pinned base tool is not supported natively here; DEC-005 release gate). Run it on PHP 8.4 or 8.5 for full parity; CI does the same. This is NOT full CI parity.\n' "$minor"
+  exit 3
+fi
 if ((lint)); then
   printf '\nAll CI gates passed locally on PHP %s (%s dependencies).\n' "$minor" "$( ((lowest)) && echo lowest || echo highest)"
 else
