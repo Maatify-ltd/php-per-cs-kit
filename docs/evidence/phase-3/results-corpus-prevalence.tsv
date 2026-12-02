@@ -1,0 +1,4 @@
+rule	files_scanned	files_flagged	changed_blocks
+no_break_comment	1844	0	0
+class_definition	1844	52	60
+method_argument_space	1844	5	5

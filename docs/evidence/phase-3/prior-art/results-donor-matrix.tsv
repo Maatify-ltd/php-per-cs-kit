@@ -1,0 +1,266 @@
+group	specimen	expected	combination	fixer_exit	checker_exit	verdict	first_diagnostic
+suite	fall-through-clear	accept	slug	0	0	correct	-
+suite	fall-through-clear	accept	persistence	8	1	FALSE-POSITIVE	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-clear	accept	return-target	8	1	FALSE-POSITIVE	VIOLATION src/specimen.php:6 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-clear	accept	eligibility	0	0	correct	-
+suite	fall-through-clear	accept	kit-B	-	0	correct	no_break_comment specimen.php block at original line 9: suppressed (clear or reviewed claim comment before the
+suite	fall-through-missing	reject	slug	0	1	correct	src/specimen.php:6: non-empty fall-through case MUST have a clear comment; review unrecognized wording in tool
+suite	fall-through-missing	reject	persistence	8	1	correct	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-missing	reject	return-target	8	1	correct	VIOLATION src/specimen.php:6 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-missing	reject	eligibility	0	1	correct	src/specimen.php:7: A non-empty case MUST end with a termination statement or include a clear fall-through com
+suite	fall-through-missing	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 8: VIOLATION (no pattern matches)
+suite	fall-through-reviewed	accept	slug	0	0	correct	-
+suite	fall-through-reviewed	accept	persistence	8	1	FALSE-POSITIVE	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-reviewed	accept	return-target	8	1	FALSE-POSITIVE	VIOLATION src/specimen.php:6 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-reviewed	accept	eligibility	0	1	FALSE-POSITIVE	src/specimen.php:7: A non-empty case MUST end with a termination statement or include a clear fall-through com
+suite	fall-through-reviewed	accept	kit-B	-	0	correct	no_break_comment specimen.php block at original line 9: suppressed (clear or reviewed claim comment before the
+suite	fall-through-quoted-question	reject	slug	0	1	correct	src/specimen.php:6: non-empty fall-through case MUST have a clear comment; review unrecognized wording in tool
+suite	fall-through-quoted-question	reject	persistence	8	1	correct	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-quoted-question	reject	return-target	8	1	correct	VIOLATION src/specimen.php:6 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-quoted-question	reject	eligibility	0	1	correct	src/specimen.php:7: A non-empty case MUST end with a termination statement or include a clear fall-through com
+suite	fall-through-quoted-question	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 9: VIOLATION (no pattern matches)
+suite	fall-through-arabic	accept	slug	0	0	correct	-
+suite	fall-through-arabic	accept	persistence	8	1	FALSE-POSITIVE	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-arabic	accept	return-target	8	1	FALSE-POSITIVE	VIOLATION src/specimen.php:6 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-arabic	accept	eligibility	0	1	FALSE-POSITIVE	src/specimen.php:7: A non-empty case MUST end with a termination statement or include a clear fall-through com
+suite	fall-through-arabic	accept	kit-B	-	0	correct	no_break_comment specimen.php block at original line 9: suppressed (clear or reviewed claim comment before the
+suite	fall-through-arabic-question	reject	slug	0	1	correct	src/specimen.php:6: non-empty fall-through case MUST have a clear comment; review unrecognized wording in tool
+suite	fall-through-arabic-question	reject	persistence	8	1	correct	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-arabic-question	reject	return-target	8	1	correct	VIOLATION src/specimen.php:6 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-arabic-question	reject	eligibility	0	1	correct	src/specimen.php:7: A non-empty case MUST end with a termination statement or include a clear fall-through com
+suite	fall-through-arabic-question	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 9: VIOLATION (no pattern matches)
+suite	fall-through-final-case	reject	slug	0	1	correct	src/specimen.php:9: every non-empty case MUST have a terminating statement
+suite	fall-through-final-case	reject	persistence	8	1	correct	src/specimen.php:9: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	fall-through-final-case	reject	return-target	8	1	correct	VIOLATION src/specimen.php:9 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	fall-through-final-case	reject	eligibility	0	1	correct	src/specimen.php:10: The final non-empty case MUST end with a break, return, or similar termination statement
+suite	fall-through-final-case	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 8: suppressed (case-only difference of a clear claim comm
+suite	array-yield-from-valid	accept	slug	0	0	correct	-
+suite	array-yield-from-valid	accept	persistence	0	0	correct	-
+suite	array-yield-from-valid	accept	return-target	0	0	correct	-
+suite	array-yield-from-valid	accept	eligibility	0	0	correct	-
+suite	array-yield-from-valid	accept	kit-B	-	0	correct	-
+suite	array-yield-from-invalid	reject	slug	0	1	correct	src/specimen.php:8: a multi-line array opening bracket MUST NOT be on its own line
+suite	array-yield-from-invalid	reject	persistence	0	1	correct	src/specimen.php:8: the opening bracket of a multi-line array must not stand alone on its line
+suite	array-yield-from-invalid	reject	return-target	0	0	FALSE-NEGATIVE	-
+suite	array-yield-from-invalid	reject	eligibility	0	1	correct	src/specimen.php:8: The opening bracket of a multi-line array MUST NOT be placed on its own line (PER-CS 3.1 s
+suite	array-yield-from-invalid	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	fall-through-no-break-example	accept	slug	0	0	correct	-
+suite	fall-through-no-break-example	accept	persistence	8	0	FALSE-POSITIVE	-
+suite	fall-through-no-break-example	accept	return-target	8	0	FALSE-POSITIVE	-
+suite	fall-through-no-break-example	accept	eligibility	0	0	correct	-
+suite	fall-through-no-break-example	accept	kit-B	-	0	correct	no_break_comment specimen.php block at original line 8: suppressed (case-only difference of a clear claim comm
+suite	fall-through-deliberate-example	accept	slug	0	0	correct	-
+suite	fall-through-deliberate-example	accept	persistence	8	0	FALSE-POSITIVE	-
+suite	fall-through-deliberate-example	accept	return-target	8	0	FALSE-POSITIVE	-
+suite	fall-through-deliberate-example	accept	eligibility	0	0	correct	-
+suite	fall-through-deliberate-example	accept	kit-B	-	0	correct	no_break_comment specimen.php block at original line 9: suppressed (clear or reviewed claim comment before the
+suite	final-case-missing-break	reject	slug	0	1	correct	src/specimen.php:9: every non-empty case MUST have a terminating statement
+suite	final-case-missing-break	reject	persistence	0	1	correct	src/specimen.php:9: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	final-case-missing-break	reject	return-target	0	1	correct	VIOLATION src/specimen.php:9 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+suite	final-case-missing-break	reject	eligibility	0	1	correct	src/specimen.php:10: The final non-empty case MUST end with a break, return, or similar termination statement
+suite	final-case-missing-break	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	final-case-fall-through-comment	reject	slug	0	1	correct	src/specimen.php:9: every non-empty case MUST have a terminating statement
+suite	final-case-fall-through-comment	reject	persistence	8	1	correct	src/specimen.php:9: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+suite	final-case-fall-through-comment	reject	return-target	8	0	correct	-
+suite	final-case-fall-through-comment	reject	eligibility	0	1	correct	src/specimen.php:10: The final non-empty case MUST end with a break, return, or similar termination statement
+suite	final-case-fall-through-comment	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 11: VIOLATION (no pattern matches)
+suite	case-condition-multiline-parenthesized	accept	slug	0	0	correct	-
+suite	case-condition-multiline-parenthesized	accept	persistence	0	0	correct	-
+suite	case-condition-multiline-parenthesized	accept	return-target	0	0	correct	-
+suite	case-condition-multiline-parenthesized	accept	eligibility	0	0	correct	-
+suite	case-condition-multiline-parenthesized	accept	kit-B	-	0	correct	-
+suite	case-condition-multiline-bare	reject	slug	0	1	correct	src/specimen.php:8: multi-line case conditions MUST use the PER-CS 3.1 parenthesized layout
+suite	case-condition-multiline-bare	reject	persistence	0	1	correct	src/specimen.php:8: a multi-line case condition must be wrapped in parentheses followed directly by the colon
+suite	case-condition-multiline-bare	reject	return-target	0	1	correct	VIOLATION src/specimen.php:8 [switch-case-condition] A multiline complex case condition MUST close with a line
+suite	case-condition-multiline-bare	reject	eligibility	0	1	correct	src/specimen.php:8: A multi-line case condition MUST be wrapped in parentheses that open on the case line and
+suite	case-condition-multiline-bare	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	pipe-leading-placement	accept	slug	0	0	correct	-
+suite	pipe-leading-placement	accept	persistence	0	0	correct	-
+suite	pipe-leading-placement	accept	return-target	0	0	correct	-
+suite	pipe-leading-placement	accept	eligibility	0	0	correct	-
+suite	pipe-leading-placement	accept	kit-B	-	0	correct	-
+suite	pipe-missing-spaces	reject	slug	0	0	FALSE-NEGATIVE	-
+suite	pipe-missing-spaces	reject	persistence	0	1	correct	src/specimen.php:5: the pipe operator needs a space before and after
+suite	pipe-missing-spaces	reject	return-target	0	1	correct	VIOLATION src/specimen.php:5 [pipe-spacing] The |> operator MUST have at least one space on both sides.
+suite	pipe-missing-spaces	reject	eligibility	0	0	FALSE-NEGATIVE	-
+suite	pipe-missing-spaces	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	pipe-trailing-placement	reject	slug	8	0	correct	-
+suite	pipe-trailing-placement	reject	persistence	8	1	correct	src/specimen.php:5: in a split pipe chain each line starts with the operator
+suite	pipe-trailing-placement	reject	return-target	8	1	correct	VIOLATION src/specimen.php:5 [pipe-placement] A multiline pipe operator MUST not end the preceding line.
+suite	pipe-trailing-placement	reject	eligibility	8	0	correct	-
+suite	pipe-trailing-placement	reject	kit-B	-	8	correct	VIOLATION: rules of the preset other than the three overridden ones
+suite	pipe-single-line-spacing	accept	slug	0	0	correct	-
+suite	pipe-single-line-spacing	accept	persistence	0	0	correct	-
+suite	pipe-single-line-spacing	accept	return-target	0	0	correct	-
+suite	pipe-single-line-spacing	accept	eligibility	0	0	correct	-
+suite	pipe-single-line-spacing	accept	kit-B	-	0	correct	-
+suite	pipe-comment-line-break-trailing	reject	slug	0	0	FALSE-NEGATIVE	-
+suite	pipe-comment-line-break-trailing	reject	persistence	0	1	correct	src/specimen.php:6: in a split pipe chain each line starts with the operator
+suite	pipe-comment-line-break-trailing	reject	return-target	0	1	correct	VIOLATION src/specimen.php:6 [pipe-placement] A multiline pipe operator MUST be indented exactly one level rel
+suite	pipe-comment-line-break-trailing	reject	eligibility	0	0	FALSE-NEGATIVE	-
+suite	pipe-comment-line-break-trailing	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	pipe-comment-line-break-leading	accept	slug	0	0	correct	-
+suite	pipe-comment-line-break-leading	accept	persistence	0	0	correct	-
+suite	pipe-comment-line-break-leading	accept	return-target	0	0	correct	-
+suite	pipe-comment-line-break-leading	accept	eligibility	0	0	correct	-
+suite	pipe-comment-line-break-leading	accept	kit-B	-	0	correct	-
+suite	pipe-multiline-operand-indent	accept	slug	0	0	correct	-
+suite	pipe-multiline-operand-indent	accept	persistence	0	0	correct	-
+suite	pipe-multiline-operand-indent	accept	return-target	0	1	FALSE-POSITIVE	VIOLATION src/specimen.php:7 [pipe-placement] A multiline pipe operator MUST be indented exactly one level rel
+suite	pipe-multiline-operand-indent	accept	eligibility	0	0	correct	-
+suite	pipe-multiline-operand-indent	accept	kit-B	-	0	correct	-
+suite	pipe-multiline-operand-overindent	reject	slug	0	0	FALSE-NEGATIVE	-
+suite	pipe-multiline-operand-overindent	reject	persistence	0	1	correct	src/specimen.php:7: continuation lines of a pipe chain must be indented once
+suite	pipe-multiline-operand-overindent	reject	return-target	0	0	FALSE-NEGATIVE	-
+suite	pipe-multiline-operand-overindent	reject	eligibility	0	0	FALSE-NEGATIVE	-
+suite	pipe-multiline-operand-overindent	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	anonymous-class-attribute	accept	slug	0	0	correct	-
+suite	anonymous-class-attribute	accept	persistence	0	0	correct	-
+suite	anonymous-class-attribute	accept	return-target	0	0	correct	-
+suite	anonymous-class-attribute	accept	eligibility	0	0	correct	-
+suite	anonymous-class-attribute	accept	kit-B	-	0	correct	-
+suite	anonymous-class-multiline-attribute	accept	slug	8	0	FALSE-POSITIVE	-
+suite	anonymous-class-multiline-attribute	accept	persistence	8	0	FALSE-POSITIVE	-
+suite	anonymous-class-multiline-attribute	accept	return-target	8	0	FALSE-POSITIVE	-
+suite	anonymous-class-multiline-attribute	accept	eligibility	8	0	FALSE-POSITIVE	-
+suite	anonymous-class-multiline-attribute	accept	kit-B	-	0	correct	class_definition specimen.php block at original line 6: suppressed (anonymous-class attribute joined; only lin
+suite	anonymous-class-attribute-same-line	reject	slug	0	1	correct	src/specimen.php:5: anonymous-class attributes MUST start on a more-indented line after new
+suite	anonymous-class-attribute-same-line	reject	persistence	0	1	correct	src/specimen.php:5: each attribute of an anonymous class starts on its own line
+suite	anonymous-class-attribute-same-line	reject	return-target	0	1	correct	VIOLATION src/specimen.php:5 [anonymous-class-attributes] Attributes on an anonymous class MUST start after ne
+suite	anonymous-class-attribute-same-line	reject	eligibility	0	1	correct	src/specimen.php:5: Attribute blocks in a multi-line context MUST each start on their own line (PER-CS 3.1 sec
+suite	anonymous-class-attribute-same-line	reject	kit-B	-	0	FALSE-NEGATIVE	-
+suite	parameter-attribute-blank-line	accept	slug	0	0	correct	-
+suite	parameter-attribute-blank-line	accept	persistence	8	0	FALSE-POSITIVE	-
+suite	parameter-attribute-blank-line	accept	return-target	8	0	FALSE-POSITIVE	-
+suite	parameter-attribute-blank-line	accept	eligibility	8	0	FALSE-POSITIVE	-
+suite	parameter-attribute-blank-line	accept	kit-B	-	0	correct	method_argument_space specimen.php block at original line 8: suppressed (blank line before a parameter attribu
+suite	parameter-attribute-inline-multiline	reject	slug	0	0	FALSE-NEGATIVE	-
+suite	parameter-attribute-inline-multiline	reject	persistence	8	0	correct	-
+suite	parameter-attribute-inline-multiline	reject	return-target	8	0	correct	-
+suite	parameter-attribute-inline-multiline	reject	eligibility	8	0	correct	-
+suite	parameter-attribute-inline-multiline	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 6: VIOLATION (no pattern matches)
+probe	cd-invalid-anonymous-keyword-spacing	reject	slug	8	0	correct	-
+probe	cd-invalid-anonymous-keyword-spacing	reject	persistence	8	0	correct	-
+probe	cd-invalid-anonymous-keyword-spacing	reject	return-target	8	0	correct	-
+probe	cd-invalid-anonymous-keyword-spacing	reject	eligibility	8	0	correct	-
+probe	cd-invalid-anonymous-keyword-spacing	reject	kit-B	-	8	correct	class_definition specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	cd-invalid-anonymous-space-before-parenthesis	reject	slug	8	0	correct	-
+probe	cd-invalid-anonymous-space-before-parenthesis	reject	persistence	8	0	correct	-
+probe	cd-invalid-anonymous-space-before-parenthesis	reject	return-target	8	0	correct	-
+probe	cd-invalid-anonymous-space-before-parenthesis	reject	eligibility	8	0	correct	-
+probe	cd-invalid-anonymous-space-before-parenthesis	reject	kit-B	-	8	correct	class_definition specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	cd-invalid-first-item-same-line	reject	slug	8	0	correct	-
+probe	cd-invalid-first-item-same-line	reject	persistence	8	1	correct	src/specimen.php:5: named class-like declarations require a formal namespace
+probe	cd-invalid-first-item-same-line	reject	return-target	8	0	correct	-
+probe	cd-invalid-first-item-same-line	reject	eligibility	8	0	correct	-
+probe	cd-invalid-first-item-same-line	reject	kit-B	-	8	correct	class_definition specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	cd-invalid-keyword-spacing	reject	slug	8	0	correct	-
+probe	cd-invalid-keyword-spacing	reject	persistence	8	1	correct	src/specimen.php:5: named class-like declarations require a formal namespace
+probe	cd-invalid-keyword-spacing	reject	return-target	8	0	correct	-
+probe	cd-invalid-keyword-spacing	reject	eligibility	8	0	correct	-
+probe	cd-invalid-keyword-spacing	reject	kit-B	-	8	correct	VIOLATION: rules of the preset other than the three overridden ones
+probe	cd-invalid-two-per-line	reject	slug	8	0	correct	-
+probe	cd-invalid-two-per-line	reject	persistence	8	1	correct	src/specimen.php:5: named class-like declarations require a formal namespace
+probe	cd-invalid-two-per-line	reject	return-target	8	0	correct	-
+probe	cd-invalid-two-per-line	reject	eligibility	8	0	correct	-
+probe	cd-invalid-two-per-line	reject	kit-B	-	8	correct	class_definition specimen.php block at original line 6: VIOLATION (no pattern matches)
+probe	cd-valid-anonymous-args	accept	slug	0	0	correct	-
+probe	cd-valid-anonymous-args	accept	persistence	0	0	correct	-
+probe	cd-valid-anonymous-args	accept	return-target	0	0	correct	-
+probe	cd-valid-anonymous-args	accept	eligibility	0	0	correct	-
+probe	cd-valid-anonymous-args	accept	kit-B	-	0	correct	-
+probe	cd-valid-extends-implements	accept	slug	0	0	correct	-
+probe	cd-valid-extends-implements	accept	persistence	0	1	FALSE-POSITIVE	src/specimen.php:5: named class-like declarations require a formal namespace
+probe	cd-valid-extends-implements	accept	return-target	0	0	correct	-
+probe	cd-valid-extends-implements	accept	eligibility	0	0	correct	-
+probe	cd-valid-extends-implements	accept	kit-B	-	0	correct	-
+probe	cd-valid-multiline-implements	accept	slug	0	0	correct	-
+probe	cd-valid-multiline-implements	accept	persistence	0	1	FALSE-POSITIVE	src/specimen.php:5: named class-like declarations require a formal namespace
+probe	cd-valid-multiline-implements	accept	return-target	0	0	correct	-
+probe	cd-valid-multiline-implements	accept	eligibility	0	0	correct	-
+probe	cd-valid-multiline-implements	accept	kit-B	-	0	correct	-
+probe	mas-invalid-declaration-spacing	reject	slug	8	0	correct	-
+probe	mas-invalid-declaration-spacing	reject	persistence	8	0	correct	-
+probe	mas-invalid-declaration-spacing	reject	return-target	8	0	correct	-
+probe	mas-invalid-declaration-spacing	reject	eligibility	8	0	correct	-
+probe	mas-invalid-declaration-spacing	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	mas-invalid-multiple-spaces-after-comma	reject	slug	8	0	correct	-
+probe	mas-invalid-multiple-spaces-after-comma	reject	persistence	8	0	correct	-
+probe	mas-invalid-multiple-spaces-after-comma	reject	return-target	8	0	correct	-
+probe	mas-invalid-multiple-spaces-after-comma	reject	eligibility	8	0	correct	-
+probe	mas-invalid-multiple-spaces-after-comma	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	mas-invalid-no-space-after-comma	reject	slug	8	0	correct	-
+probe	mas-invalid-no-space-after-comma	reject	persistence	8	0	correct	-
+probe	mas-invalid-no-space-after-comma	reject	return-target	8	0	correct	-
+probe	mas-invalid-no-space-after-comma	reject	eligibility	8	0	correct	-
+probe	mas-invalid-no-space-after-comma	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	mas-invalid-partly-multiline-call	reject	slug	0	1	correct	src/specimen.php:5: multiline argument lists MUST start their first argument on the next line
+probe	mas-invalid-partly-multiline-call	reject	persistence	8	0	correct	-
+probe	mas-invalid-partly-multiline-call	reject	return-target	8	0	correct	-
+probe	mas-invalid-partly-multiline-call	reject	eligibility	8	0	correct	-
+probe	mas-invalid-partly-multiline-call	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	mas-invalid-space-before-comma	reject	slug	8	0	correct	-
+probe	mas-invalid-space-before-comma	reject	persistence	8	0	correct	-
+probe	mas-invalid-space-before-comma	reject	return-target	8	0	correct	-
+probe	mas-invalid-space-before-comma	reject	eligibility	8	0	correct	-
+probe	mas-invalid-space-before-comma	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 5: VIOLATION (no pattern matches)
+probe	mas-valid-call	accept	slug	0	0	correct	-
+probe	mas-valid-call	accept	persistence	0	0	correct	-
+probe	mas-valid-call	accept	return-target	0	0	correct	-
+probe	mas-valid-call	accept	eligibility	0	0	correct	-
+probe	mas-valid-call	accept	kit-B	-	0	correct	-
+probe	mas-valid-multiline-call	accept	slug	0	0	correct	-
+probe	mas-valid-multiline-call	accept	persistence	0	0	correct	-
+probe	mas-valid-multiline-call	accept	return-target	0	0	correct	-
+probe	mas-valid-multiline-call	accept	eligibility	0	0	correct	-
+probe	mas-valid-multiline-call	accept	kit-B	-	0	correct	-
+probe	mas-valid-param-attribute-standalone	accept	slug	0	0	correct	-
+probe	mas-valid-param-attribute-standalone	accept	persistence	0	0	correct	-
+probe	mas-valid-param-attribute-standalone	accept	return-target	0	0	correct	-
+probe	mas-valid-param-attribute-standalone	accept	eligibility	0	0	correct	-
+probe	mas-valid-param-attribute-standalone	accept	kit-B	-	0	correct	-
+mixed	M1-fp-attribute-plus-real-anonymous-class-spacing	reject	slug	8	0	correct	-
+mixed	M1-fp-attribute-plus-real-anonymous-class-spacing	reject	persistence	8	0	correct	-
+mixed	M1-fp-attribute-plus-real-anonymous-class-spacing	reject	return-target	8	0	correct	-
+mixed	M1-fp-attribute-plus-real-anonymous-class-spacing	reject	eligibility	8	0	correct	-
+mixed	M1-fp-attribute-plus-real-anonymous-class-spacing	reject	kit-B	-	8	correct	class_definition specimen.php block at original line 6: suppressed (anonymous-class attribute joined; only lin
+mixed	M2-fp-blank-line-plus-adjacent-argument-spacing	reject	slug	8	0	correct	-
+mixed	M2-fp-blank-line-plus-adjacent-argument-spacing	reject	persistence	8	0	correct	-
+mixed	M2-fp-blank-line-plus-adjacent-argument-spacing	reject	return-target	8	0	correct	-
+mixed	M2-fp-blank-line-plus-adjacent-argument-spacing	reject	eligibility	8	0	correct	-
+mixed	M2-fp-blank-line-plus-adjacent-argument-spacing	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 8: suppressed (blank line before a parameter attribu
+mixed	M3-clear-comment-plus-missing-comment-in-same-switch	reject	slug	0	1	correct	src/specimen.php:9: non-empty fall-through case MUST have a clear comment; review unrecognized wording in tool
+mixed	M3-clear-comment-plus-missing-comment-in-same-switch	reject	persistence	8	1	correct	src/specimen.php:9: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+mixed	M3-clear-comment-plus-missing-comment-in-same-switch	reject	return-target	8	1	correct	VIOLATION src/specimen.php:9 [switch-case-termination] Every non-empty case MUST end with a terminating statem
+mixed	M3-clear-comment-plus-missing-comment-in-same-switch	reject	eligibility	0	1	correct	src/specimen.php:10: A non-empty case MUST end with a termination statement or include a clear fall-through co
+mixed	M3-clear-comment-plus-missing-comment-in-same-switch	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 9: suppressed (clear or reviewed claim comment before the
+mixed	M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	slug	8	1	correct	src/specimen.php:7: multiline argument list items MUST be indented once relative to the opening construct
+mixed	M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	persistence	8	0	correct	-
+mixed	M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	return-target	8	0	correct	-
+mixed	M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	eligibility	8	0	correct	-
+mixed	M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	kit-B	-	8	correct	VIOLATION: rules of the preset other than the three overridden ones
+mixed	M5-several-false-positives-only	accept	slug	8	0	FALSE-POSITIVE	-
+mixed	M5-several-false-positives-only	accept	persistence	8	0	FALSE-POSITIVE	-
+mixed	M5-several-false-positives-only	accept	return-target	8	0	FALSE-POSITIVE	-
+mixed	M5-several-false-positives-only	accept	eligibility	8	0	FALSE-POSITIVE	-
+mixed	M5-several-false-positives-only	accept	kit-B	-	0	correct	no_break_comment specimen.php block at original line 25: suppressed (clear or reviewed claim comment before th
+mixed	M6-fp-pattern-with-two-blank-lines	reject	slug	0	0	FALSE-NEGATIVE	-
+mixed	M6-fp-pattern-with-two-blank-lines	reject	persistence	8	0	correct	-
+mixed	M6-fp-pattern-with-two-blank-lines	reject	return-target	8	0	correct	-
+mixed	M6-fp-pattern-with-two-blank-lines	reject	eligibility	8	0	correct	-
+mixed	M6-fp-pattern-with-two-blank-lines	reject	kit-B	-	8	correct	method_argument_space specimen.php block at original line 8: VIOLATION (no pattern matches)
+mixed	M7-fall-through-comment-on-the-final-case	reject	slug	0	1	correct	src/specimen.php:9: every non-empty case MUST have a terminating statement
+mixed	M7-fall-through-comment-on-the-final-case	reject	persistence	8	1	correct	src/specimen.php:9: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+mixed	M7-fall-through-comment-on-the-final-case	reject	return-target	8	0	correct	-
+mixed	M7-fall-through-comment-on-the-final-case	reject	eligibility	0	1	correct	src/specimen.php:10: The final non-empty case MUST end with a break, return, or similar termination statement
+mixed	M7-fall-through-comment-on-the-final-case	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 9: suppressed (clear or reviewed claim comment before the
+mixed	M8-question-comment-is-not-clear	reject	slug	0	1	correct	src/specimen.php:6: non-empty fall-through case MUST have a clear comment; review unrecognized wording in tool
+mixed	M8-question-comment-is-not-clear	reject	persistence	8	0	correct	-
+mixed	M8-question-comment-is-not-clear	reject	return-target	8	0	correct	-
+mixed	M8-question-comment-is-not-clear	reject	eligibility	0	0	FALSE-NEGATIVE	-
+mixed	M8-question-comment-is-not-clear	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 9: VIOLATION (no pattern matches)
+mixed	M9-comment-not-adjacent-to-the-case-boundary	reject	slug	0	0	FALSE-NEGATIVE	-
+mixed	M9-comment-not-adjacent-to-the-case-boundary	reject	persistence	8	1	correct	src/specimen.php:6: a non-empty case must end with a terminating statement (break, continue, return, throw, go
+mixed	M9-comment-not-adjacent-to-the-case-boundary	reject	return-target	8	0	correct	-
+mixed	M9-comment-not-adjacent-to-the-case-boundary	reject	eligibility	0	0	FALSE-NEGATIVE	-
+mixed	M9-comment-not-adjacent-to-the-case-boundary	reject	kit-B	-	8	correct	no_break_comment specimen.php block at original line 9: VIOLATION (no pattern matches)

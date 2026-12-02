@@ -1,0 +1,10 @@
+specimen	expected	baseline_preset	strategy_A_disable_three	strategy_B_differential
+M1-fp-attribute-plus-real-anonymous-class-spacing	reject	ok	FALSE-NEGATIVE	ok
+M2-fp-blank-line-plus-adjacent-argument-spacing	reject	ok	FALSE-NEGATIVE	ok
+M3-clear-comment-plus-missing-comment-in-same-switch	reject	ok	FALSE-NEGATIVE	ok
+M4-fp-attribute-plus-bad-indentation-inside-attribute	reject	ok	ok	ok
+M5-several-false-positives-only	accept	FALSE-POSITIVE	ok	ok
+M6-fp-pattern-with-two-blank-lines	reject	ok	FALSE-NEGATIVE	ok
+M7-fall-through-comment-on-the-final-case	reject	ok	FALSE-NEGATIVE	ok
+M8-question-comment-is-not-clear	reject	ok	FALSE-NEGATIVE	ok
+M9-comment-not-adjacent-to-the-case-boundary	reject	ok	FALSE-NEGATIVE	ok
