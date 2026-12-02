@@ -1,0 +1,34 @@
+case	donor_expected	kit_verdict	codes
+switch ordinary case	accept	accept	-
+switch final terminating case	accept	accept	-
+switch deliberate fall-through	accept	accept	-
+switch clear fall-through wording	accept	accept	-
+switch rejects ambiguous fall-through question	reject	violation	SWITCH_CLAIM_NOT_CLEAR
+switch rejects opposition in a multiline comment	reject	unresolved	SWITCH_CLAIM_CONTRADICTED
+switch rejects opposition separated from affirmative comment by code	reject	accept	-
+switch rejects nested fall-through comment	reject	violation	SWITCH_FALLTHROUGH_UNDOCUMENTED
+switch multiline condition	accept	accept	-
+switch nested blocks	accept	accept	-
+reject wrapped case body	reject	accept	-
+reject final case without termination	reject	violation	SWITCH_FINAL_CASE_UNTERMINATED
+reject undocumented fall-through	reject	violation	SWITCH_FALLTHROUGH_UNDOCUMENTED
+reject malformed multiline condition	reject	violation	SWITCH_CASE_CONDITION_MULTILINE
+reject nested conditional termination	reject	violation	SWITCH_FINAL_CASE_UNTERMINATED
+reject termination followed by statement	reject	unresolved	SWITCH_UNREACHABLE_CODE
+reject nested loop break as case termination	reject	unresolved	SWITCH_TERMINATION_UNDECIDED
+direct final return pass	accept	accept	-
+direct return value pass	accept	accept	-
+direct return call pass	accept	accept	-
+direct throw variable pass	accept	accept	-
+direct throw expression pass	accept	accept	-
+direct break pass	accept	accept	-
+direct break level pass	accept	accept	-
+direct continue pass	accept	accept	-
+direct continue level pass	accept	accept	-
+direct goto pass	accept	accept	-
+direct exit pass	accept	accept	-
+direct exit call pass	accept	accept	-
+single-line ternary case pass	accept	accept	-
+nested ternary case pass	accept	accept	-
+reject conditional throw expression as case termination	reject	violation	SWITCH_FINAL_CASE_UNTERMINATED
+reject coalescing exit expression as case termination	reject	violation	SWITCH_FINAL_CASE_UNTERMINATED

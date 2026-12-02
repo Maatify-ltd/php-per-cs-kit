@@ -2,7 +2,7 @@
 
 ## Package identity and boundaries
 
-`maatify/php-per-cs-kit` is a development-only Composer package that will verify PHP code against PHP-FIG PER Coding Style 3.1 (see the [Roadmap](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1), which records the planned scope and the central decision it implements, and [DEC-001](docs/decisions/DEC-001-initial-repository-bootstrap.md)). It is in the foundation stage: it contains no PHP implementation yet, and it makes no PER-CS conformance claim. It never modifies code it checks, and it is not a general Shell or Markdown parser.
+`maatify/php-per-cs-kit` is a development-only Composer package that will verify PHP code against PHP-FIG PER Coding Style 3.1 (see the [Roadmap](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1), which records the planned scope and the central decision it implements, and [DEC-001](docs/decisions/DEC-001-initial-repository-bootstrap.md)). It is in development: it contains an internal verification core (source inventory, token parsing, exact token comparison, the result model and the strategy A switch/case checker), its tests and static analysis, but no composed command, no public API and no release, and it makes no PER-CS conformance claim. It never modifies code it checks, and it is not a general Shell or Markdown parser.
 
 ## Ways to contribute
 
@@ -35,13 +35,15 @@ Exit status `0` means every CI gate passed. The script never modifies your check
 | Unit tests of the verification core (dependency-free, no `vendor/` needed; a skipped test fails with `PER_CS_KIT_REQUIRE_NO_SKIPS=1`) | `composer test:unit` |
 | PHPStan level max over `src/` and `tests/` and the unit suite, against the resolved dependencies of each lane (disposable workspace) | `composer verify:lane -- highest` and `composer verify:lane -- lowest` |
 | Own-source report controls | `composer test:own-source-report` |
+| The real test runner ignores inherited source and test selection overrides | `composer test:runner-integrity` |
+| Mutation controls for the switch checker (each mutant must fail the full suite of a disposable copy by an assertion) | `composer test:mutation` |
 | Raw base-tool check of this repository's own PHP in an isolated tool root (not full PER-CS conformance; PHP 8.4 and 8.5 only, on 8.6 it is unqualified and `verify-local` ends as a reduced run, DEC-005) | `composer verify:lane -- highest tools/php-cs-fixer` |
 | Same raw check followed by the explicit incompleteness verdict (exits `3` by design while coverage is incomplete, see the [obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md)) | `composer verify:own-style` |
 | Manifest validity | `composer validate --strict` |
 | Dependency policy before resolution | `composer verify:policy` |
 | Dependency lanes: resolve, real platform requirements and audit, in a disposable workspace | `composer verify:lane -- highest` (latest compatible on the actual PHP platform) and `composer verify:lane -- lowest` (lowest bounds on the declared minimum platform 8.4.0) |
 
-There is no test suite or source code yet, so there are no unit or integration requirements at this stage. The first PHP source introduces its test, static-analysis and style requirements together with the standards that govern them.
+The repository has a dependency-free unit suite and static analysis for its own PHP (`composer test:unit`, PHPStan level max in the dependency lanes, the raw base-tool check and the mutation controls `composer test:mutation`). There are no integration or end-to-end suites yet because no composed command exists. New PHP carries its tests together with the standards that govern them, and every mutation control must keep killing its mutant.
 
 ## Pull request expectations
 

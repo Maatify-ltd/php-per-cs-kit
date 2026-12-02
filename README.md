@@ -26,7 +26,7 @@ A development-only verification kit for PHP-FIG PER Coding Style 3.1, under cons
 
 ## Status
 
-This repository is in development. It contains the internal verification core (source inventory, token parsing and exact token comparison, and the result model), its tests and static analysis, but no command, no installable package, and no release. Nothing here is published to a package registry. The remaining obligations are tracked in the [Phase 4 obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md).
+This repository is in development. It contains the internal verification core (source inventory, token parsing and exact token comparison, the result model and the strategy A switch/case checker), its tests and static analysis, but no command, no installable package, and no release. Nothing here is published to a package registry. The remaining obligations are tracked in the [Phase 4 obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md).
 
 The planned kit is a development-only Composer package that checks PHP source against [PER Coding Style 3.1](https://www.php-fig.org/per/coding-style/) with one composed, non-mutating command for local and CI use. The scope, phases, and open decisions are tracked in [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1).
 
