@@ -2,12 +2,12 @@
 
 - **Decision ID:** `DEC-003`
 - **Title:** Phase 1 ownership statement and deferral of reviewer designation
-- **Status:** `ACTIVE`
+- **Status:** `SUPERSEDED`
 - **Date:** `2026-12-01`
 - **Decision Authority:** The Project Owner [recorded these decisions](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7294208347) on 2026-12-01 in response to the independent review of Phase 1. This record becomes effective when its pull request is merged with the Owner's explicit authorization.
 - **Scope / Concern:** Who holds the rights to the package, the relation between the standards freeze and the kit's release gate, and when the independent reviewers required for release verification are designated.
 - **Supersedes:** —
-- **Superseded By:** —
+- **Superseded By:** [`DEC-007`](./DEC-007-standards-upgrade-to-14505ab.md)
 - **Canonical Contract / Current Owner:** This record. Release verification is owned by the pinned [CI Workflow Standard §2.5 and §2.6](../php-engineering-standards/standards/packages/CI_WORKFLOW_STANDARD.md).
 
 ## Context
