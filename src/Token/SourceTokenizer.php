@@ -15,6 +15,10 @@ use Maatify\PerCsKit\Source\SourceFile;
  * parse, whether it is invalid or uses syntax newer than the running version, is never accepted and never guessed:
  * it yields an Error diagnostic that names the running version, so a host older than the source syntax fails
  * explicitly instead of passing in silence.
+ *
+ * Limit: TOKEN_PARSE is the engine's grammar parse, not a compilation. It accepts some sources that fail to
+ * compile (`break;` outside a loop, a duplicate parameter name), so a successful parse is not proof that the source
+ * is valid PHP. The composed boundary must add real syntax validation (required check `php-syntax-validation`).
  */
 final class SourceTokenizer
 {
@@ -52,6 +56,6 @@ final class SourceTokenizer
             ));
         }
 
-        return ParseOutcome::parsed(new ParsedSource($path, $tokens));
+        return ParseOutcome::parsed(new ParsedSource($path, array_values($tokens)));
     }
 }

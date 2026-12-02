@@ -57,12 +57,15 @@ step 'Whitespace'; bash scripts/check-whitespace.sh
 step 'Gate controls'; bash scripts/tests/test-verification-gates.sh
 step 'Local script controls'; bash scripts/tests/test-local-scripts.sh
 step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
-step 'PHP lint (source and tests)'; find src tests -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
-step 'Unit tests'; php tests/run.php
+step 'PHP lint (source and tests)'; find src tests scripts -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
+step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
+step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
 step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
-step 'Dependency lane (resolve, platform requirements, audit)'
+step 'Dependency lane (resolve, platform requirements, audit, PHPStan max, unit tests)'
 bash scripts/verify-dependency-lane.sh "$( ((lowest)) && echo lowest || echo highest)"
+step 'Own-source raw base-tool check (isolated tool root; not full PER-CS conformance)'
+bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
 
 if ((lint)); then
   printf '\nAll CI gates passed locally on PHP %s (%s dependencies).\n' "$minor" "$( ((lowest)) && echo lowest || echo highest)"

@@ -14,13 +14,14 @@ use Maatify\PerCsKit\Report\Diagnostic;
 final readonly class InventoryResult
 {
     /**
-     * @param list<SourceFile> $files Captured PHP files in bytewise path order.
-     * @param list<Diagnostic> $diagnostics Refusals; any entry means the inventory is not complete.
+     * @param list<SourceFile> $files Captured PHP files in bytewise order of their complete relative path.
+     * @param list<string> $ignored Relative paths of regular files that are not PHP source and were not examined.
+     * @param list<Diagnostic> $diagnostics Refusals and the empty-inventory finding; any entry means the inventory is not complete.
      */
-    public function __construct(public array $files, public array $diagnostics) {}
+    public function __construct(public array $files, public array $ignored, public array $diagnostics) {}
 
     /**
-     * Tells whether every entry under the root was captured or deliberately out of scope, with no refusal.
+     * Tells whether the inventory holds at least one PHP file and no refusal. Ignored non-PHP files do not affect it.
      */
     public function isComplete(): bool
     {

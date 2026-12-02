@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\Report;
 
 /**
- * Immutable, deterministic result of a verification run.
+ * Immutable, deterministic compliance verdict of a verification run.
  *
- * A report is compliant only when it holds no diagnostic and every required check has actually run. Required checks
- * that did not run turn an otherwise clean report into {@see Outcome::Unresolved} with an explicit
- * `INCOMPLETE_VERIFICATION` diagnostic, so a partial verification can never be reported as compliant.
+ * The set of required checks is the canonical {@see RequiredChecks::all()} and cannot be replaced by the caller. A
+ * run is compliant only when it holds no diagnostic and every required check has been executed. A check that is
+ * required but not yet implemented can never be reported as executed, so while any required check is missing the
+ * verdict is {@see Outcome::Unresolved} with an explicit `INCOMPLETE_VERIFICATION` diagnostic. Partial aggregation
+ * without a verdict is {@see DiagnosticList}.
  */
 final readonly class VerificationReport
 {
@@ -19,35 +21,47 @@ final readonly class VerificationReport
     private array $diagnostics;
 
     /**
-     * @param list<Diagnostic> $diagnostics Findings of the executed checks, in any order.
-     * @param list<string> $executedChecks Identifiers of the checks that ran to completion.
-     * @param list<string> $requiredChecks Identifiers of every check the run must execute to be complete.
+     * @var list<string> Identifiers of the required checks that did not run, in canonical order.
      */
-    public function __construct(array $diagnostics, private array $executedChecks, private array $requiredChecks)
+    private array $missing;
+
+    /**
+     * @param list<Diagnostic> $diagnostics Findings of the executed checks, in any order.
+     * @param list<string> $executedChecks Identifiers of the checks that ran to completion; each must be implemented.
+     *
+     * @throws \InvalidArgumentException When an identifier is unknown or names a required check that is not implemented.
+     */
+    public function __construct(array $diagnostics, array $executedChecks)
     {
+        $implemented = RequiredChecks::implemented();
+        foreach ($executedChecks as $check) {
+            if (!in_array($check, $implemented, true)) {
+                throw new \InvalidArgumentException(sprintf('"%s" is not an implemented required check and cannot be reported as executed.', $check));
+            }
+        }
+
+        $this->missing = array_values(array_diff(RequiredChecks::all(), $executedChecks));
         $all = $diagnostics;
-        $missing = $this->missingChecks();
-        if ($missing !== []) {
+        if ($this->missing !== []) {
             $all[] = new Diagnostic(
                 Outcome::Unresolved,
                 'INCOMPLETE_VERIFICATION',
                 '',
                 0,
-                'Required checks did not run: ' . implode(', ', $missing) . '.',
+                'Required checks did not run: ' . implode(', ', $this->missing) . '.',
             );
         }
-        usort($all, Diagnostic::compare(...));
-        $this->diagnostics = $all;
+        $this->diagnostics = (new DiagnosticList($all))->sorted();
     }
 
     /**
-     * Returns the required check identifiers that were not executed, in the required order.
+     * Returns the required check identifiers that were not executed, in canonical order.
      *
      * @return list<string>
      */
     public function missingChecks(): array
     {
-        return array_values(array_diff($this->requiredChecks, $this->executedChecks));
+        return $this->missing;
     }
 
     /**
@@ -61,18 +75,11 @@ final readonly class VerificationReport
     }
 
     /**
-     * Returns the worst outcome among the diagnostics, or Accepted when there are none.
+     * Returns the verdict: the worst severity among the diagnostics, or Accepted only when there are none.
      */
     public function outcome(): Outcome
     {
-        $worst = Outcome::Accepted;
-        foreach ($this->diagnostics as $diagnostic) {
-            if ($diagnostic->outcome->rank() > $worst->rank()) {
-                $worst = $diagnostic->outcome;
-            }
-        }
-
-        return $worst;
+        return (new DiagnosticList($this->diagnostics))->worst() ?? Outcome::Accepted;
     }
 
     /**

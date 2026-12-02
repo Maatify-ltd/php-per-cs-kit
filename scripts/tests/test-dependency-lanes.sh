@@ -22,7 +22,7 @@ specimen() { # specimen <name> <abandoned for 2.0.0: true|false>
   jq -n '{name: "vendor/probe", version: "1.0.0", require: {php: ">=8.4"}}' > "$dir/pkgs/a/composer.json"
   jq -n --argjson abandoned "$2" '{name: "vendor/probe", version: "2.0.0", require: {php: ">=8.5"}, abandoned: $abandoned}' > "$dir/pkgs/b/composer.json"
   jq '.repositories = [{"type": "path", "url": "pkgs/*", "options": {"symlink": false}}, {"packagist.org": false}]
-      | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
+      | del(.["require-dev"], .autoload) | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
   echo "$dir"
 }
 lane() { bash "$1/scripts/verify-dependency-lane.sh" "$2" >"$1.$2.out" 2>&1; }
@@ -80,5 +80,27 @@ jq --arg v "$workspace/escape3/bin" '.config["bin-dir"] = $v' "$d/composer.json"
 status=0; lane "$d" lowest || status=$?
 if [[ "$status" != 0 && -z "$(ls -A "$workspace/escape3")" ]] && grep -q 'outside the workspace' "$d.lowest.out"; then ok 'a bin-dir outside the workspace in composer.json is refused before resolution'
 else bad "a manifest bin-dir was not refused (status $status)"; cat "$d.lowest.out" >&2; fi
+
+# Lane checks (hooks): a repository-owned hook runs inside the disposable workspace against the RESOLVED vendor/, receives
+# the workspace, the repository root and the lane, and its failure fails the lane.
+d="$(specimen hook-pass false)"; mkdir -p "$d/scripts/lane-checks"
+cat > "$d/scripts/lane-checks/root.sh" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -f "$1/vendor/autoload.php" && -f "$1/composer.lock" && "$3" =~ ^(highest|lowest)$ && -f "$2/composer.json" ]] || exit 1
+[[ "$1" != "$2" ]] || exit 1
+echo "hook saw resolved vendor in $3 lane"
+HOOK
+if lane "$d" highest && grep -q 'hook saw resolved vendor in highest lane' "$d.highest.out"; then ok 'a lane hook runs in the workspace against the resolved vendor/ and gets the lane'
+else bad 'the lane hook did not run against the resolved vendor/'; cat "$d.highest.out" >&2; fi
+d="$(specimen hook-fail false)"; mkdir -p "$d/scripts/lane-checks"
+printf '#!/usr/bin/env bash\necho hook-failed >&2\nexit 1\n' > "$d/scripts/lane-checks/root.sh"
+status=0; lane "$d" lowest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'hook-failed' "$d.lowest.out"; then ok 'a failing lane hook fails the lane'
+else bad "a failing lane hook did not fail the lane (status $status)"; cat "$d.lowest.out" >&2; fi
+for manifest in ../escape /abs/path a/../b missing-dir; do
+  status=0; bash "$d/scripts/verify-dependency-lane.sh" highest "$manifest" >"$d.manifest.out" 2>&1 || status=$?
+  [[ "$status" == 2 ]] && ok "the manifest directory '$manifest' is refused" || bad "the manifest directory '$manifest' was not refused (status $status)"
+done
 
 exit "$failed"

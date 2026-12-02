@@ -27,11 +27,46 @@ abstract class TestCase
     }
 
     /**
+     * Fails when the value is null; afterwards static analysis knows it is not null.
+     *
+     * @phpstan-assert !null $actual
+     */
+    protected function assertNotNull(mixed $actual, string $message = ''): void
+    {
+        if ($actual === null) {
+            throw new AssertionFailed(($message === '' ? '' : $message . ': ') . 'Expected a value, got null.');
+        }
+    }
+
+    /**
      * Fails unless the value is true.
      */
     protected function assertTrue(bool $actual, string $message = ''): void
     {
         $this->assertSame(true, $actual, $message);
+    }
+
+    /**
+     * Ends the test as skipped with an explicit reason; the runner reports it and, in a qualification environment, fails on it.
+     *
+     * @throws SkippedTest Always.
+     */
+    protected function markSkipped(string $reason): never
+    {
+        throw new SkippedTest($reason);
+    }
+
+    /**
+     * Skips the test explicitly unless the process runs as an unprivileged user (permission controls need that).
+     */
+    protected function requireNonRoot(): void
+    {
+        if (!function_exists('posix_geteuid')) {
+            $this->markSkipped('the posix extension is not available');
+        }
+        if (posix_geteuid() === 0) {
+            $this->markSkipped('permission controls cannot run as root');
+        }
     }
 
     /**

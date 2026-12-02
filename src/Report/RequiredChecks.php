@@ -7,7 +7,7 @@ namespace Maatify\PerCsKit\Report;
 /**
  * Identifiers of the checks a complete PER-CS 3.1 verification must run, and which of them exist yet.
  *
- * The list is the single place that states what "complete" means for the composed command. A check that is required
+ * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A check that is required
  * but not implemented keeps every report incomplete, so no run can end as compliant before the check set is whole.
  * See docs/implementation/PHASE4_OBLIGATION_LEDGER.md for the obligation behind each identifier.
  */
@@ -32,6 +32,19 @@ final class RequiredChecks
     public const string SUPPLEMENTAL_BASELINE_GAPS = 'supplemental-baseline-gaps';
 
     /**
+     * Every remaining rule of the unmodified `@PER-CS3x0` base preset, run through the composed command so that the
+     * rules this kit does not override still count toward the verdict (planned P4-03 and P4-04).
+     */
+    public const string BASE_PRESET_LANE = 'base-preset-lane';
+
+    /**
+     * Real PHP syntax and compile validation of every source at the composed boundary. TOKEN_PARSE is only the
+     * engine's grammar parse: it accepts sources that fail compilation (`break;` outside a loop, a duplicate
+     * parameter), so it cannot stand in for this check (planned P4-04).
+     */
+    public const string PHP_SYNTAX_VALIDATION = 'php-syntax-validation';
+
+    /**
      * Returns every check identifier a complete verification requires, in a fixed order.
      *
      * @return list<string>
@@ -45,6 +58,8 @@ final class RequiredChecks
             self::CLASS_DEFINITION_LANE,
             self::METHOD_ARGUMENT_SPACE_LANE,
             self::SUPPLEMENTAL_BASELINE_GAPS,
+            self::BASE_PRESET_LANE,
+            self::PHP_SYNTAX_VALIDATION,
         ];
     }
 

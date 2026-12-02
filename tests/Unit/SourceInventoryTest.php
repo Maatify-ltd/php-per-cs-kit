@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\PerCsKit\Tests\Unit;
 
+use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Source\SourceInventory;
 use Maatify\PerCsKit\Tests\TestCase;
 
@@ -21,12 +22,13 @@ final class SourceInventoryTest extends TestCase
         file_put_contents("$root/sub/deeper/z.php", '<?php // z');
         file_put_contents("$root/sub/a.php", '<?php // a');
         file_put_contents("$root/readme.txt", 'ignored');
-        file_put_contents("$root/upper.PHP", 'ignored: only the lower-case suffix is in scope');
+        file_put_contents("$root/upper.PHP", '<?php // suffix compared without regard to case');
 
         $result = SourceInventory::collect($root);
         $this->assertTrue($result->isComplete());
-        $this->assertSame(['Zeta.php', 'beta.php', 'sub/a.php', 'sub/deeper/z.php'], array_map(static fn($f) => $f->path, $result->files));
+        $this->assertSame(['Zeta.php', 'beta.php', 'sub/a.php', 'sub/deeper/z.php', 'upper.PHP'], array_map(static fn($f) => $f->path, $result->files));
         $this->assertSame("<?php\r\n// crlf\r\n", $result->files[1]->contents);
+        $this->assertSame(['readme.txt'], $result->ignored);
     }
 
     public function testRepeatedRunsAreIdenticalAndTheTreeIsNotModified(): void
@@ -78,7 +80,7 @@ final class SourceInventoryTest extends TestCase
     public function testSpecialFileIsRefused(): void
     {
         if (!function_exists('posix_mkfifo')) {
-            return;
+            $this->markSkipped('posix_mkfifo is not available');
         }
         $root = $this->temporaryDirectory();
         posix_mkfifo("$root/pipe.php", 0600);
@@ -117,9 +119,7 @@ final class SourceInventoryTest extends TestCase
 
     public function testUnlistableDirectoryIsRefusedNotSkipped(): void
     {
-        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-            return;
-        }
+        $this->requireNonRoot();
         $root = $this->temporaryDirectory();
         mkdir("$root/locked");
         file_put_contents("$root/locked/hidden.php", '<?php');
@@ -142,6 +142,103 @@ final class SourceInventoryTest extends TestCase
         $this->assertSame(['odd.php/inner.php'], array_map(static fn($f) => $f->path, $result->files));
     }
 
+    public function testRootAliasesOfASymbolicLinkAreRefused(): void
+    {
+        $base = $this->temporaryDirectory();
+        mkdir("$base/real");
+        file_put_contents("$base/real/a.php", '<?php // target');
+        symlink("$base/real", "$base/link");
+        foreach (['link', 'link/', 'link//', 'link/.', 'link/./', './link/', 'link/./.'] as $alias) {
+            $result = SourceInventory::collect("$base/$alias");
+            $this->assertSame([], $result->files, "alias $alias must not enter the link target");
+            $this->assertSame('ROOT_SYMLINK', $result->diagnostics[0]->code, "alias $alias");
+        }
+    }
+
+    public function testUnsupportedRootFormsAreRefused(): void
+    {
+        $base = $this->temporaryDirectory();
+        mkdir("$base/real");
+        foreach (['', "$base/real/../real", 'phar://x.phar', 'file://' . $base, "$base/re\0al"] as $root) {
+            $result = SourceInventory::collect($root);
+            $this->assertSame([], $result->files);
+            $this->assertSame('ROOT_PATH_REFUSED', $result->diagnostics[0]->code, 'root ' . json_encode($root));
+        }
+    }
+
+    public function testGlobalBytewiseOrderNotDepthFirstNameOrder(): void
+    {
+        // Bytewise, "a.php" < "a/a.php" because "." (0x2E) sorts before "/" (0x2F). Depth-first name order visits "a" first.
+        $root = $this->temporaryDirectory();
+        mkdir("$root/a");
+        file_put_contents("$root/a.php", '<?php // top');
+        file_put_contents("$root/a/a.php", '<?php // nested');
+        file_put_contents("$root/a-b.php", '<?php // dash');
+        $paths = array_map(static fn($f) => $f->path, SourceInventory::collect($root)->files);
+        $this->assertSame(['a-b.php', 'a.php', 'a/a.php'], $paths);
+    }
+
+    public function testEmptyInventoryIsNeverACleanPass(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/readme.txt", 'not php');
+        $result = SourceInventory::collect($root);
+        $this->assertSame([], $result->files);
+        $this->assertSame('EMPTY_INVENTORY', $result->diagnostics[0]->code);
+        $this->assertSame(Outcome::Unresolved, $result->diagnostics[0]->outcome);
+        $this->assertTrue(!$result->isComplete());
+    }
+
+    public function testNonPhpFilesAreListedAsIgnoredNotSilentlyDropped(): void
+    {
+        $root = $this->temporaryDirectory();
+        mkdir("$root/sub");
+        file_put_contents("$root/a.php", '<?php');
+        file_put_contents("$root/sub/notes.txt", 'x');
+        file_put_contents("$root/sub/page.phtml", '<?php');
+        $result = SourceInventory::collect($root);
+        $this->assertSame(['sub/notes.txt', 'sub/page.phtml'], $result->ignored);
+    }
+
+    public function testSuffixSelectionIsCaseInsensitive(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/Upper.PHP", '<?php // upper');
+        file_put_contents("$root/mixed.PhP", '<?php // mixed');
+        $result = SourceInventory::collect($root);
+        $this->assertSame(['Upper.PHP', 'mixed.PhP'], array_map(static fn($f) => $f->path, $result->files));
+        $this->assertSame([], $result->ignored);
+    }
+
+    public function testUnreadableFileIsRefusedNotSkipped(): void
+    {
+        $this->requireNonRoot();
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/locked.php", '<?php');
+        chmod("$root/locked.php", 0000);
+        try {
+            $result = SourceInventory::collect($root);
+        } finally {
+            chmod("$root/locked.php", 0600);
+        }
+        $this->assertSame('UNREADABLE_FILE', $result->diagnostics[0]->code);
+        $this->assertSame('locked.php', $result->diagnostics[0]->path);
+    }
+
+    public function testExcessiveDepthIsRefused(): void
+    {
+        $root = $this->temporaryDirectory();
+        $path = $root;
+        for ($level = 0; $level <= SourceInventory::MAX_DEPTH + 1; $level++) {
+            $path .= '/d';
+        }
+        mkdir($path, 0777, true);
+        file_put_contents("$path/deep.php", '<?php');
+        $result = SourceInventory::collect($root);
+        $this->assertTrue(in_array('DEPTH_EXCEEDED', array_map(static fn($d) => $d->code, $result->diagnostics), true));
+        $this->assertSame([], $result->files);
+    }
+
     /**
      * Fingerprints a tree by relative path, type, permissions and content hash.
      */
@@ -150,7 +247,10 @@ final class SourceInventoryTest extends TestCase
         $entries = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $item) {
-            $entries[] = $item->getPathname() . ':' . $item->getType() . ':' . decoct($item->getPerms()) . ':' . ($item->isFile() ? sha1_file($item->getPathname()) : '');
+            if (!$item instanceof \SplFileInfo) {
+                continue;
+            }
+            $entries[] = $item->getPathname() . ':' . $item->getType() . ':' . decoct($item->getPerms()) . ':' . ($item->isFile() ? (string) sha1_file($item->getPathname()) : '');
         }
         sort($entries);
 

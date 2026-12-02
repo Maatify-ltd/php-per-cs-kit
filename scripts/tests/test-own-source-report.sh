@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Controls for scripts/report-own-source-constructs.php: it must find every construct whose obligation the raw preset
+# cannot verify, must not count strings or comments that only mention one, and must refuse an empty input.
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/per-cs-kit-report.XXXXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+failed=0
+ok() { echo "PASS: $1"; }
+bad() { echo "FAIL: $1" >&2; failed=1; }
+report() { php "$root/scripts/report-own-source-constructs.php" "$1" >"$work/out" 2>&1; }
+
+mkdir -p "$work/clean/src" "$work/clean/tests" "$work/clean/scripts"
+printf '<?php\n// switch #[x] |> yield from new class\n$s = "switch |> #[x] yield from new class";\n' > "$work/clean/src/a.php"
+status=0; report "$work/clean" || status=$?
+[[ "$status" == 0 ]] && ok 'strings and comments that only mention constructs are not counted' || { bad 'a mention in a string or comment was counted'; cat "$work/out" >&2; }
+
+constructs=('switch (1) { case 1: break; }' '$o = new class {};' '#[A] function f() {}' 'function g() { yield from []; }')
+if php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);'; then
+  constructs+=('$r = "a" |> trim(...);')
+else
+  echo 'SKIP: the pipe operator cannot be parsed on this PHP (needs 8.5); the report refuses such a source instead (checked below)'
+fi
+for construct in "${constructs[@]}"; do
+  mkdir -p "$work/hit/src" "$work/hit/tests" "$work/hit/scripts"
+  printf '<?php\n%s\n' "$construct" > "$work/hit/src/a.php"
+  status=0; report "$work/hit" || status=$?
+  [[ "$status" == 1 ]] && grep -q '^FOUND src/a.php:2 ' "$work/out" && ok "found: $construct" || { bad "not found: $construct (status $status)"; cat "$work/out" >&2; }
+done
+
+printf '<?php\n$x = ;\n' > "$work/clean/src/broken.php"
+status=0; report "$work/clean" || status=$?
+[[ "$status" == 2 ]] && ok 'a source the running PHP cannot parse is refused, never reported as clean' || bad "an unparsable source exited $status"
+rm "$work/clean/src/broken.php"
+
+mkdir -p "$work/empty/src" "$work/empty/tests" "$work/empty/scripts"
+status=0; report "$work/empty" || status=$?
+[[ "$status" == 2 ]] && ok 'an input without PHP files is refused, not reported as clean' || bad "an empty input exited $status"
+status=0; php "$root/scripts/report-own-source-constructs.php" "$work/missing" >/dev/null 2>&1 || status=$?
+[[ "$status" == 2 ]] && ok 'a missing root is refused' || bad "a missing root exited $status"
+exit "$failed"

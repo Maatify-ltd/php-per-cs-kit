@@ -40,11 +40,17 @@ final readonly class Diagnostic
     }
 
     /**
-     * Compares two diagnostics for the report order: path (bytewise), line, code, then message (bytewise).
+     * Compares two diagnostics in a total order: path, line, code, severity rank, then message.
+     *
+     * Strings are compared bytewise with strcmp, never with the spaceship operator, which would compare numeric
+     * strings such as "10" and "9" as numbers. Two diagnostics that compare equal are identical in every field.
      */
     public static function compare(self $left, self $right): int
     {
-        return [$left->path, $left->line, $left->code, $left->message]
-            <=> [$right->path, $right->line, $right->code, $right->message];
+        return strcmp($left->path, $right->path)
+            ?: $left->line <=> $right->line
+            ?: strcmp($left->code, $right->code)
+            ?: $left->outcome->rank() <=> $right->outcome->rank()
+            ?: strcmp($left->message, $right->message);
     }
 }

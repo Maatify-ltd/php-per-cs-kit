@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Lane checks for the isolated base-tool root tools/php-cs-fixer, run inside the disposable workspace after the exact
+# dependency policy, platform check and audit passed for that root. It runs the RAW upstream preset @PER-CS3x0 in
+# check mode (nothing is written) over this repository's own PHP and reports the constructs whose obligations the raw
+# preset cannot verify. A clean result here is NOT PER-CS 3.1 conformance: see docs/implementation/PHASE4_OBLIGATION_LEDGER.md.
+# Arguments: <workspace> <repository root> <lane>
+workspace="${1:?workspace}" root="${2:?repository root}" lane="${3:?lane}"
+tool_version=3.95.32
+cd "$root"
+
+fingerprint() { find src tests scripts -type f \( -name '*.php' -o -name '*.sh' \) -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256; }
+before="$(fingerprint)"
+
+installed="$(php "$workspace/vendor/bin/php-cs-fixer" --version --no-ansi 2>/dev/null | head -n1)"
+case "$installed" in
+  *"PHP CS Fixer $tool_version "*) printf 'Tool: %s (%s lane)\n' "$installed" "$lane" ;;
+  *) echo "FAIL: unexpected base tool version: $installed" >&2; exit 1 ;;
+esac
+
+echo 'Raw @PER-CS3x0 check over src/, tests/ and scripts/*.php (check mode, nothing is written)'
+status=0
+PER_CS_KIT_ROOT="$root" php "$workspace/vendor/bin/php-cs-fixer" check --config="$root/scripts/php-cs-fixer-own.php" \
+  --using-cache=no --diff --no-interaction --no-ansi --show-progress=none || status=$?
+[[ "$before" == "$(fingerprint)" ]] || { echo 'FAIL: the check modified the checkout' >&2; exit 1; }
+if [[ "$status" != 0 ]]; then
+  echo "FAIL: the raw preset exited with status $status: a real violation or one of the three known false positives of the preset. No composed classification exists yet, so this fails closed." >&2
+  exit 1
+fi
+echo 'PASS: raw @PER-CS3x0 reports no difference (this is not full PER-CS 3.1 conformance)'
+
+echo 'Token-based report of the constructs whose obligations the raw preset cannot verify'
+php "$root/scripts/report-own-source-constructs.php" "$root"

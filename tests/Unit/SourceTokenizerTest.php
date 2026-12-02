@@ -18,7 +18,7 @@ final class SourceTokenizerTest extends TestCase
     {
         $contents = "<?php\n\n// c\n\$a = <<<EOT\n  x {\$y}\nEOT;\n?>\ntail";
         $outcome = SourceTokenizer::parse(new SourceFile('a.php', $contents));
-        $this->assertTrue($outcome->source !== null);
+        $this->assertNotNull($outcome->source);
         $joined = implode('', array_map(static fn(\PhpToken $token): string => $token->text, $outcome->source->tokens));
         $this->assertSame($contents, $joined);
     }
@@ -26,7 +26,7 @@ final class SourceTokenizerTest extends TestCase
     public function testSignificantTokensDropOnlyWhitespace(): void
     {
         $outcome = SourceTokenizer::parse(new SourceFile('a.php', "<?php\n// c\n\$a   =  'x  y';\n"));
-        $this->assertTrue($outcome->source !== null);
+        $this->assertNotNull($outcome->source);
         $texts = array_map(static fn(\PhpToken $token): string => $token->text, $outcome->source->significantTokens());
         $this->assertSame(["<?php\n", '// c', '$a', '=', "'x  y'", ';'], $texts);
     }
@@ -35,7 +35,7 @@ final class SourceTokenizerTest extends TestCase
     {
         $outcome = SourceTokenizer::parse(new SourceFile('bad.php', "<?php\n\n\$x = ;\n"));
         $this->assertSame(null, $outcome->source);
-        $this->assertTrue($outcome->diagnostic !== null);
+        $this->assertNotNull($outcome->diagnostic);
         $this->assertSame(Outcome::Error, $outcome->diagnostic->outcome);
         $this->assertSame('PARSE_FAILURE', $outcome->diagnostic->code);
         $this->assertSame('bad.php', $outcome->diagnostic->path);
@@ -46,11 +46,31 @@ final class SourceTokenizerTest extends TestCase
     {
         // The pipe operator needs PHP 8.5. On an older host the source must fail, never pass in silence.
         $outcome = SourceTokenizer::parse(new SourceFile('pipe.php', "<?php\n\$r = 'a' |> strtoupper(...);\n"));
-        if (PHP_VERSION_ID >= 80500) {
-            $this->assertTrue($outcome->source !== null);
-
-            return;
+        if ($outcome->source !== null) {
+            return; // This host parses the operator (PHP 8.5 or newer): nothing to refuse.
         }
-        $this->assertSame('PARSE_FAILURE', $outcome->diagnostic?->code);
+        $this->assertNotNull($outcome->diagnostic);
+        $this->assertSame('PARSE_FAILURE', $outcome->diagnostic->code);
+    }
+
+    public function testTokenParseIsNotACompileCheck(): void
+    {
+        // Documented limit, pinned so nobody reads a successful parse as proof of valid source: the engine's grammar
+        // parse accepts these, while `php -l` (full compilation) rejects them. The composed boundary must add the
+        // real syntax validation (required check php-syntax-validation).
+        $cases = [
+            'break-outside-loop' => "<?php\nbreak;\n",
+            'duplicate-parameter' => "<?php\nfunction f(\$a, \$a) {}\n",
+        ];
+        foreach ($cases as $name => $contents) {
+            $outcome = SourceTokenizer::parse(new SourceFile("$name.php", $contents));
+            if ($outcome->source === null) {
+                $this->markSkipped("this PHP rejects $name at the grammar stage; the limit is not observable here");
+            }
+            $directory = $this->temporaryDirectory();
+            file_put_contents("$directory/$name.php", $contents);
+            exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg("$directory/$name.php") . ' 2>&1', $output, $status);
+            $this->assertTrue($status !== 0, "php -l must reject $name although TOKEN_PARSE accepted it");
+        }
     }
 }

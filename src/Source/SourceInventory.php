@@ -10,12 +10,28 @@ use Maatify\PerCsKit\Report\Outcome;
 /**
  * Deterministic, read-only traversal that captures every PHP source file below one root directory.
  *
- * Files are captured when their name ends with the lower-case `.php` suffix; every other regular file is out of
- * scope and ignored. Anything that cannot be read exactly is refused with an Error diagnostic instead of being
- * skipped: a symbolic link, a special file, an entry name with a control character that breaks line-oriented
- * reports, a directory that cannot be listed, a file that cannot be read, a file over the size bound, a file with a
- * NUL byte, and a tree deeper than the depth bound. The traversal never writes, never follows a symbolic link and
- * orders entries bytewise, so the same tree always yields the same files and diagnostics in the same order.
+ * Source selection: a regular file is PHP source when its name ends with the suffix `.php`, compared without regard
+ * to case. Every other regular file is not examined, and its path is listed in {@see InventoryResult::$ignored} so
+ * that nothing leaves the inventory unseen. An inventory that captures no PHP file and has no refusal is reported
+ * as `EMPTY_INVENTORY` (Unresolved), never as a clean pass.
+ *
+ * Refusals: anything that cannot be read exactly is refused with an Error diagnostic instead of being skipped: a
+ * symbolic link, a special file, an entry name with a control character that breaks line-oriented reports, a
+ * directory that cannot be listed, a file that cannot be read, a file over the size bound, a file with a NUL byte,
+ * and a tree deeper than the depth bound.
+ *
+ * Root policy (lexical): the root is normalised by dropping empty and `.` segments, so `link`, `link/`, `link//`
+ * and `link/.` name the same entry and are all checked as a symbolic link. A `..` segment, an empty path, a NUL
+ * byte and a stream-wrapper form such as `phar://` or `file://` are refused as `ROOT_PATH_REFUSED`. Symbolic links
+ * in the directories above the root are the caller's choice and are not refused; only the root entry itself and
+ * everything below it are subject to the never-follow rule.
+ *
+ * Boundary: the tree is assumed stable while it is read. A change that is detectable here (a file whose size
+ * differs from the bytes read) is refused; no further race hardening is attempted.
+ *
+ * The traversal never writes and never follows a symbolic link. Files are ordered by their complete relative path
+ * compared bytewise, not by directory traversal order, so the same tree always yields the same files and
+ * diagnostics in the same order.
  */
 final class SourceInventory
 {
@@ -40,26 +56,63 @@ final class SourceInventory
     public static function collect(string $root, int $maxFileBytes = self::DEFAULT_MAX_FILE_BYTES): InventoryResult
     {
         $files = [];
+        $ignored = [];
         $diagnostics = [];
 
-        if (is_link($root)) {
+        $normalized = self::normalizeRoot($root);
+        if ($normalized === null) {
+            $diagnostics[] = self::refusal('ROOT_PATH_REFUSED', '', 'The source root is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
+        } elseif (is_link($normalized)) {
             $diagnostics[] = self::refusal('ROOT_SYMLINK', '', 'The source root is a symbolic link.');
-        } elseif (!is_dir($root)) {
+        } elseif (!is_dir($normalized)) {
             $diagnostics[] = self::refusal('ROOT_NOT_DIRECTORY', '', 'The source root is not a directory.');
         } else {
-            self::walk(rtrim($root, '/'), '', 0, $maxFileBytes, $files, $diagnostics);
+            self::walk($normalized, '', 0, $maxFileBytes, $files, $ignored, $diagnostics);
+            if ($files === [] && $diagnostics === []) {
+                $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'EMPTY_INVENTORY', '', 0, 'The root contains no PHP source file, so nothing was examined.');
+            }
         }
 
-        return new InventoryResult($files, $diagnostics);
+        usort($files, static fn(SourceFile $left, SourceFile $right): int => strcmp($left->path, $right->path));
+        sort($ignored, SORT_STRING);
+        usort($diagnostics, Diagnostic::compare(...));
+
+        return new InventoryResult($files, $ignored, $diagnostics);
+    }
+
+    /**
+     * Normalises the root lexically without resolving any symbolic link, or returns null when the form is refused.
+     */
+    private static function normalizeRoot(string $root): ?string
+    {
+        if ($root === '' || str_contains($root, "\0") || preg_match('#\A[A-Za-z][A-Za-z0-9+.\-]*://#', $root) === 1) {
+            return null;
+        }
+        $segments = [];
+        foreach (explode('/', $root) as $segment) {
+            if ($segment === '..') {
+                return null;
+            }
+            if ($segment !== '' && $segment !== '.') {
+                $segments[] = $segment;
+            }
+        }
+        $joined = implode('/', $segments);
+        if (str_starts_with($root, '/')) {
+            return '/' . $joined;
+        }
+
+        return $joined === '' ? '.' : $joined;
     }
 
     /**
      * Visits one directory, recursing in bytewise entry order and appending to the shared result lists.
      *
      * @param list<SourceFile> $files Captured files, appended to.
+     * @param list<string> $ignored Paths of regular files that are not PHP source, appended to.
      * @param list<Diagnostic> $diagnostics Refusals, appended to.
      */
-    private static function walk(string $directory, string $relative, int $depth, int $maxFileBytes, array &$files, array &$diagnostics): void
+    private static function walk(string $directory, string $relative, int $depth, int $maxFileBytes, array &$files, array &$ignored, array &$diagnostics): void
     {
         if ($depth > self::MAX_DEPTH) {
             $diagnostics[] = self::refusal('DEPTH_EXCEEDED', $relative, 'The directory nesting exceeds the supported depth.');
@@ -81,15 +134,17 @@ final class SourceInventory
                 continue;
             }
 
-            $full = $directory . '/' . $name;
+            $full = ($directory === '/' ? '' : $directory) . '/' . $name;
             if (is_link($full)) {
                 $diagnostics[] = self::refusal('SYMLINK_REFUSED', $path, 'A symbolic link is never followed.');
             } elseif (is_dir($full)) {
-                self::walk($full, $path, $depth + 1, $maxFileBytes, $files, $diagnostics);
+                self::walk($full, $path, $depth + 1, $maxFileBytes, $files, $ignored, $diagnostics);
             } elseif (!is_file($full)) {
                 $diagnostics[] = self::refusal('SPECIAL_FILE_REFUSED', $path, 'The entry is neither a regular file nor a directory.');
-            } elseif (str_ends_with($name, '.php')) {
+            } elseif (strcasecmp(substr($name, -4), '.php') === 0) {
                 self::capture($full, $path, $maxFileBytes, $files, $diagnostics);
+            } else {
+                $ignored[] = $path;
             }
         }
     }
