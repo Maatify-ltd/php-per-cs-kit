@@ -70,7 +70,7 @@ $mutants = [
     ["src/StrategyB/StrategyBLane.php", "if (\$files === []) {", "if (false) {", "an empty input is accepted"],
     ["src/StrategyB/EditExtractor.php", "if (\$old !== \$new) {", "if (true) {", "unchanged gaps are listed as edits"],
     ["src/Supplemental/AnonymousClassAttributeChecker.php", "if (\$first !== null && \$first->line === \$new->line) {", "if (false) {", "an anonymous-class attribute on the `new` line is accepted"],
-    ["src/StrategyB/AnonymousClassAttributeJoin.php", "if (str_contains(\$rewritten->token(\$index)?->text ?? \"\\n\", \"\\n\")) {", "if (false) {", "a group with a line break inside a token is accepted as the whole join"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "if (str_contains(\$rewritten->token(\$index)->text ?? \"\\n\", \"\\n\")) {", "if (false) {", "a group with a line break inside a token is accepted as the whole join"],
     ["src/Supplemental/AnonymousClassAttributeChecker.php", "\$ownLine = \$anchor !== null && \$group->line > \$anchor->line;", "\$ownLine = false;", "the indentation of an attribute that shares its line with a comment is not examined"],
     ["src/Supplemental/YieldFromChecker.php", "if (\$closer->line <= \$opener->line) {", "if (true) {", "a multi-line yield from array opening on a later line is accepted"],
     ["src/Supplemental/YieldFromChecker.php", "!str_contains(\$before->text, \"\\n\")", "false", "yield from placement is never examined"],

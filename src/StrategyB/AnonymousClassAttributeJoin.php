@@ -81,7 +81,7 @@ final class AnonymousClassAttributeJoin implements EditPattern
             }
         }
         for ($index = $group; $index <= $close; $index++) {
-            if (str_contains($rewritten->token($index)?->text ?? "\n", "\n")) {
+            if (str_contains($rewritten->token($index)->text ?? "\n", "\n")) {
                 return false;
             }
             if ($index < $close && str_contains($rewritten->gap($index) ?? "\n", "\n")) {
