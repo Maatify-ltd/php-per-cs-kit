@@ -2,12 +2,12 @@
 
 - **Decision ID:** `DEC-004`
 - **Title:** Standards Upgrade to central `028ae94`
-- **Status:** `ACTIVE`
+- **Status:** `SUPERSEDED`
 - **Date:** `2026-12-01`
 - **Decision Authority:** The Project Owner [directed this upgrade](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1#issuecomment-7300887946) on 2026-12-01 after the central repository finalized the PHP compatibility and runtime-security separation (central `DEC-064`). The central finalization does not itself authorize a change to this repository. This record becomes `ACTIVE` only when its pull request is merged with the Owner's explicit authorization.
 - **Scope / Concern:** The local Selective Pinned Adoption for the standalone `maatify/php-per-cs-kit` package at `/`: move the pin from `18dec6dd08b9dfb46cc51873b70e66a61d6541b5` to `028ae948ee1750d7ecb212991dd70049cd42d079` and conform the repository to the changed contracts.
 - **Supersedes:** `DEC-002` (its pin inventory only; see Decision)
-- **Superseded By:** —
+- **Superseded By:** [`DEC-007`](./DEC-007-standards-upgrade-to-14505ab.md)
 - **Canonical Contract / Current Owner:** [STANDARDS_MANIFEST.md](../php-engineering-standards/STANDARDS_MANIFEST.md) owns the pin inventory. The pinned [Standards Adoption Standard](../php-engineering-standards/standards/STANDARDS_ADOPTION_STANDARD_AR.md) owns the upgrade mechanism.
 
 ## Context
