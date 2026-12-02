@@ -65,11 +65,15 @@ not the last line of a multi-line left operand.
   region is its own reference, so a pipe in a first statement with no `declare` or other header block is decided (PER-CS 3.1 section 3
   permits those blocks to be omitted; the section 6.4 example has none), and nothing before a tag is ever scanned. The shared
   `TokenList` behavior (the tag is ignorable) is unchanged for the other checks.
-- A `}` that closes the body of a `match` or of a closure (with or without `use` and a return type) is an operand and never ends the
-  statement, whatever operator follows it (`$result = match (...) {...}` then `. 'b'` then `|>` is one flat statement, reference `$result`).
-  Any other `}` (a block of `if`, a loop, a function declaration, a class) continues the expression only when the next meaningful token is
-  `|>`, `->`, `?->`, `::`, `(` or `[`; otherwise it ends the
-  previous statement. A `}` that closes a string interpolation is skipped with its string.
+- A `}` ends the previous statement only when it closes a **block of a statement**, and is an operand of the expression otherwise. The
+  kind is read from what owns the brace, backward at the same nesting level (`PipeExpressionStart::isStatementBlock`), never from the
+  token that follows the group (the earlier next-token whitelist is removed). Operands: a member-name or variable-variable brace
+  (`$a->{$name}`, `$a?->{...}`, `${...}`), the body of a `match`, of a closure (with or without `use`, by-reference return, `static`,
+  and any return type including a nullable or DNF type that ends in a parenthesis) and of an anonymous class (`new class`, with
+  arguments, `extends`, `implements`, attributes, `readonly`). Statement blocks: `if`, `elseif`, `else`, `while`, `for`, `foreach`,
+  `switch`, `try`, `catch`, `finally`, `declare`, a named function or method, a named class, interface, trait or enum, a namespace and a
+  bare block. A brace whose owner cannot be established from these (the search reaches an enclosing group or the start of the stream)
+  makes the reference Unresolved (`PIPE_UNBALANCED_STRUCTURE`), never a guessed base.
 - Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the reference begins starts inside a
   multi-line comment, string or heredoc (its leading bytes are token content, not layout); `PIPE_UNBALANCED_STRUCTURE` when the group
   nesting of the stream does not allow the reference to be found (cannot occur in a source that parsed). The reference line is the line of
@@ -127,7 +131,7 @@ does not verify (known false negative).
 
 `PipeChecker.php`: `!$before->is(T_WHITESPACE) ||`, `|| !$after->is(T_WHITESPACE))`, `&& !$beginsLine`,
 `self::hasNewline($tokens, $index + 1, $rightOperand)`, `$actual === $base . self::INDENT_UNIT`, `INDENT_UNIT = '    '`.
-`PipeExpressionStart.php`: the ternary-colon decision (`isTernaryColon` use and its unpaired-`?` test), the `T_DOUBLE_ARROW` entry and the other entries of `isBoundary`, `$following->id === $pipe`,
+`PipeExpressionStart.php`: the ternary-colon decision (`isTernaryColon` use and its unpaired-`?` test), the `T_DOUBLE_ARROW` entry and the other entries of `isBoundary`, the owner decisions of `isStatementBlock`,
 `T_IF, T_ELSEIF, T_WHILE`, `T_ELSE, T_DO, T_CASE`. Two mutants are equivalent in canonical layout and are expected to survive:
 `return !self::isReturnTypeColon($tokens, $index);` and `$head->is([T_FUNCTION, T_FN, T_USE])` (the closing parenthesis of a closure
 header sits at the indentation of its `function` line, so starting at the return type gives the same base).

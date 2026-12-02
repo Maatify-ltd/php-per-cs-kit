@@ -243,6 +243,56 @@ final class SupplementalChecksTest extends TestCase
         $this->assertPipe([], "\$result = foo(\n    match (\$x) {\n        default => 'a',\n    }\n        . 'b'\n        |> trim(...),\n);");
     }
 
+    public function testEveryBraceThatIsAnOperandKeepsTheFlatStatementAndNoOtherDoes(): void
+    {
+        $operands = [
+            'dynamic property' => "\$result = \$object->{\$name}",
+            'nullsafe dynamic property' => "\$result = \$object?->{\$name}",
+            'variable variable' => "\$result = \${'name'}",
+            'anonymous class' => "\$result = new class {}",
+            'anonymous class with arguments and a parent' => "\$result = new class(1) extends Base implements Marker {\n    public int \$v = 1;\n}",
+            'readonly anonymous class' => "\$result = new readonly class {}",
+            'attributed anonymous class' => "\$result = new\n    #[Marker]\n    class {}",
+            'closure with a DNF return type' => "\$result = function (): A|(B&C) {\n    throw new RuntimeException();\n}",
+            'closure with a nullable return type' => "\$result = function (): ?string {\n    return null;\n}",
+            'static closure returning by reference' => "\$result = static function &(): array {\n    return [];\n}",
+            'closure with use and a DNF return type' => "\$result = function () use (\$a): (A&B)|null {\n    return null;\n}",
+            'match' => "\$result = match (\$x) {\n    default => 'a',\n}",
+        ];
+        foreach ($operands as $label => $operand) {
+            foreach (['. \'b\'', '=== $other', '?? $other'] as $operator) {
+                $this->assertPipe([], "$operand\n    $operator\n    |> trim(...);");
+                $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "$operand\n    $operator\n        |> trim(...);");
+            }
+            $this->assertPipe([], "$operand\n    |> trim(...);");
+            $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "$operand\n        |> trim(...);");
+        }
+    }
+
+    public function testEveryBlockOfAStatementEndsItWhateverOperatorFollowsTheNextStatementStart(): void
+    {
+        $blocks = [
+            'if' => "if (\$x) {\n    foo();\n}",
+            'if else' => "if (\$x) {\n    foo();\n} else {\n    bar();\n}",
+            'while' => "while (\$x) {\n    foo();\n}",
+            'for' => "for (\$i = 0; \$i < 3; \$i++) {\n    foo();\n}",
+            'switch' => "switch (\$x) {\n    default:\n        break;\n}",
+            'try catch finally' => "try {\n    foo();\n} catch (RuntimeException \$e) {\n    bar();\n} finally {\n    baz();\n}",
+            'named function' => "function named(): A|(B&C)\n{\n    throw new RuntimeException();\n}",
+            'named class' => "final class Named extends Base implements Marker\n{\n}",
+            'interface' => "interface Named\n{\n}",
+            'trait' => "trait Named\n{\n}",
+            'enum' => "enum Named: string\n{\n    case A = 'a';\n}",
+            'bare block' => "{\n    foo();\n}",
+            'declare block' => "declare(ticks=1) {\n    foo();\n}",
+        ];
+        foreach ($blocks as $label => $block) {
+            $this->assertPipe([], "$block\n\$r = \$s\n    . 'b'\n    |> trim(...);");
+            $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "$block\n\$r = \$s\n    . 'b'\n        |> trim(...);");
+        }
+        $this->assertPipeSource([], "<?php\n\nnamespace App {\n    final class A\n    {\n    }\n}\n\nnamespace Other {\n    \$r = \$s\n        . 'b'\n        |> trim(...);\n}\n");
+    }
+
     public function testABlockOfAStatementStillEndsTheStatementBeforeIt(): void
     {
         $this->assertPipe([], "if (\$x) {\n    \$y = 1;\n}\n\$r = \$s\n    . 'b'\n    |> trim(...);");
@@ -295,6 +345,10 @@ final class SupplementalChecksTest extends TestCase
         $inline = "<?php\n\$r = \$a\n)\n |> f(...);\n";
         $this->assertSame($host ? ['U:PIPE_UNBALANCED_STRUCTURE'] : [], $this->codes(SupplementalChecker::check($this->unparsed($inline))));
         $this->assertSame([], $this->codes(SupplementalChecker::check($this->unparsed("<?php\n\$r = \$a |> f(...);\n"))));
+        $unowned = "<?php\nuse A {\n    x as y;\n}\n\$r = \$a\n    . 'b'\n    |> f(...);\n";
+        $this->assertSame($host ? ['U:PIPE_UNBALANCED_STRUCTURE'] : [], $this->codes(SupplementalChecker::check($this->unparsed($unowned))), 'a brace whose owner is not established is undecided, never a guessed reference');
+        $enclosed = "<?php\nif (\n    A {\n        x\n    }\n        . 'b'\n        |> f(...)\n) {\n}\n";
+        $this->assertSame($host ? ['U:PIPE_UNBALANCED_STRUCTURE'] : [], $this->codes(SupplementalChecker::check($this->unparsed($enclosed))), 'an owner search that reaches the enclosing group is undecided too');
     }
 
     public function testAPipeSourceThatThisHostCannotParseIsNeverAccepted(): void

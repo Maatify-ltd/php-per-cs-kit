@@ -30,7 +30,7 @@ use Maatify\PerCsKit\Token\ParsedSource;
  *
  * Unresolved, never accepted and never a violation: `PIPE_INDENT_UNDECIDED` when the line on which the expression begins
  * starts inside a multi-line string or comment (its indentation is not layout), and `PIPE_UNBALANCED_STRUCTURE` when the
- * nesting of the stream does not allow the expression start to be found.
+ * nesting of the stream, or the owner of a brace group before the pipe, does not allow the expression start to be found.
  *
  * Not proven: how many spaces separate an operator from its neighbors on one line, whether the operators of one chain are
  * consistently placed (an inline `|>` after a leading one is accepted), and the layout of the right operand.
@@ -130,7 +130,7 @@ final class PipeChecker
         $start = PipeExpressionStart::find($tokens, $index, $pipeId);
         $startToken = $start === null ? null : $tokens->at($start);
         if ($startToken === null) {
-            return [self::diagnostic(Outcome::Unresolved, 'PIPE_UNBALANCED_STRUCTURE', $source, $pipe->line, 'The nesting around this pipe operator does not allow the start of its expression to be found.')];
+            return [self::diagnostic(Outcome::Unresolved, 'PIPE_UNBALANCED_STRUCTURE', $source, $pipe->line, 'The nesting around this pipe operator, or the owner of a brace group before it, does not allow the reference of its continuation to be established.')];
         }
         $base = $lines->indent($startToken->line);
         if ($base === null) {

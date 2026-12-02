@@ -57,7 +57,11 @@ final class PipeExpressionStart
                 if ($open === null) {
                     return null;
                 }
-                if (self::endsExpression($tokens, $index, $open, $pipe)) {
+                $ends = self::endsExpression($tokens, $index, $open);
+                if ($ends === null) {
+                    return null;
+                }
+                if ($ends) {
                     return $tokens->firstCode($index + 1, $pipeIndex);
                 }
                 $index = $open;
@@ -73,9 +77,13 @@ final class PipeExpressionStart
     }
 
     /**
-     * Tells whether the group closed at an index ends the expression that is being looked for instead of belonging to it.
+     * Tells whether the group closed at an index ends the statement that is being looked for instead of belonging to it, or
+     * null when that cannot be established from the structure.
+     *
+     * A parenthesis group ends the statement only as the header of `if`, `elseif`, `while`, `for`, `foreach`, `switch` or
+     * `declare`. A brace group ends it when it is a block of a statement and is an operand when it belongs to an expression.
      */
-    private static function endsExpression(TokenList $tokens, int $close, int $open, int $pipe): bool
+    private static function endsExpression(TokenList $tokens, int $close, int $open): ?bool
     {
         $closer = $tokens->at($close);
         if ($closer === null) {
@@ -89,66 +97,104 @@ final class PipeExpressionStart
         if (!TokenList::isChar($closer, '}') || $tokens->at($open)?->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) === true) {
             return false;
         }
-        if (self::isExpressionBrace($tokens, $open)) {
-            return false;
-        }
-        $next = $tokens->firstCode($close + 1, $tokens->count());
-        $following = $next === null ? null : $tokens->at($next);
 
-        return $following === null || !($following->id === $pipe
-            || $following->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON])
-            || TokenList::isChar($following, '(') || TokenList::isChar($following, '['));
+        return self::isStatementBlock($tokens, $open);
     }
 
     /**
-     * Tells whether the brace group opened at an index is an operand of an expression, and therefore never ends the statement
-     * that contains it: the body of a `match`, or the body of a closure (`function (...) {`, with or without `use` and a return
-     * type). A block of a statement (`if`, a loop, a function declaration, a class) is not.
+     * Tells whether the brace group opened at an index is the block of a statement (true), an operand of an expression
+     * (false), or of a kind that the structure does not establish (null).
+     *
+     * The kind comes from what owns the brace, read backward at the same nesting level and never from the token that follows
+     * the group: a member name or variable-variable brace (`$a->{$name}`, `${...}`), the body of a `match`, of a closure
+     * (return type included, a type may end in a parenthesis) and of an anonymous class are operands; the blocks of `if`,
+     * `elseif`, `else`, loops, `switch`, `try`, `catch`, `finally`, `declare`, a named function or method, a named class,
+     * interface, trait or enum, a namespace and a bare block are statements.
      */
-    private static function isExpressionBrace(TokenList $tokens, int $open): bool
+    private static function isStatementBlock(TokenList $tokens, int $open): ?bool
     {
-        $index = $tokens->lastCode(0, $open);
-        if ($index === null) {
-            return false;
-        }
-        $head = $tokens->at($index);
+        $previous = $tokens->lastCode(0, $open);
+        $head = $previous === null ? null : $tokens->at($previous);
         if ($head === null) {
+            return true;
+        }
+        if ($head->is([T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON]) || TokenList::isChar($head, '$')) {
             return false;
         }
-        if (!TokenList::isChar($head, ')')) {
-            // A return type: walk back over the type to its colon.
-            while ($index !== null) {
-                $token = $tokens->at($index);
-                if ($token === null) {
-                    return false;
-                }
-                if (TokenList::isChar($token, ':')) {
-                    return self::isReturnTypeColon($tokens, $index);
-                }
-                if (TokenList::isChar($token, ')')) {
-                    $group = self::opener($tokens, $index);
-                    $index = $group === null ? null : $tokens->lastCode(0, $group);
-
-                    continue;
-                }
-                if (!$token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_NS_SEPARATOR, T_STATIC, T_ARRAY, T_CALLABLE, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG])
-                    && !TokenList::isChar($token, '?') && !TokenList::isChar($token, '|') && !TokenList::isChar($token, '(')) {
-                    return false;
-                }
-                $index = $tokens->lastCode(0, $index);
+        if ($head->is([T_ELSE, T_DO, T_TRY, T_FINALLY, T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML])
+            || TokenList::isChar($head, ';') || TokenList::isChar($head, '{') || TokenList::isChar($head, '}') || TokenList::isChar($head, ':')) {
+            return true;
+        }
+        for ($index = $previous; $index !== null && $index >= 0; $index = $tokens->lastCode(0, $index)) {
+            $token = $tokens->at($index);
+            if ($token === null) {
+                return null;
             }
+            if (self::isCloser($token)) {
+                $group = self::opener($tokens, $index);
+                if ($group === null || TokenList::isChar($token, '}')) {
+                    return null;
+                }
+                $index = $group;
 
-            return false;
-        }
-        $group = self::opener($tokens, $index);
-        $before = $group === null ? null : $tokens->lastCode(0, $group);
-        $owner = $before === null ? null : $tokens->at($before);
-        if ($owner !== null && $owner->is(T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG)) {
-            $before = $tokens->lastCode(0, (int) $before);
-            $owner = $before === null ? null : $tokens->at($before);
+                continue;
+            }
+            if ($tokens->opensGroup($index) || TokenList::isChar($token, ';')) {
+                return null;
+            }
+            if ($token->is([T_IF, T_ELSEIF, T_WHILE, T_FOR, T_FOREACH, T_SWITCH, T_DECLARE, T_CATCH, T_NAMESPACE, T_INTERFACE, T_TRAIT, T_ENUM])) {
+                return true;
+            }
+            if ($token->is(T_MATCH)) {
+                return false;
+            }
+            if ($token->is(T_CLASS)) {
+                return !self::followsNew($tokens, $index);
+            }
+            if ($token->is(T_FUNCTION)) {
+                $next = $tokens->firstCode($index + 1, $tokens->count());
+                $after = $next === null ? null : $tokens->at($next);
+                if ($after !== null && $after->is(T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG)) {
+                    $next = $tokens->firstCode($next + 1, $tokens->count());
+                    $after = $next === null ? null : $tokens->at($next);
+                }
+
+                return $after === null ? null : !TokenList::isChar($after, '(');
+            }
         }
 
-        return $owner !== null && $owner->is([T_MATCH, T_FUNCTION, T_USE]);
+        return null;
+    }
+
+    /**
+     * Tells whether the `class` keyword at an index belongs to `new class`: only attribute groups, `readonly`, `final` and
+     * `abstract` may stand between the two.
+     */
+    private static function followsNew(TokenList $tokens, int $class): bool
+    {
+        for ($index = $tokens->lastCode(0, $class); $index !== null; $index = $tokens->lastCode(0, $index)) {
+            $token = $tokens->at($index);
+            if ($token === null) {
+                return false;
+            }
+            if ($token->is(T_NEW)) {
+                return true;
+            }
+            if (TokenList::isChar($token, ']')) {
+                $group = self::opener($tokens, $index);
+                if ($group === null) {
+                    return false;
+                }
+                $index = $group;
+
+                continue;
+            }
+            if (!$token->is([T_READONLY, T_FINAL, T_ABSTRACT])) {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /**
