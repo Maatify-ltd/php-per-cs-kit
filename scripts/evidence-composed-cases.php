@@ -112,6 +112,10 @@ $files = [];
 /** @var array<string, array<string, list<Outcome>>> $components Case name to component to outcomes. */
 $components = [];
 $nameOf = [];
+/** @var array<string, list<string>> $codes Case name to the diagnostic codes of every component. */
+$codes = [];
+/** @var array<string, array<string, true>> $notRun Case name to the components that were never executed for it. */
+$notRun = [];
 foreach ($cases as $name => [, $source]) {
     $path = preg_replace('/[^A-Za-z0-9._-]+/', '-', $name) . '.php';
     if (isset($nameOf[$path])) {
@@ -121,19 +125,24 @@ foreach ($cases as $name => [, $source]) {
     $outcome = SourceTokenizer::parseContents($path, $source);
     if ($outcome->source === null) {
         $components[$name]['parse'][] = Outcome::Error;
+        $codes[$name][] = 'parse:Error:' . ($outcome->diagnostic->code ?? 'PARSE_FAILURE');
+        foreach (['supplemental', 'switch', 'class_definition', 'method_argument_space', 'other_rules'] as $skipped) {
+            $notRun[$name][$skipped] = true;
+        }
         continue;
     }
     $files[$name] = new SourceFile($path, $source);
     foreach (SupplementalChecker::check($outcome->source) as $diagnostic) {
         $components[$name]['supplemental'][] = $diagnostic->outcome;
+        $codes[$name][] = 'supplemental:' . $diagnostic->outcome->name . ':' . $diagnostic->code;
     }
     [$ledger] = RecordLedger::parse('');
     foreach (SwitchChecker::verify([$outcome->source], $ledger) as $diagnostic) {
         $components[$name]['switch'][] = $diagnostic->outcome;
+        $codes[$name][] = 'switch:' . $diagnostic->outcome->name . ':' . $diagnostic->code;
     }
 }
 $lanes = new StrategyBLane(new ProcessFixerRunner($tool));
-$codes = [];
 foreach (FixerLane::cases() as $lane) {
     $result = $lanes->verify($lane, array_values($files));
     foreach ($result->diagnostics as $diagnostic) {
@@ -166,6 +175,15 @@ foreach ($cases as $name => [$expected]) {
     foreach ($componentNames as $component) {
         $perComponent[$component] = $worstOf($components[$name][$component] ?? []);
     }
+    // A component that never ran for the case (the source did not parse, so no other component was executed) is not an accept:
+    // it is written as `not-run` and counts as an Error in the worst outcome.
+    $shown = [];
+    foreach ($componentNames as $component) {
+        $shown[$component] = isset($notRun[$name][$component]) ? 'not-run' : strtolower($perComponent[$component]->name);
+        if (isset($notRun[$name][$component])) {
+            $perComponent[$component] = Outcome::Error;
+        }
+    }
     $all = $worstOf($perComponent);
     $layout = $kind === 'corpus'
         ? $worstOf(array_diff_key($perComponent, ['other_rules' => 1, 'class_definition' => 1]))
@@ -174,7 +192,7 @@ foreach ($cases as $name => [$expected]) {
     $tally[$key] = ($tally[$key] ?? 0) + 1;
     $rows[] = implode("\t", [
         $name, $expected, strtolower($all->name), $verdictOf($all, $expected), strtolower($layout->name), $verdictOf($layout, $expected),
-        ...array_map(static fn(Outcome $outcome): string => strtolower($outcome->name), $perComponent),
+        ...array_values($shown),
         ($codes[$name] ?? []) === [] ? '-' : implode(',', $codes[$name]),
     ]);
 }

@@ -307,6 +307,18 @@ final class SupplementalChecksTest extends TestCase
         $this->assertAnonymous([], "\$o = new\n    #[Marker]\n    class (1, 2) extends \\Foo implements \\Countable {};");
     }
 
+    public function testACommentOnTheSameLineDoesNotExcuseTheIndentationOrPlacementOfAnAttribute(): void
+    {
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], "\$o = new\n/* note */ #[A]\nclass {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$o = new\n/* note */ #[A]\n    class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], "\$o = new\n        /* note */ #[A]\n        class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$o = new\n    #[A]\n/* note */ class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$o = new\n    #[A]\n/* note */ #[B]\n    class {};");
+        $this->assertAnonymous([], "\$o = new\n    /* note */ #[A]\n    class {};");
+        $this->assertAnonymous([], "\$o = new\n    #[A]\n    // another\n    #[B]\n    class {};");
+        $this->assertAnonymous(['U:ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED'], "\$o = new\n    #[A]\n    /* a\n b */ #[B]\n    class {};");
+    }
+
     public function testSeparateAttributeBlocksAreOnSeparateLinesWithoutBlankLines(): void
     {
         $this->assertAnonymous([], "\$o = new\n    #[A]\n    #[B]\n    class {};");

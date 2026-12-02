@@ -225,6 +225,10 @@ $paired = [
     ['two attribute blocks on one line', "\$o = new\n    #[A] #[B]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_SHARED_LINE'], true],
     ['blank line between attribute blocks', "\$o = new\n    #[A]\n\n    #[B]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE'], true],
     ['declaration indented differently from the attribute', "\$o = new\n    #[A]\nclass {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT'], true],
+    ['ordinary comment between attribute blocks', "\$o = new\n    #[A]\n    // note\n    #[B]\n    class {};\n", [], true],
+    ['comment and attribute sharing a line at the indentation of the line', "\$o = new\n    /* note */ #[A]\n    class {};\n", [], 'tool'],
+    ['comment and attribute sharing a line, not indented', "\$o = new\n/* note */ #[A]\nclass {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], 'tool'],
+    ['comment and declaration sharing a line, not indented', "\$o = new\n    #[A]\n/* note */ class {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT'], true],
     ['yield from array, bracket on the yield line', $gen . "    yield from [\n        1,\n        2,\n    ];\n}\n", [], true],
     ['yield from array, bracket on its own line', $gen . "    yield from\n    [\n        1,\n        2,\n    ];\n}\n", ['YIELD_FROM_ARRAY_OPENER_OWN_LINE'], true],
     ['yield from single-line array on a later line (not applicable)', $gen . "    yield from\n        [1, 2];\n}\n", [], true],
@@ -234,7 +238,13 @@ foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
     $parsed = SourceTokenizer::parseContents('paired.php', $source);
     $found = $parsed->source === null ? ['PARSE'] : array_map(static fn($d): string => $d->code, SupplementalChecker::check($parsed->source));
     $check($found === $expectedCodes, 'paired input "' . $label . '": the supplemental checker reports ' . ($expectedCodes === [] ? 'nothing' : implode(',', $expectedCodes)));
-    if ($lanesClean) {
+    if ($lanesClean === 'tool') {
+        // The real class_definition rule moves the attribute up to the `new` line when a comment sits between them: an edit
+        // outside the approved join, so the strategy B lane reports it and never accepts. The combined result is a rejection
+        // by the lane and, independently, by the supplemental checker where it decides.
+        [$r, $laneCodes] = $run(FixerLane::ClassDefinition, [new SourceFile('paired.php', $source)]);
+        $check($r->outcome() === Outcome::Violation && $laneCodes === ['STRATEGY_B_UNCLASSIFIED_EDIT'], 'paired input "' . $label . '": the class_definition lane rejects the real rewrite as an unclassified edit');
+    } elseif ($lanesClean) {
         foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
             [$r] = $run($lane, [new SourceFile('paired.php', $source)]);
             $check($r->outcome() === Outcome::Accepted, 'paired input "' . $label . '": the ' . $lane->name . ' lane reports nothing (the preset does not verify this obligation)');

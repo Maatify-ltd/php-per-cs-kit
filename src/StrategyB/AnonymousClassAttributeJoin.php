@@ -61,7 +61,9 @@ final class AnonymousClassAttributeJoin implements EditPattern
     }
 
     /**
-     * Tells whether the edits of one group are exactly its whole join.
+     * Tells whether the edits of one group are exactly its whole join: no line break remains anywhere in the rewritten
+     * span of the group, in a gap or inside a token (a multi-line string, heredoc or comment), because the group is then
+     * still not on one physical line.
      *
      * @param list<GapEdit> $edits
      * @param list<int> $positions The edits that lie inside the group.
@@ -78,8 +80,11 @@ final class AnonymousClassAttributeJoin implements EditPattern
                 return false;
             }
         }
-        for ($index = $group; $index < $close; $index++) {
-            if (str_contains($rewritten->gap($index) ?? "\n", "\n")) {
+        for ($index = $group; $index <= $close; $index++) {
+            if (str_contains($rewritten->token($index)?->text ?? "\n", "\n")) {
+                return false;
+            }
+            if ($index < $close && str_contains($rewritten->gap($index) ?? "\n", "\n")) {
                 return false;
             }
         }

@@ -101,15 +101,22 @@ final class AnonymousClassAttributeChecker
             if ($previousClose !== null) {
                 $diagnostics = [...$diagnostics, ...self::between($source, $tokens, $previousClose, $cursor, $group)];
             }
-            if ($base !== null && self::beginsLine($tokens, $cursor) && $lines->indent($group->line) !== $base . self::INDENT_UNIT) {
-                $diagnostics[] = self::diagnostic(Outcome::Violation, 'ANONYMOUS_CLASS_ATTRIBUTE_INDENT', $source, $group->line, 'An attribute of an anonymous class must be indented once relative to the line of `new` (PER-CS 3.1 section 8).');
+            $anchor = $previousClose === null ? $new : $tokens->at($previousClose);
+            $ownLine = $anchor !== null && $group->line > $anchor->line;
+            if ($base !== null && $ownLine) {
+                $indent = $lines->indent($group->line);
+                if ($indent === null) {
+                    $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED', $source, $group->line, 'The line of an attribute block begins inside a multi-line comment or string, so its indentation is not decided.');
+                } elseif ($indent !== $base . self::INDENT_UNIT) {
+                    $diagnostics[] = self::diagnostic(Outcome::Violation, 'ANONYMOUS_CLASS_ATTRIBUTE_INDENT', $source, $group->line, 'An attribute of an anonymous class must be indented once relative to the line of `new` (PER-CS 3.1 section 8); a comment before it on the same line does not change the indentation of the line.');
+                }
             }
             $close = $tokens->closer($cursor);
             if ($close === null) {
                 return [...$diagnostics, self::diagnostic(Outcome::Unresolved, 'ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED', $source, $group->line, 'An attribute block of an anonymous class is not closed.')];
             }
             $lastGroup = $group;
-            $lastBegins = self::beginsLine($tokens, $cursor);
+            $lastBegins = $ownLine;
             $previousClose = $close;
             $cursor = $tokens->firstCode($close + 1, $tokens->count()) ?? $tokens->count();
             $group = $tokens->at($cursor);
@@ -173,16 +180,6 @@ final class AnonymousClassAttributeChecker
         }
 
         return $diagnostics;
-    }
-
-    /**
-     * Tells whether the token at an index is the first token of its line: the token before it is whitespace with a line break.
-     */
-    private static function beginsLine(TokenList $tokens, int $index): bool
-    {
-        $before = $tokens->at($index - 1);
-
-        return $before !== null && $before->is(T_WHITESPACE) && str_contains($before->text, "\n");
     }
 
     /**

@@ -59,7 +59,7 @@ not the last line of a multi-line left operand.
 - Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the expression begins starts inside a
   multi-line comment, string or heredoc (its leading bytes are token content, not layout); `PIPE_UNBALANCED_STRUCTURE` when the group
   nesting of the stream does not allow the expression start to be found (cannot occur in a source that parsed).
-- Ambiguous canonical reading (open question for the owner, decided as the donor's `operatorExpressionStart` does): the standard's only
+- Ambiguous canonical reading (exact pair for the Lead; the Lead accepts the expression start where the reference is established and keeps genuinely undecidable contexts Unresolved; section 6.4 speaks of statement continuation and the pinned example rejects measuring from the last line of the operand, neither fixes the base for a sub-expression of a looser operator. The pair is `$ok = $first\n    === $other\n        |> trim(...);` (valid at 8 spaces under the expression-start reading) against `$ok = $first\n    === $other\n    |> trim(...);` (valid at 4 under the statement reading). What would decide it: a normative sentence or fixture that fixes the reference line for a pipe inside a lower-precedence operand. Until then the first reading is implemented, as the donor does; decided by the implementation, not by the standard; decided as the donor's `operatorExpressionStart` does): the standard's only
   worked example is a statement. For a sub-expression of lower-precedence operators the reference line is taken to be the line where
   that sub-expression begins: `$ok = $first\n    === $other\n        |> trim(...);` is valid (the pipe belongs to `$other`, which begins on
   the `===` line, indent 4, so 8). The alternative reading (always the statement line, indent 4) would reject it. Evidence: donor
@@ -83,7 +83,7 @@ structure".
   `ANONYMOUS_CLASS_DECLARATION_SAME_LINE` (`class` / `readonly class` starts on the line where the last block ends),
   `ANONYMOUS_CLASS_DECLARATION_INDENT` (the declaration begins its line with an indentation other than that of the last block's line,
   decided only when that block begins its line).
-- The `new` line is the base of the indent, so nested anonymous classes are each measured from their own `new`.
+- The `new` line is the base of the indent, so nested anonymous classes are each measured from their own `new`. The indentation judged is the leading whitespace of the physical line, whether or not a comment precedes the block or the declaration on that line (`new` then `/* note */ #[A]` at column 0 is `ANONYMOUS_CLASS_ATTRIBUTE_INDENT`); a block that shares its line with `new` or with the previous block is reported by its placement code instead, not twice. A comment on the line is not otherwise judged (no comment policy is created); if the line begins inside a multi-line comment or string the indent is `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED`.
 - Unresolved: `ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED` (unclosed block, or blocks not followed by a class declaration; unreachable from
   a parsed source, tested through an unparsed token stream), `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED` (the `new` line begins inside a
   multi-line comment or string; the line rules still apply).

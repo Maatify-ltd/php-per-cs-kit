@@ -278,6 +278,32 @@ final class StrategyBLaneTest extends TestCase
         $this->assertSame(5, $mixed->acceptedEdits);
     }
 
+    public function testAGroupWithALineBreakInsideAnyTokenIsNeverTheWholeJoin(): void
+    {
+        $string = "<?php\n\$o = new\n    #[A(\n        text: 'first\nsecond',\n    )]\n    class {};\n";
+        $joined = "<?php\n\$o = new\n    #[A(text: 'first\nsecond', )]\n    class {};\n";
+        $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $string], ['a.php' => [$string, $joined]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT', 'V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($result), 'a multi-line string keeps the group on several physical lines');
+        $this->assertSame(0, $result->acceptedEdits);
+
+        $comment = "<?php\n\$o = new\n    #[A(\n        1, /* a\n b */\n    )]\n    class {};\n";
+        $commentJoined = "<?php\n\$o = new\n    #[A(1, /* a\n b */ )]\n    class {};\n";
+        $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $comment], ['a.php' => [$comment, $commentJoined]]);
+        $this->assertSame(0, $result->acceptedEdits, 'a multi-line comment keeps the group on several physical lines');
+        $this->assertTrue($this->codes($result) !== [], 'the rewrite is a finding, not an accept');
+
+        $heredoc = "<?php\n\$o = new\n    #[A(\n        <<<TXT\n        x\n        TXT,\n    )]\n    class {};\n";
+        $heredocJoined = "<?php\n\$o = new\n    #[A(<<<TXT\n        x\n        TXT, )]\n    class {};\n";
+        $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $heredoc], ['a.php' => [$heredoc, $heredocJoined]]);
+        $this->assertSame(0, $result->acceptedEdits, 'a heredoc keeps the group on several physical lines');
+        $this->assertTrue($this->codes($result) !== [], 'the rewrite is a finding, not an accept');
+
+        $plain = "<?php\n\$o = new\n    #[A(\n        1,\n    )]\n    class {};\n";
+        $plainJoined = "<?php\n\$o = new\n    #[A(1, )]\n    class {};\n";
+        $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $plain], ['a.php' => [$plain, $plainJoined]]);
+        $this->assertSame([], $this->codes($result), 'a group without a multi-line token is still joined whole');
+    }
+
     public function testAJoinThatLeavesOtherWhitespaceIsNotTheApprovedEdit(): void
     {
         $source = "<?php\n\$a = new #[A(\n    1,\n)] class {};\n";

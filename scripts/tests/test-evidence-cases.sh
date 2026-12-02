@@ -83,5 +83,14 @@ mk "$work/reject-clean" r reject
 status=0; run "$work/tool.php" probes "$work/reject-clean" "$work/o.tsv" 1 || status=$?
 [[ "$status" == 1 ]] && grep -q 'reject -> all accepted \[DIFFERENT\]' "$work/out" && ok 'a clean source against an expected reject is a difference' || bad "an unexpected accept exited $status"
 
+mkdir -p "$work/unparsable"
+printf '<?php\n\n$x = (;\n' > "$work/unparsable/broken.php"; printf 'reject\n' > "$work/unparsable/broken.expect"
+mk "$work/unparsable" fine accept
+status=0; run "$work/tool.php" probes "$work/unparsable" "$work/o.tsv" 2 || status=$?
+[[ "$status" == 1 ]] && grep -q 'NOT-A-VERDICT' "$work/out" && ok 'an unparsable specimen on an expected reject is not agreement and fails the run' || { bad "an unparsable specimen exited $status"; cat "$work/out" "$work/err" >&2; }
+row="$(grep '^broken' "$work/o.tsv")"
+[[ "$row" == *$'\tnot-run\tnot-run\tnot-run\tnot-run\tnot-run\t'* && "$row" == *'parse:Error:PARSE_FAILURE'* ]] && ok 'the components that never ran are written as not-run, never accepted, and the parse code is kept' || { bad "an unparsable row was: $row"; }
+grep -q '^fine' "$work/o.tsv" && [[ "$(grep '^fine' "$work/o.tsv")" != *not-run* ]] && ok 'a parsable case beside it keeps its real component outcomes' || bad 'a parsable case was marked not-run'
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence cases utility controls'
