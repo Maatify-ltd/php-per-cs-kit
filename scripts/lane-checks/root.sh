@@ -9,8 +9,11 @@ set -euo pipefail
 # Arguments: <workspace> <repository root> <lane>
 workspace="${1:?workspace}" root="${2:?repository root}" lane="${3:?lane}"
 cd "$workspace"
-for path in src tests phpstan.neon; do
+# The suite fixtures are test inputs of SuiteSwitchFixturesTest and are read from their evidence path, so that path is
+# carried into the workspace too (a byte-identical copy of the central suite, never edited).
+for path in src tests phpstan.neon docs/evidence/phase-3/suite; do
   [[ -e "$root/$path" ]] || { echo "FAIL: missing repository path $path" >&2; exit 1; }
+  mkdir -p "$workspace/$(dirname "$path")"
   cp -R "$root/$path" "$workspace/$path"
 done
 [[ -x vendor/bin/phpstan || -f vendor/bin/phpstan ]] || { echo 'FAIL: phpstan is not installed in the resolved lane' >&2; exit 1; }

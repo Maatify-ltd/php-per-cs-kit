@@ -15,6 +15,10 @@ $passed = 0;
 $failed = 0;
 $skipped = 0;
 $files = glob(__DIR__ . '/Unit/*Test.php') ?: [];
+$only = getenv('PER_CS_KIT_TEST_FILTER');
+if ($only !== false && $only !== '') {
+    $files = array_values(array_filter($files, static fn(string $file): bool => str_contains(basename($file), $only)));
+}
 sort($files, SORT_STRING);
 foreach ($files as $file) {
     $class = 'Maatify\\PerCsKit\\Tests\\Unit\\' . basename($file, '.php');

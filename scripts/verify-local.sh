@@ -60,6 +60,7 @@ step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
 step 'PHP lint (source and tests)'; find src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
+step 'Mutation controls (switch checker)'; php scripts/tests/mutation-switch-checker.php
 step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
 step 'Dependency lane (resolve, platform requirements, audit, PHPStan max, unit tests)'

@@ -19,7 +19,7 @@ final class RequiredChecks
     /** Exact non-whitespace token comparison used to prove a rewrite is whitespace only (implemented). */
     public const string TOKEN_COMPARISON = 'token-comparison';
 
-    /** Strategy A: switch, termination and fall-through claim verification replacing `no_break_comment` (planned P4-02). */
+    /** Strategy A: switch, termination and fall-through claim verification replacing `no_break_comment` (implemented in P4-02). */
     public const string SWITCH_CASE_VERIFICATION = 'switch-case-verification';
 
     /** Strategy B lane for `class_definition` with exact structural edits and complete accounting (planned P4-03). */
@@ -70,6 +70,6 @@ final class RequiredChecks
      */
     public static function implemented(): array
     {
-        return [self::SOURCE_INVENTORY, self::TOKEN_COMPARISON];
+        return [self::SOURCE_INVENTORY, self::TOKEN_COMPARISON, self::SWITCH_CASE_VERIFICATION];
     }
 }

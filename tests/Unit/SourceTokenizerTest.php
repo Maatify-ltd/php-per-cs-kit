@@ -42,15 +42,21 @@ final class SourceTokenizerTest extends TestCase
         $this->assertSame(3, $outcome->diagnostic->line);
     }
 
-    public function testSyntaxNewerThanTheRunningPhpFailsExplicitly(): void
+    public function testPipeOperatorIsRefusedBelowPhp85AndParsedFromPhp85(): void
     {
-        // The pipe operator needs PHP 8.5. On an older host the source must fail, never pass in silence.
+        // The pipe operator needs PHP 8.5. The expected behavior is tied to the running version: an older host
+        // refuses the source explicitly, it never passes it in silence; PHP 8.5 and newer parse the grammar.
         $outcome = SourceTokenizer::parse(new SourceFile('pipe.php', "<?php\n\$r = 'a' |> strtoupper(...);\n"));
-        if ($outcome->source !== null) {
-            return; // This host parses the operator (PHP 8.5 or newer): nothing to refuse.
+        if (version_compare((string) phpversion(), '8.5.0', '>=')) {
+            $this->assertNotNull($outcome->source, 'PHP 8.5 and newer must parse the pipe operator');
+            $this->assertSame(null, $outcome->diagnostic);
+
+            return;
         }
+        $this->assertSame(null, $outcome->source, 'a host older than 8.5 must refuse the pipe operator');
         $this->assertNotNull($outcome->diagnostic);
         $this->assertSame('PARSE_FAILURE', $outcome->diagnostic->code);
+        $this->assertTrue(str_contains($outcome->diagnostic->message, PHP_VERSION), 'the diagnostic names the running PHP version');
     }
 
     public function testTokenParseIsNotACompileCheck(): void
