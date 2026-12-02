@@ -68,6 +68,18 @@ final class PipeExpressionStart
 
                 continue;
             }
+            if (TokenList::isChar($token, ':') && !self::isReturnTypeColon($tokens, $index)) {
+                // The colon of a ternary belongs to the flat statement: the branch before it, the `?` and the condition are
+                // part of the same expression, so the walk resumes at the paired `?` and never reads the true branch (which may
+                // hold an arrow function with its own `=>`). A label or named-argument colon begins a new reference.
+                $question = self::ternaryQuestion($tokens, $index);
+                if ($question === null) {
+                    return $tokens->firstCode($index + 1, $pipeIndex);
+                }
+                $index = $question;
+
+                continue;
+            }
             if ($tokens->opensGroup($index) || self::isBoundary($tokens, $index, $token)) {
                 return $tokens->firstCode($index + 1, $pipeIndex);
             }
@@ -206,9 +218,6 @@ final class PipeExpressionStart
      */
     private static function isBoundary(TokenList $tokens, int $index, \PhpToken $token): bool
     {
-        if (TokenList::isChar($token, ':')) {
-            return !self::isReturnTypeColon($tokens, $index) && !self::isTernaryColon($tokens, $index);
-        }
         if (TokenList::isChar($token, ',') || TokenList::isChar($token, ';')) {
             return true;
         }
@@ -221,11 +230,12 @@ final class PipeExpressionStart
     }
 
     /**
-     * Tells whether the colon at an index is the colon of a ternary: an earlier `?` at the same nesting level, in the same
-     * element, argument or statement, is not yet paired with another colon. A label, named argument or alternative-syntax
-     * colon has no such `?`.
+     * Returns the index of the `?` that the colon at an index pairs with, or null when the colon is not the colon of a ternary
+     * (a label, named-argument or alternative-syntax colon has no unpaired `?` earlier at the same level, in the same element,
+     * argument or statement). The `=>` of an arrow function inside the true branch is part of that branch: the search skips the
+     * whole `fn (...)` head; the `=>` of an array element or match arm ends the search.
      */
-    private static function isTernaryColon(TokenList $tokens, int $colon): bool
+    private static function ternaryQuestion(TokenList $tokens, int $colon): ?int
     {
         $pending = 0;
         for ($index = $colon - 1; $index >= 0; $index--) {
@@ -236,27 +246,84 @@ final class PipeExpressionStart
             if (self::isCloser($token)) {
                 $open = self::opener($tokens, $index);
                 if ($open === null) {
-                    return false;
+                    return null;
                 }
                 $index = $open;
 
                 continue;
             }
+            if ($token->is(T_DOUBLE_ARROW)) {
+                $head = self::arrowFunctionHead($tokens, $index);
+                if ($head === null) {
+                    return null;
+                }
+                $index = $head;
+
+                continue;
+            }
             if ($tokens->opensGroup($index) || TokenList::isChar($token, ',') || TokenList::isChar($token, ';')
-                || $token->is([T_DOUBLE_ARROW, T_CASE, T_DEFAULT, T_ELSE, T_DO, T_OPEN_TAG, T_CLOSE_TAG])) {
-                return false;
+                || $token->is([T_CASE, T_DEFAULT, T_ELSE, T_DO, T_OPEN_TAG, T_CLOSE_TAG])) {
+                return null;
             }
             if (TokenList::isChar($token, ':') && !self::isReturnTypeColon($tokens, $index)) {
                 $pending++;
             } elseif (TokenList::isChar($token, '?')) {
                 if ($pending === 0) {
-                    return true;
+                    return $index;
                 }
                 $pending--;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * Returns the index of the `fn` keyword whose arrow is the `=>` at an index (parameter list, optional by-reference marker
+     * and return type included), or null when that `=>` belongs to an array element or a match arm.
+     */
+    private static function arrowFunctionHead(TokenList $tokens, int $arrow): ?int
+    {
+        $index = $tokens->lastCode(0, $arrow);
+        while ($index !== null) {
+            $token = $tokens->at($index);
+            if ($token === null) {
+                return null;
+            }
+            if (TokenList::isChar($token, ')')) {
+                $open = self::opener($tokens, $index);
+                $before = $open === null ? null : $tokens->lastCode(0, $open);
+                $owner = $before === null ? null : $tokens->at($before);
+                if ($owner !== null && $owner->is(T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG)) {
+                    $before = $tokens->lastCode(0, (int) $before);
+                    $owner = $before === null ? null : $tokens->at($before);
+                }
+
+                if ($owner !== null && $owner->is(T_FN)) {
+                    return $before;
+                }
+                if ($owner === null || !(TokenList::isChar($owner, '|') || TokenList::isChar($owner, '?') || TokenList::isChar($owner, ':')
+                    || $owner->is([T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG]))) {
+                    return null;
+                }
+                // A parenthesised part of a DNF return type: continue before it.
+                $index = $before;
+
+                continue;
+            }
+            if (TokenList::isChar($token, ':')) {
+                $index = $tokens->lastCode(0, $index);
+
+                continue;
+            }
+            if (!$token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_NS_SEPARATOR, T_STATIC, T_ARRAY, T_CALLABLE])
+                && !TokenList::isChar($token, '?') && !TokenList::isChar($token, '|') && !$token->is([T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG])) {
+                return null;
+            }
+            $index = $tokens->lastCode(0, $index);
+        }
+
+        return null;
     }
 
     /**

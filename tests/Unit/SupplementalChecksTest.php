@@ -243,6 +243,27 @@ final class SupplementalChecksTest extends TestCase
         $this->assertPipe([], "\$result = foo(\n    match (\$x) {\n        default => 'a',\n    }\n        . 'b'\n        |> trim(...),\n);");
     }
 
+    public function testAnArrowFunctionInTheTrueBranchOfATernaryDoesNotEndTheTernary(): void
+    {
+        $this->assertPipe([], "\$result = \$cond\n    ? fn () => 'a'\n    : \$source\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$result = \$cond\n    ? fn () => 'a'\n    : \$source\n        |> trim(...);");
+        $this->assertPipe([], "\$result = foo(\n    \$cond\n        ? fn () => 'a'\n        : \$source\n        |> trim(...),\n);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$result = foo(\n    \$cond\n        ? fn () => 'a'\n        : \$source\n            |> trim(...),\n);");
+        $this->assertPipe([], "\$result = \$cond\n    ? fn (): string => 'a'\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? static fn (int \$n): (A&B)|null => null\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? fn () => fn () => 'a'\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? fn () => \$a ? 1 : 2\n    : \$source\n    |> trim(...);");
+        $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], "\$result = \$cond\n    ? fn () => \$a ? 1 : 2\n    : \$source\n        |> trim(...);");
+        // The pipe inside the arrow body keeps the reference of that body, and the other arrow boundaries are kept.
+        $this->assertPipe([], "\$result = \$cond\n    ? \$other\n    : fn () => \$source\n        |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? (fn () => 'a')\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? function () {\n        return 'a';\n    }\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? match (\$k) {\n        1 => 'a',\n        default => 'b',\n    }\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = [\n    'k' => \$cond\n        ? fn () => 'a'\n        : \$source\n        |> trim(...),\n];");
+        $this->assertPipe([], "\$result = foo(\n    name: \$source\n        |> trim(...),\n);");
+        $this->assertPipe([], "switch (\$x) {\n    case \$a ? fn () => 1 : 2:\n        \$r = \$s\n            |> trim(...);\n        break;\n}");
+    }
+
     public function testEveryBraceThatIsAnOperandKeepsTheFlatStatementAndNoOtherDoes(): void
     {
         $operands = [

@@ -55,7 +55,10 @@ not the last line of a multi-line left operand.
   does not open a new indentation scope for a right operand that starts on a later line. So `$ok = $first\n    === $other\n    |> trim(...);`
   is valid (4 spaces) and the 8-space version is `PIPE_CONTINUATION_INDENT`; the same holds for `$r =\n    $provider\n    |> trim(...);`.
   A ternary colon is told from a label or named-argument colon by an unpaired `?` earlier at the same level, in the same element,
-  argument or statement (`case $a ? 1 : 2:` keeps its label colon).
+  argument or statement (`case $a ? 1 : 2:` keeps its label colon); the walk then resumes at that `?`, so the true branch is never read.
+  The `=>` of an arrow function inside the true branch (`$c ? fn () => 'a' : $s`, with or without return type, `static`, a DNF type
+  or a nested arrow) is part of that branch and is skipped with its `fn (...)` head; the `=>` of an array element or match arm ends the
+  search. A pipe inside the arrow body itself keeps the reference of that body.
 - Nested contexts keep their own reference (paired positive/negative tests for each): the argument of a call (the argument start line),
   a named argument, an array element, a match arm, an arrow function body, closure and method bodies, brace-less `if`/`else`/`foreach`
   bodies (the reference starts after the closed condition), `case X:` bodies, and a `}` operand followed by `|>` (closure with or without
