@@ -14,7 +14,7 @@ final readonly class CaseLabel
      * @param int $colonIndex Index of the `:` (or legacy `;`) that ends the label.
      * @param int $bodyEnd Exclusive end index of the body: the next label of the same switch, or the end of the switch body.
      * @param bool $isDefault Whether this is the `default` label.
-     * @param string $text Label text from the keyword through the colon, with every whitespace run reduced to one space.
+     * @param string $text Label text from the keyword through the colon, with every whitespace token reduced to one space; the bytes of every other token, string literals included, are kept exactly.
      * @param int $line One-based line of the keyword.
      */
     public function __construct(

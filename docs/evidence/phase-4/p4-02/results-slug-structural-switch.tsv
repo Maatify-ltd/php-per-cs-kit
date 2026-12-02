@@ -14,7 +14,7 @@ reject final case without termination	reject	violation	SWITCH_FINAL_CASE_UNTERMI
 reject undocumented fall-through	reject	violation	SWITCH_FALLTHROUGH_UNDOCUMENTED
 reject malformed multiline condition	reject	violation	SWITCH_CASE_CONDITION_MULTILINE
 reject nested conditional termination	reject	violation	SWITCH_FINAL_CASE_UNTERMINATED
-reject termination followed by statement	reject	unresolved	SWITCH_TERMINATION_UNDECIDED
+reject termination followed by statement	reject	unresolved	SWITCH_UNREACHABLE_CODE
 reject nested loop break as case termination	reject	unresolved	SWITCH_TERMINATION_UNDECIDED
 direct final return pass	accept	accept	-
 direct return value pass	accept	accept	-

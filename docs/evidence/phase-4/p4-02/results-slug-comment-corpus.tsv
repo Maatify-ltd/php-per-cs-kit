@@ -14,70 +14,70 @@ index	donor_expected	kit_verdict	adjudication	codes	comment_first_line
 12	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Do not enter |         // the next case.
 13	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Should we enter the next case?
 14	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Break here.
-15	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // Stop here before the next case.
-16	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We must stop here before the next case.
-17	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We should stop here before the next case.
-18	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We must immediately stop here before the next case.
-19	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We should stop now before the next case.
-20	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We must now stop here before the next case.
-21	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We now must stop here before the next case.
-22	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must stop here immediately.
-23	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return immediately.
-24	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return false.
-25	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // This branch must return false.
-26	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return `$value ?? null`.
-27	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return directly from the current function.
-28	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return PHP_INT_MAX - 1.
-29	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + 1.
-30	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + monthly.
-31	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + monthly immediately.
-32	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + monthly without delay.
-33	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return `baseLimit + monthly` immediately.
-34	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return false immediately.
-35	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + right now.
-36	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + right, now.
-37	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + right without delay.
-38	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit + monthly immediately without delay.
-39	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return false right now.
+15	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Stop here before the next case.
+16	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must stop here before the next case.
+17	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We should stop here before the next case.
+18	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must immediately stop here before the next case.
+19	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We should stop now before the next case.
+20	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must now stop here before the next case.
+21	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We now must stop here before the next case.
+22	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must stop here immediately.
+23	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return immediately.
+24	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return false.
+25	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // This branch must return false.
+26	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return `$value ?? null`.
+27	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return directly from the current function.
+28	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // We must return PHP_INT_MAX - 1.
+29	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + 1.
+30	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + monthly.
+31	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + monthly immediately.
+32	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + monthly without delay.
+33	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return `baseLimit + monthly` immediately.
+34	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return false immediately.
+35	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + right now.
+36	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + right, now.
+37	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + right without delay.
+38	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit + monthly immediately without delay.
+39	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return false right now.
 40	accept	accept	agree	-	Deliberate fall-through. |         // Return home immediately.
 41	accept	accept	agree	-	Deliberate fall-through. |         // Return home (immediately).
 42	accept	accept	agree	-	Deliberate fall-through. |         // Return on-site (immediately).
-43	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return on-site(immediately).
-44	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return `on-site (immediately)`.
-45	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return on - site (immediately).
-46	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return home(immediately).
-47	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return `home (immediately)`.
-48	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return baseLimit+1.
+43	reject	accept	accepted-human-unrelated	-	Deliberate fall-through. |         // Return on-site(immediately).
+44	reject	accept	accepted-human-unrelated	-	Deliberate fall-through. |         // Return `on-site (immediately)`.
+45	reject	accept	accepted-human-unrelated	-	Deliberate fall-through. |         // Return on - site (immediately).
+46	reject	accept	accepted-human-unrelated	-	Deliberate fall-through. |         // Return home(immediately).
+47	reject	accept	accepted-human-unrelated	-	Deliberate fall-through. |         // Return `home (immediately)`.
+48	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return baseLimit+1.
 49	accept	accept	agree	-	Deliberate fall-through. |         // Return carry-on.
-50	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return min - limit.
-51	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return `min-limit`.
-52	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return limit << width.
-53	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return الحد ?? البداية.
-54	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return some . other.
+50	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return min - limit.
+51	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return `min-limit`.
+52	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return limit << width.
+53	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return الحد ?? البداية.
+54	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return some . other.
 55	accept	accept	agree	-	Deliberate fall-through. |         // Return some . other if the input is invalid.
-56	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return `baseLimit`.
+56	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return `baseLimit`.
 57	accept	accept	agree	-	Deliberate fall-through. |         // Return home.
 58	accept	accept	agree	-	Deliberate fall-through. |         // Return home and rest.
 59	accept	accept	agree	-	Deliberate fall-through. |         // Return new books.
-60	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return \PHP_INT_MAX - 1.
-61	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return Vendor\Domain\limit + 1.
-62	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return namespace\DEFAULT_LIMIT - 1.
-63	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return from the current function to the caller
-64	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return from this method directly to its caller.
+60	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // We must return \PHP_INT_MAX - 1.
+61	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return Vendor\Domain\limit + 1.
+62	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // Return namespace\DEFAULT_LIMIT - 1.
+63	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return from the current function to the caller
+64	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // Return from this method directly to its caller.
 65	accept	accept	agree	-	Deliberate fall-through. |         // We must not return from this method to the caller.
 66	accept	accept	agree	-	Deliberate fall-through. |         // Return from this method to the caller if the cache is
 67	accept	accept	agree	-	Deliberate fall-through. |         // Return PHP_INT_MAX - 1 if the result overflowed.
 68	accept	accept	agree	-	Deliberate fall-through. |         // Return the book to its owner.
-69	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return from the function.
-70	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We should return null here.
-71	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return $result;
-72	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return 42.5.
-73	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return [$answer, null];
-74	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return factory()->get($result, "a.b") ?? false
-75	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return compute($result).
-76	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return directly from this method.
+69	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return from the function.
+70	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We should return null here.
+71	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return $result;
+72	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // We must return 42.5.
+73	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // We must return [$answer, null];
+74	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // We must return factory()->get($result, "a.b") ?? false
+75	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // We must return compute($result).
+76	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return directly from this method.
 77	accept	accept	agree	-	Deliberate fall-through. |         // Output: "We must return false."
-78	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // "We must return false."
+78	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // "We must return false."
 79	accept	accept	agree	-	Deliberate fall-through. |         // We must return the book to the library.
 80	accept	accept	agree	-	Deliberate fall-through. |         // We must return book.
 81	accept	accept	agree	-	Deliberate fall-through. |         // We must return 42.5 kg of goods.
@@ -88,39 +88,39 @@ index	donor_expected	kit_verdict	adjudication	codes	comment_first_line
 86	accept	accept	agree	-	Deliberate fall-through. |         // We must return $first . $last if the name is invalid.
 87	accept	accept	agree	-	Deliberate fall-through. |         // We, if data is missing, must return false.
 88	accept	accept	agree	-	Deliberate fall-through. |         // We must not return false.
-89	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return immediately; the branch has completed i
-90	accept	unresolved	non-success-burden	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We should stop the download now; the next case process
-91	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We, of course, must stop here before the next case.
-92	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Return immediately.
+89	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return immediately; the branch has completed i
+90	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We should stop the download now; the next case process
+91	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We, of course, must stop here before the next case.
+92	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // Return immediately.
 93	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Break.
-94	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must return.
-95	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We (by the existing protocol) must return immediately.
-96	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We (of course) must return immediately.
+94	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must return.
+95	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We (by the existing protocol) must return immediately.
+96	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We (of course) must return immediately.
 97	accept	accept	agree	-	Deliberate fall-through. |         // We, if loading fails, must return.
-98	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // We must (under the current protocol) return immediatel
+98	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // We must (under the current protocol) return immediatel
 99	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must stop (without delay) before the next case.
-100	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We must stop, of course, before the next case.
-101	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // Of course, we must return immediately.
+100	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must stop, of course, before the next case.
+101	reject	accept	KNOWN-UNSOLVED-CONTRADICTORY	-	Deliberate fall-through. |         // Of course, we must return immediately.
 102	accept	accept	agree	-	Deliberate fall-through. |         // We must not immediately stop.
 103	accept	accept	agree	-	Deliberate fall-through. |         // We, of course, must not return immediately.
 104	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must (not immediately) stop here before the next ca
-105	accept	unresolved	non-success-burden	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We must stop (the download) before the next case proce
-106	accept	unresolved	non-success-burden	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // This case should stop the download next.
+105	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must stop (the download) before the next case proce
+106	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // This case should stop the download next.
 107	accept	accept	agree	-	Deliberate fall-through. |         // Output: "We must return immediately."
-108	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // "We must return immediately"
-109	reject	accept	contract-unrelated-neighbor	-	Deliberate fall-through. |         // "Must we return immediately?"
-110	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We must promptly stop before reaching the following ca
-111	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We really must promptly stop right here before proceed
-112	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // Please stop right away before going into the next case
+108	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // "We must return immediately"
+109	reject	accept	KNOWN-UNSOLVED-AMBIGUOUS	-	Deliberate fall-through. |         // "Must we return immediately?"
+110	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must promptly stop before reaching the following ca
+111	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We really must promptly stop right here before proceed
+112	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Please stop right away before going into the next case
 113	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must, without delay, stop before the next case.
-114	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // Should we promptly stop before the next case?
+114	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Should we promptly stop before the next case?
 115	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must not immediately stop here before the next case
 116	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We should absolutely not stop now before the next case
-117	accept	unresolved	non-success-burden	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // The helper should promptly stop fetching pages before
-118	accept	unresolved	non-success-burden	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // We should promptly stop the download before the next c
+117	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // The helper should promptly stop fetching pages before
+118	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We should promptly stop the download before the next c
 119	accept	accept	agree	-	Deliberate fall-through. |         // Output: "We must immediately stop here before the next
-120	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // "We must immediately stop here before the next case."
-121	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // Execution needs to stop here before reaching the follo
+120	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // "We must immediately stop here before the next case."
+121	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Execution needs to stop here before reaching the follo
 122	accept	unresolved	non-success-burden	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // We must not stop here before the next case.
 123	accept	accept	agree	-	Deliberate fall-through. |         // The displayed message is "It's displayed. Do not enter
 124	accept	accept	agree	-	Deliberate fall-through. |         // Output: "Path C:\logs. Do not enter the next case."
@@ -137,10 +137,10 @@ index	donor_expected	kit_verdict	adjudication	codes	comment_first_line
 135	accept	accept	agree	-	Deliberate fall-through. |         // The displayed message is "Do not enter the next case."
 136	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // The displayed message is "Do not enter the next case."
 137	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // "Do not enter the next case."
-138	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // "Stop here before the next case."
+138	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // "Stop here before the next case."
 139	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // "Does this case continue?"
 140	accept	accept	agree	-	Deliberate fall-through. |         // Output: “Does this case continue?”
-141	reject	unresolved	agree	SWITCH_CONTEXT_UNRESOLVED	Deliberate fall-through. |         // The displayed message is "Do not enter the next case."
+141	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // The displayed message is "Do not enter the next case."
 142	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Add a break.
 143	reject	unresolved	agree	SWITCH_CLAIM_CONTRADICTED	Deliberate fall-through. |         // Should we break?
 144	accept	accept	agree	-	Deliberate fall-through. |         // Which report contains the total?

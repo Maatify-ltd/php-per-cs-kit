@@ -26,14 +26,22 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - **Neighbors.** Comments beside a claim are judged only when they name the construct, and consecutive neighbor
  *   comments are judged as one text, so a statement wrapped across comment lines is read whole. A neighbor that names
  *   a break or a fall-through form and is uncertain, opposes, or states a break, and a neighbor that names `case` or
- *   `switch` and negates or asks whether control enters it, is a known contradiction that no record can override
- *   (unresolved). A neighbor that names
- *   `case` or `switch` and uses an avoidance or exit verb (`stop`, `return`, `skip`...) without a negation cannot be
- *   told from unrelated prose: it is unresolved until an exact context record attests the claim and that neighbor.
- *   Every other comment is ordinary prose and is ignored, whatever other control-flow words it contains.
- *   Contradictions that name none of these words cannot be told from unrelated prose and are accepted, which is the
- *   contract's explicit choice (DEC-006 part 2).
- * - **Case conditions.** A case condition that spans lines must be wrapped in one pair of parentheses.
+ *   `switch` and negates it, avoids it (`skip`, `stop`, `bypass`, `prevent`...) or asks whether control enters it, is a
+ *   known contradiction that no record can override (unresolved). A neighbor that names `case` or `switch` and uses an
+ *   exit verb (`return`, `exit`, `instead`...) is ambiguous: it is unresolved until an exact context record attests
+ *   that one comment together with the claim; a record attests one exact comment, never a joined group. Every other
+ *   comment is judged ordinary prose and ignored. **Known limit, not a contract choice:** a comment that names none of
+ *   `break`, a fall-through form, `case` or `switch` but contradicts the claim (for example `We must return immediately.`
+ *   or `This branch must return false.`) cannot be told lexically from unrelated prose such as `Return home immediately.`,
+ *   so it is accepted. DEC-006 part 2 asks for both behaviors and a decision procedure without a keyword list; no bounded
+ *   no-NLP rule satisfies both, so this residual is reported as unsolved and handed to the Lead, with the adjudicated
+ *   corpus rows, instead of being declared acceptable.
+ * - **Structure.** An unsupported structure in a case body (a goto label, inline HTML) is reported whatever claim the
+ *   case carries, and code after an unconditional terminator is reported as unreachable and never excused by a claim.
+ * - **Records.** A record binds one occurrence (source and byte offset); a record that matches two distinct
+ *   occurrences (two switches on one line) is ambiguous and non-success, never an authorization of both.
+ * - **Case conditions.** A case condition that spans lines, anywhere inside it, must be wrapped in one pair of
+ *   parentheses; a newline that belongs to a string literal is not a line break of the layout.
  *
  * Outcomes follow DEC-006: a proven violation is Violation, a genuine ambiguity or unsupported shape is Unresolved,
  * and nothing here is ever an Accept for the whole verification. {@see RequiredChecks::SWITCH_CASE_VERIFICATION}
@@ -60,7 +68,7 @@ final class SwitchChecker
                 $diagnostics[] = $diagnostic;
             }
         }
-        foreach ($ledger->unused() as $diagnostic) {
+        foreach ([...$ledger->ambiguous(), ...$ledger->unused()] as $diagnostic) {
             $diagnostics[] = $diagnostic;
         }
 
@@ -132,7 +140,7 @@ final class SwitchChecker
                 }
                 continue;
             }
-            if (!FallThroughWording::mentionsFallThrough($text) && !$ledger->hasClaim($path, $label->line, $label->text, $text)) {
+            if (!FallThroughWording::mentionsFallThrough($text) && !$ledger->hasClaim($path, $label->line, $label->text, $text, $comment->pos)) {
                 $group[] = [$comment, $text];
                 continue;
             }
@@ -142,7 +150,7 @@ final class SwitchChecker
             if ($verdict instanceof Diagnostic) {
                 $diagnostics[] = $verdict;
             } else {
-                $claims[] = $text;
+                $claims[] = [$text, $comment->pos];
             }
         }
 
@@ -151,8 +159,8 @@ final class SwitchChecker
             return array_merge($diagnostics, self::finalCase($path, $tokens, $label, $lastCode, $candidates));
         }
 
-        foreach ($claims === [] ? [] : $neighbors as [$comment, $text]) {
-            $diagnostic = self::judgeNeighbor($path, $label, $comment, $text, $claims, $literals, $ledger);
+        foreach ($claims === [] ? [] : $neighbors as [$comment, $text, $members]) {
+            $diagnostic = self::judgeNeighbor($path, $label, $comment, $text, $members, $claims, $literals, $ledger);
             if ($diagnostic !== null) {
                 $diagnostics[] = $diagnostic;
             }
@@ -162,6 +170,12 @@ final class SwitchChecker
         }
 
         $termination = self::termination($path, $tokens, $bodyStart, $label->bodyEnd);
+        if ($termination instanceof Diagnostic) {
+            return array_merge($diagnostics, [$termination]);
+        }
+        if ($termination === Termination::Unreachable) {
+            return array_merge($diagnostics, [self::unreachable($path, $label)]);
+        }
         if ($claims !== []) {
             if ($termination === Termination::Terminates) {
                 $diagnostics[] = self::unresolved($path, $label->line, 'SWITCH_CLAIM_ON_TERMINATING_CASE', 'A fall-through claim sits on a case that always terminates.');
@@ -171,9 +185,6 @@ final class SwitchChecker
         }
         if ($candidates > 0) {
             return $diagnostics;
-        }
-        if ($termination instanceof Diagnostic) {
-            return array_merge($diagnostics, [$termination]);
         }
         if ($termination === Termination::FallsThrough) {
             $diagnostics[] = self::violation($path, $label->line, 'SWITCH_FALLTHROUGH_UNDOCUMENTED', 'A non-empty case falls through without a fall-through comment.');
@@ -187,14 +198,17 @@ final class SwitchChecker
     /**
      * Joins the consecutive neighbor comments collected so far into one neighbor and starts a new group.
      *
+     * The joined text is used only to detect a contradiction that is wrapped across comment lines. A review record
+     * attests one exact neighbor comment, so the members stay available separately.
+     *
      * @param list<array{\PhpToken, string}> $group Consecutive neighbor comments; emptied.
-     * @param list<array{\PhpToken, string}> $neighbors Joined neighbors; appended to.
+     * @param list<array{\PhpToken, string, list<\PhpToken>}> $neighbors Joined neighbors with their member comments; appended to.
      */
     private static function closeGroup(array &$group, array &$neighbors): void
     {
         if ($group !== []) {
             $texts = array_map(static fn(array $member): string => $member[1], $group);
-            $neighbors[] = [$group[0][0], implode(' ', $texts)];
+            $neighbors[] = [$group[0][0], implode(' ', $texts), array_map(static fn(array $member): \PhpToken => $member[0], $group)];
         }
         $group = [];
     }
@@ -216,6 +230,8 @@ final class SwitchChecker
         $termination = self::termination($path, $tokens, $label->bodyStart(), $label->bodyEnd);
         if ($termination instanceof Diagnostic) {
             $diagnostics[] = $termination;
+        } elseif ($termination === Termination::Unreachable) {
+            $diagnostics[] = self::unreachable($path, $label);
         } elseif ($termination === Termination::FallsThrough) {
             $diagnostics[] = self::violation($path, $label->line, 'SWITCH_FINAL_CASE_UNTERMINATED', 'The final non-empty case must end with a terminating statement.');
         } elseif ($termination === Termination::Unknown) {
@@ -239,7 +255,7 @@ final class SwitchChecker
         if (FallThroughWording::isClear($judged)) {
             return null;
         }
-        if (!$ledger->hasClaim($path, $label->line, $label->text, $text)) {
+        if (!$ledger->hasClaim($path, $label->line, $label->text, $text, $comment->pos)) {
             return self::violation($path, $comment->line, 'SWITCH_CLAIM_UNRECOGNIZED_WORDING', 'The fall-through wording is neither clear nor covered by an exact review record.');
         }
         if (FallThroughWording::opposes($judged)) {
@@ -252,10 +268,11 @@ final class SwitchChecker
     /**
      * Judges one neighbor of a valid claim. Returns null when it is acceptable.
      *
-     * @param list<string> $claims Texts of the valid claims of this case.
+     * @param list<\PhpToken> $members The consecutive comments that make up the neighbor; a record attests exactly one.
+     * @param list<array{string, int}> $claims Text and byte offset of each valid claim of this case.
      * @param list<string> $literals
      */
-    private static function judgeNeighbor(string $path, CaseLabel $label, \PhpToken $comment, string $text, array $claims, array $literals, RecordLedger $ledger): ?Diagnostic
+    private static function judgeNeighbor(string $path, CaseLabel $label, \PhpToken $comment, string $text, array $members, array $claims, array $literals, RecordLedger $ledger): ?Diagnostic
     {
         $judged = FallThroughWording::withoutOwnLiterals($text, $literals);
         $contradiction = self::unresolved($path, $comment->line, 'SWITCH_CLAIM_CONTRADICTED', 'A neighboring comment contradicts the fall-through claim; no record can override a contradiction.');
@@ -265,14 +282,16 @@ final class SwitchChecker
             }
         } elseif (!FallThroughWording::namesCaseOrSwitch($judged)) {
             return null;
-        } elseif (FallThroughWording::negates($judged) || (FallThroughWording::isUncertain($judged) && FallThroughWording::namesTransfer($judged))) {
+        } elseif (FallThroughWording::negates($judged) || FallThroughWording::avoids($judged) || (FallThroughWording::isUncertain($judged) && FallThroughWording::namesTransfer($judged))) {
             return $contradiction;
         } elseif (!FallThroughWording::opposes($judged)) {
             return null;
         }
-        foreach ($claims as $claim) {
-            if ($ledger->hasContext($path, $label->line, $label->text, $claim, $text)) {
-                return null;
+        if (count($members) === 1) {
+            foreach ($claims as [$claimText, $claimPosition]) {
+                if ($ledger->hasContext($path, $label->line, $label->text, $claimText, $text, $claimPosition, $members[0]->pos)) {
+                    return null;
+                }
             }
         }
 
@@ -293,6 +312,9 @@ final class SwitchChecker
 
     /**
      * Tells whether a case condition spans lines without being wrapped in a single pair of parentheses.
+     *
+     * A line break anywhere in the condition counts, nested groups included: `case foo(\n1\n):` spans lines whatever
+     * its groups look like. A newline that is part of a string literal token is not a line break of the layout.
      */
     private static function isBareMultilineCondition(TokenList $tokens, CaseLabel $label): bool
     {
@@ -301,20 +323,12 @@ final class SwitchChecker
         if ($first === null || $last === null) {
             return false;
         }
-        if ($tokens->at($first)?->text === '(' && $tokens->closer($first) === $last) {
+        if (TokenList::isChar($tokens->at($first), '(') && $tokens->closer($first) === $last) {
             return false;
         }
         for ($index = $first; $index < $last; $index++) {
-            if ($tokens->opensGroup($index)) {
-                $closer = $tokens->closer($index);
-                if ($closer === null) {
-                    return false;
-                }
-                $index = $closer;
-                continue;
-            }
             $token = $tokens->at($index);
-            if ($token !== null && $token->is(T_WHITESPACE) && str_contains($token->text, "\n")) {
+            if ($token !== null && $token->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]) && str_contains($token->text, "\n")) {
                 return true;
             }
         }
@@ -469,6 +483,11 @@ final class SwitchChecker
     private static function violation(string $path, int $line, string $code, string $message): Diagnostic
     {
         return new Diagnostic(Outcome::Violation, $code, $path, $line, $message);
+    }
+
+    private static function unreachable(string $path, CaseLabel $label): Diagnostic
+    {
+        return self::unresolved($path, $label->line, 'SWITCH_UNREACHABLE_CODE', 'A terminating statement is followed by code that can never run; a claim cannot excuse it.');
     }
 
     private static function unresolved(string $path, int $line, string $code, string $message): Diagnostic

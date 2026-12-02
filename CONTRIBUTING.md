@@ -35,7 +35,8 @@ Exit status `0` means every CI gate passed. The script never modifies your check
 | Unit tests of the verification core (dependency-free, no `vendor/` needed; a skipped test fails with `PER_CS_KIT_REQUIRE_NO_SKIPS=1`) | `composer test:unit` |
 | PHPStan level max over `src/` and `tests/` and the unit suite, against the resolved dependencies of each lane (disposable workspace) | `composer verify:lane -- highest` and `composer verify:lane -- lowest` |
 | Own-source report controls | `composer test:own-source-report` |
-| Mutation controls for the switch checker (each mutant must make the unit suite fail) | `composer test:mutation` |
+| The real test runner ignores inherited source and test selection overrides | `composer test:runner-integrity` |
+| Mutation controls for the switch checker (each mutant must fail the full suite of a disposable copy by an assertion) | `composer test:mutation` |
 | Raw base-tool check of this repository's own PHP in an isolated tool root (not full PER-CS conformance; PHP 8.4 and 8.5 only, on 8.6 it is unqualified and `verify-local` ends as a reduced run, DEC-005) | `composer verify:lane -- highest tools/php-cs-fixer` |
 | Same raw check followed by the explicit incompleteness verdict (exits `3` by design while coverage is incomplete, see the [obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md)) | `composer verify:own-style` |
 | Manifest validity | `composer validate --strict` |

@@ -9,21 +9,21 @@ declare(strict_types=1);
 // commit by docs/evidence/phase-3/prior-art/dump-slug-corpus.sh into a scratch directory, and nothing of the donor is
 // copied into this repository or used at runtime.
 //
-// Usage: php scripts/evidence-slug-corpus.php <corpus directory> <comment-cases output .tsv> <structural-cases output .tsv>
+// Usage: php scripts/evidence-slug-corpus.php <corpus directory> <comment-cases output .tsv> <structural-cases output .tsv> <human adjudication .tsv>
 require dirname(__DIR__) . '/tests/bootstrap.php';
 
-use Maatify\PerCsKit\CaseFlow\FallThroughWording;
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
 use Maatify\PerCsKit\CaseFlow\SwitchChecker;
 use Maatify\PerCsKit\Report\Diagnostic;
 use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Token\SourceTokenizer;
 
-if ($argc !== 4) {
-    fwrite(STDERR, "usage: evidence-slug-corpus.php <corpus directory> <comment-cases .tsv> <structural-cases .tsv>\n");
+if ($argc !== 5) {
+    fwrite(STDERR, "usage: evidence-slug-corpus.php <corpus directory> <comment-cases .tsv> <structural-cases .tsv> <human adjudication .tsv>\n");
     exit(2);
 }
-[, $directory, $commentOutput, $structuralOutput] = $argv;
+[, $directory, $commentOutput, $structuralOutput, $adjudicationFile] = $argv;
+$human = humanAdjudication($adjudicationFile);
 
 /**
  * Reads a JSON file into an array or stops with an error.
@@ -45,6 +45,10 @@ function readJson(string $path): array
 /**
  * Runs the checker on one source and returns the verdict word and the diagnostic codes.
  *
+ * The word is the canonical worst outcome of everything found: the record file's own errors and the checker's
+ * diagnostics, ranked by {@see Outcome::rank()} as the verification report ranks them. An Error is never flattened into
+ * an Unresolved, and a malformed record is never dropped.
+ *
  * @return array{string, string}
  */
 function verdict(string $source, string $records): array
@@ -53,20 +57,47 @@ function verdict(string $source, string $records): array
     if ($outcome->source === null) {
         return ['parse-failure', ''];
     }
-    [$ledger] = RecordLedger::parse($records);
-    $found = SwitchChecker::verify([$outcome->source], $ledger);
-    $word = 'accept';
+    [$ledger, $recordErrors] = RecordLedger::parse($records);
+    $found = [...$recordErrors, ...SwitchChecker::verify([$outcome->source], $ledger)];
+    $worst = null;
     foreach ($found as $diagnostic) {
-        if ($diagnostic->outcome === Outcome::Violation) {
-            $word = 'violation';
-            break;
+        if ($worst === null || $diagnostic->outcome->rank() > $worst->rank()) {
+            $worst = $diagnostic->outcome;
         }
-        $word = 'unresolved';
     }
+    $word = $worst === null ? 'accept' : strtolower($worst->name);
     $codes = array_map(static fn(Diagnostic $diagnostic): string => $diagnostic->code, $found);
     sort($codes, SORT_STRING);
 
     return [$word, $codes === [] ? '-' : implode(',', $codes)];
+}
+
+/**
+ * Reads the committed human adjudication of the donor-rejected cases that the checker accepts.
+ *
+ * Each row is a person's judgement against DEC-006, with its basis. It is deliberately not computed from the checker's own
+ * predicates, because a checker cannot be its own witness.
+ *
+ * @return array<int, string> Case index to UNRELATED, CONTRADICTORY or AMBIGUOUS.
+ */
+function humanAdjudication(string $path): array
+{
+    $lines = file($path, FILE_IGNORE_NEW_LINES);
+    if ($lines === false) {
+        fwrite(STDERR, "cannot read $path\n");
+        exit(2);
+    }
+    $classes = [];
+    foreach (array_slice($lines, 1) as $line) {
+        $fields = explode("\t", $line);
+        if (count($fields) !== 3 || !in_array($fields[1], ['UNRELATED', 'CONTRADICTORY', 'AMBIGUOUS'], true)) {
+            fwrite(STDERR, "malformed adjudication row: $line\n");
+            exit(2);
+        }
+        $classes[(int) $fields[0]] = $fields[1];
+    }
+
+    return $classes;
 }
 
 $comments = readJson($directory . '/comment-cases.json');
@@ -86,25 +117,36 @@ foreach ($comments as $index => $case) {
     $records = $label === null ? '' : "case.php\t$line\t$label\t$comment\n";
     [$word, $codes] = verdict($source, $records);
 
-    $neighbor = trim(explode("\n", $comment, 2)[1] ?? '');
-    $neighbor = (string) preg_replace('/^\/\/\s*/', '', $neighbor);
+    $accepted = $word === 'accept';
     $adjudication = match (true) {
         $donorAccepts && $word === 'accept' => 'agree',
-        !$donorAccepts && $word !== 'accept' => 'agree',
+        !$donorAccepts && !$accepted => 'agree',
         $donorAccepts && $word === 'unresolved' => 'non-success-burden',
         $donorAccepts && $word === 'violation' => 'unusual-wording-needs-record',
-        $neighbor !== '' && !FallThroughWording::namesBreak($neighbor) && !FallThroughWording::namesCaseOrSwitch($neighbor) => 'contract-unrelated-neighbor',
-        default => 'NEEDS-ATTENTION',
+        $donorAccepts => 'NEEDS-ATTENTION',
+        !isset($human[$index]) => 'NEEDS-ATTENTION',
+        $human[$index] === 'UNRELATED' => 'accepted-human-unrelated',
+        default => 'KNOWN-UNSOLVED-' . $human[$index],
     };
+    unset($human[$index]);
     $key = ($donorAccepts ? 'donor-accept' : 'donor-reject') . ' -> ' . $word . ' [' . $adjudication . ']';
     $tally[$key] = ($tally[$key] ?? 0) + 1;
     $lines[] = implode("\t", [(string) $index, $donorAccepts ? 'accept' : 'reject', $word, $adjudication, $codes, rtrim(str_replace(["\n", "\t"], [' | ', ' '], substr($comment, 0, 90)))]);
 }
 file_put_contents($commentOutput, implode("\n", $lines) . "\n");
+$stale = array_keys($human);
 ksort($tally);
 echo "comment cases: " . count($comments) . "\n";
+$attention = 0;
 foreach ($tally as $key => $count) {
     echo str_pad((string) $count, 4, ' ', STR_PAD_LEFT) . "  $key\n";
+    if (str_contains($key, 'NEEDS-ATTENTION')) {
+        $attention += $count;
+    }
+}
+if ($stale !== []) {
+    fwrite(STDERR, 'adjudication rows for cases that are not accepted donor-rejects: ' . implode(',', $stale) . "\n");
+    $attention += count($stale);
 }
 
 $structural = readJson($directory . '/cases.json');
@@ -120,3 +162,4 @@ foreach ($structural as $name => $case) {
 }
 file_put_contents($structuralOutput, implode("\n", $lines) . "\n");
 echo "structural switch cases: $count\n";
+exit($attention === 0 ? 0 : 1);

@@ -17,20 +17,20 @@ final class RecordLedgerTest extends TestCase
     {
         [$ledger, $errors] = RecordLedger::parse("a.php\t6\tcase 1:\tLeft out on purpose.\na.php\t6\tcase 1:\tLeft out on purpose.\tWhat the next case needs.\n");
         $this->assertSame([], $errors);
-        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'Left out on purpose.'));
-        $this->assertTrue($ledger->hasContext('a.php', 6, 'case 1:', 'Left out on purpose.', 'What the next case needs.'));
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'Left out on purpose.', 10));
+        $this->assertTrue($ledger->hasContext('a.php', 6, 'case 1:', 'Left out on purpose.', 'What the next case needs.', 10, 40));
         $this->assertSame([], $ledger->unused());
     }
 
     public function testAnyDifferenceInAnyFieldIsNoMatch(): void
     {
         [$ledger] = RecordLedger::parse("a.php\t6\tcase 1:\tLeft out on purpose.\n");
-        $this->assertTrue(!$ledger->hasClaim('b.php', 6, 'case 1:', 'Left out on purpose.'));
-        $this->assertTrue(!$ledger->hasClaim('a.php', 7, 'case 1:', 'Left out on purpose.'));
-        $this->assertTrue(!$ledger->hasClaim('a.php', 6, 'case 2:', 'Left out on purpose.'));
-        $this->assertTrue(!$ledger->hasClaim('a.php', 6, 'case 1:', 'left out on purpose.'));
-        $this->assertTrue(!$ledger->hasClaim('a.php', 6, 'case 1:', 'Left out on purpose. '));
-        $this->assertTrue(!$ledger->hasContext('a.php', 6, 'case 1:', 'Left out on purpose.', 'a neighbor'), 'a claim record is not a context record');
+        $this->assertTrue(!$ledger->hasClaim('b.php', 6, 'case 1:', 'Left out on purpose.', 10));
+        $this->assertTrue(!$ledger->hasClaim('a.php', 7, 'case 1:', 'Left out on purpose.', 10));
+        $this->assertTrue(!$ledger->hasClaim('a.php', 6, 'case 2:', 'Left out on purpose.', 10));
+        $this->assertTrue(!$ledger->hasClaim('a.php', 6, 'case 1:', 'left out on purpose.', 10));
+        $this->assertTrue(!$ledger->hasClaim('a.php', 6, 'case 1:', 'Left out on purpose. ', 10));
+        $this->assertTrue(!$ledger->hasContext('a.php', 6, 'case 1:', 'Left out on purpose.', 'a neighbor', 10, 40), 'a claim record is not a context record');
     }
 
     public function testMalformedAndDuplicateRecordsAreErrors(): void
@@ -44,13 +44,13 @@ final class RecordLedgerTest extends TestCase
         [$ledger, $errors] = RecordLedger::parse("a.php\t6\tcase 1:\tx\n\na.php\t6\tcase 1:\tx\n");
         $this->assertSame(['RECORD_DUPLICATE'], array_map(static fn($d): string => $d->code, $errors));
         $this->assertSame(3, $errors[0]->line);
-        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x'));
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x', 10));
     }
 
     public function testAnUnconsumedRecordIsStaleAndReportedUnresolved(): void
     {
         [$ledger] = RecordLedger::parse("a.php\t6\tcase 1:\tx\nb.php\t9\tcase 2:\ty\n");
-        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x'));
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x', 10));
         $unused = $ledger->unused();
         $this->assertSame(1, count($unused));
         $this->assertSame('RECORD_UNUSED', $unused[0]->code);
@@ -58,5 +58,35 @@ final class RecordLedgerTest extends TestCase
         $this->assertSame('b.php', $unused[0]->path);
         $this->assertSame(9, $unused[0]->line);
         $this->assertSame([], RecordLedger::none()->unused());
+    }
+
+    public function testAskingAgainAboutTheSameOccurrenceIsNotASecondOccurrence(): void
+    {
+        [$ledger] = RecordLedger::parse("a.php\t6\tcase 1:\tx\n");
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x', 10));
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x', 10));
+        $this->assertSame([], $ledger->ambiguous());
+        $this->assertSame([], $ledger->unused());
+    }
+
+    public function testARecordThatMatchesTwoDistinctOccurrencesIsAmbiguousAndNeverAuthorizesBoth(): void
+    {
+        [$ledger] = RecordLedger::parse("a.php\t6\tcase 1:\tx\n");
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x', 10));
+        $this->assertTrue($ledger->hasClaim('a.php', 6, 'case 1:', 'x', 80));
+        $ambiguous = $ledger->ambiguous();
+        $this->assertSame(['RECORD_AMBIGUOUS'], array_map(static fn($d): string => $d->code, $ambiguous));
+        $this->assertSame(Outcome::Unresolved, $ambiguous[0]->outcome);
+        $this->assertSame([], $ledger->unused(), 'the record was matched, it is ambiguous rather than stale');
+    }
+
+    public function testAContextRecordIsBoundPerClaimAndNeighborOccurrence(): void
+    {
+        [$ledger] = RecordLedger::parse("a.php\t6\tcase 1:\tx\tn\n");
+        $this->assertTrue($ledger->hasContext('a.php', 6, 'case 1:', 'x', 'n', 10, 40));
+        $this->assertTrue($ledger->hasContext('a.php', 6, 'case 1:', 'x', 'n', 10, 40));
+        $this->assertSame([], $ledger->ambiguous());
+        $this->assertTrue($ledger->hasContext('a.php', 6, 'case 1:', 'x', 'n', 10, 90));
+        $this->assertSame(['RECORD_AMBIGUOUS'], array_map(static fn($d): string => $d->code, $ledger->ambiguous()));
     }
 }

@@ -14,12 +14,13 @@ use Maatify\PerCsKit\Report\Outcome;
  * label, label text, exact comment text) and five for a context record (the same plus one neighbor comment text).
  * Empty lines are ignored. There is no fuzzy matching: a record applies only when every field equals the occurrence.
  * A malformed or duplicate record is an Error. A record that no occurrence consumed is stale: it authorizes
- * nothing and is reported as Unresolved so that it cannot linger unnoticed.
+ * nothing and is reported as Unresolved so that it cannot linger unnoticed. A record that more than one distinct
+ * occurrence matched is ambiguous and is reported as Unresolved too, never read as authorizing them all.
  */
 final class RecordLedger
 {
-    /** @var array<string, bool> Record key to whether an occurrence consumed it. */
-    private array $used = [];
+    /** @var array<string, array<string, true>> Record key to the distinct occurrences that matched it. */
+    private array $bound = [];
 
     /**
      * @param list<ClaimRecord> $records Valid, distinct records.
@@ -27,7 +28,7 @@ final class RecordLedger
     private function __construct(private readonly array $records)
     {
         foreach ($records as $record) {
-            $this->used[$record->key()] = false;
+            $this->bound[$record->key()] = [];
         }
     }
 
@@ -74,19 +75,53 @@ final class RecordLedger
     }
 
     /**
-     * Tells whether a claim record matches an occurrence exactly, and marks it used.
+     * Tells whether a claim record matches an occurrence exactly, and binds the record to that occurrence.
+     *
+     * @param int $position Byte offset of the claim comment in its source: the identity of the occurrence. Asking again
+     *                      about the same occurrence is not a second occurrence.
      */
-    public function hasClaim(string $file, int $line, string $label, string $comment): bool
+    public function hasClaim(string $file, int $line, string $label, string $comment, int $position): bool
     {
-        return $this->consume(new ClaimRecord($file, $line, $label, $comment, null, 0));
+        return $this->consume(new ClaimRecord($file, $line, $label, $comment, null, 0), $file . '@' . $position);
     }
 
     /**
-     * Tells whether a context record matches an occurrence exactly, and marks it used.
+     * Tells whether a context record matches an occurrence exactly, and binds the record to that occurrence.
+     *
+     * @param int $position Byte offset of the claim comment in its source.
+     * @param int $neighborPosition Byte offset of the neighboring comment in its source.
      */
-    public function hasContext(string $file, int $line, string $label, string $comment, string $neighbor): bool
+    public function hasContext(string $file, int $line, string $label, string $comment, string $neighbor, int $position, int $neighborPosition): bool
     {
-        return $this->consume(new ClaimRecord($file, $line, $label, $comment, $neighbor, 0));
+        return $this->consume(new ClaimRecord($file, $line, $label, $comment, $neighbor, 0), $file . '@' . $position . '@' . $neighborPosition);
+    }
+
+    /**
+     * Returns an Unresolved diagnostic for every record that matched more than one distinct occurrence.
+     *
+     * A record is evidence about exactly one occurrence. When several distinct occurrences carry the same file, line,
+     * label and comment (for example two switches on one source line), one record cannot tell them apart and is never
+     * read as authorizing all of them: the run is non-success until the source is reformatted so that each occurrence
+     * has its own line.
+     *
+     * @return list<Diagnostic>
+     */
+    public function ambiguous(): array
+    {
+        $diagnostics = [];
+        foreach ($this->records as $record) {
+            if (count($this->bound[$record->key()] ?? []) > 1) {
+                $diagnostics[] = new Diagnostic(
+                    Outcome::Unresolved,
+                    'RECORD_AMBIGUOUS',
+                    $record->file,
+                    $record->line,
+                    'Review record line ' . $record->recordLine . ' matches ' . count($this->bound[$record->key()]) . ' distinct occurrences and cannot attest any of them; give each occurrence its own line.',
+                );
+            }
+        }
+
+        return $diagnostics;
     }
 
     /**
@@ -98,7 +133,7 @@ final class RecordLedger
     {
         $diagnostics = [];
         foreach ($this->records as $record) {
-            if (($this->used[$record->key()] ?? false) === false) {
+            if (($this->bound[$record->key()] ?? []) === []) {
                 $diagnostics[] = new Diagnostic(
                     Outcome::Unresolved,
                     'RECORD_UNUSED',
@@ -113,15 +148,15 @@ final class RecordLedger
     }
 
     /**
-     * Marks the record with the same identity as used, when it exists.
+     * Binds the record with the same identity to an occurrence, when it exists.
      */
-    private function consume(ClaimRecord $probe): bool
+    private function consume(ClaimRecord $probe, string $occurrence): bool
     {
         $key = $probe->key();
-        if (!array_key_exists($key, $this->used)) {
+        if (!array_key_exists($key, $this->bound)) {
             return false;
         }
-        $this->used[$key] = true;
+        $this->bound[$key][$occurrence] = true;
 
         return true;
     }

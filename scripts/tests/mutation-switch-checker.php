@@ -6,72 +6,136 @@ declare(strict_types=1);
 // temporary copy of src/ and the unit suite must then FAIL, so that a decision nobody tests cannot silently regress.
 // The mutants sit at the boundaries the contract depends on, not at arbitrary lines. A mutant that survives, or a
 // replacement that no longer matches exactly once, fails this script (exit 1). The checkout is never modified.
+//
+// Every run (the baseline and each mutant) is the complete unit suite of a disposable copy of the whole tree (src/, tests/
+// and the suite fixtures), started with a clean environment, so no source or test selection can be inherited from or
+// leaked to a real qualification run: the real runner reads no override at all. A mutant counts as killed only when
+// the suite finishes, discovers exactly the baseline's tests, skips none, and an assertion failed. A mutant that breaks
+// the program instead (parse error, type error, crash, truncated run) is INVALID and fails this script, because it
+// proves nothing about the decision it was meant to test.
 // Usage: php scripts/tests/mutation-switch-checker.php
 $root = dirname(__DIR__, 2);
 
 /** @var list<array{string, string, string, string}> $mutants file, search, replace, why it matters */
 $mutants = [
     ['src/CaseFlow/TerminationAnalyzer.php', "[T_BREAK, T_CONTINUE, T_RETURN, T_GOTO, T_THROW, T_EXIT]) => [self::simpleEnd(\$tokens, \$first, \$end), Termination::Terminates]", "[T_BREAK, T_CONTINUE, T_RETURN, T_GOTO, T_THROW, T_EXIT]) => [self::simpleEnd(\$tokens, \$first, \$end), Termination::FallsThrough]", 'a jump statement stops terminating a case'],
-    ['src/CaseFlow/TerminationAnalyzer.php', "\$results[array_key_last(\$results)] === Termination::Terminates", "in_array(Termination::Terminates, \$results, true)", 'any terminator anywhere counts as the ending'],
+    ['src/CaseFlow/TerminationAnalyzer.php', "            if (\$result === Termination::Terminates || \$result === Termination::Unreachable) {\n                return Termination::Unreachable;", "            if (\$result === Termination::Terminates || \$result === Termination::Unreachable) {\n                return Termination::Terminates;", 'code after a terminator is read as a clean ending'],
     ['src/CaseFlow/TerminationAnalyzer.php', "return [\$index, \$hasElse ? self::allBranches(\$branches) : Termination::FallsThrough];", "return [\$index, self::allBranches(\$branches)];", 'an if without else is read as terminating'],
     ['src/CaseFlow/TerminationAnalyzer.php', "\$token->is([T_WHILE, T_FOR, T_FOREACH, T_DO, T_SWITCH, T_DECLARE]) => [self::compound(\$tokens, \$first, \$end), Termination::Unknown]", "\$token->is([T_WHILE, T_FOR, T_FOREACH, T_DO, T_SWITCH, T_DECLARE]) => [self::compound(\$tokens, \$first, \$end), Termination::Terminates]", 'a nested break in a loop is counted for the outer case'],
     ['src/CaseFlow/SwitchChecker.php', "if (\$candidates > 0) {\n            \$diagnostics[] = self::violation(\$path, \$label->line, 'SWITCH_CLAIM_ON_FINAL_CASE'", "if (false) {\n            \$diagnostics[] = self::violation(\$path, \$label->line, 'SWITCH_CLAIM_ON_FINAL_CASE'", 'a claim on the final case is accepted'],
     ['src/CaseFlow/SwitchChecker.php', "if (FallThroughWording::isUncertain(\$judged)) {\n            return self::violation(\$path, \$comment->line, 'SWITCH_CLAIM_NOT_CLEAR'", "if (false) {\n            return self::violation(\$path, \$comment->line, 'SWITCH_CLAIM_NOT_CLEAR'", 'an uncertain claim is read as clear'],
     ['src/CaseFlow/SwitchChecker.php', "if (FallThroughWording::opposes(\$judged)) {\n            return self::unresolved(\$path, \$comment->line, 'SWITCH_CLAIM_OPPOSES'", "if (false) {\n            return self::unresolved(\$path, \$comment->line, 'SWITCH_CLAIM_OPPOSES'", 'a record attests an opposing claim (witness 3)'],
     ['src/CaseFlow/SwitchChecker.php', "if (FallThroughWording::isUncertain(\$judged) || FallThroughWording::opposes(\$judged) || FallThroughWording::declaresBreak(\$judged)) {\n                return \$contradiction;", "if (false) {\n                return \$contradiction;", 'a contradicting neighbor naming the break is accepted (witness 2)'],
-    ['src/CaseFlow/SwitchChecker.php', "} elseif (FallThroughWording::negates(\$judged) || (FallThroughWording::isUncertain(\$judged) && FallThroughWording::namesTransfer(\$judged))) {\n            return \$contradiction;", "} elseif (false) {\n            return \$contradiction;", 'an explicit negation about the next case is accepted'],
+    ['src/CaseFlow/SwitchChecker.php', "FallThroughWording::negates(\$judged) || FallThroughWording::avoids(\$judged)", "FallThroughWording::avoids(\$judged)", 'an explicit negation about the next case is accepted'],
     ['src/CaseFlow/SwitchChecker.php', "} elseif (!FallThroughWording::namesCaseOrSwitch(\$judged)) {\n            return null;", "} elseif (false) {\n            return null;", 'an unrelated neighbor is no longer ordinary (witness 4)'],
-    ['src/CaseFlow/SwitchChecker.php', "if (\$ledger->hasContext(\$path, \$label->line, \$label->text, \$claim, \$text)) {\n                return null;", "if (true) {\n                return null;", 'a context record is no longer required for an ambiguous neighbor'],
+    ['src/CaseFlow/SwitchChecker.php', "        if (count(\$members) === 1) {\n            foreach (\$claims as [\$claimText, \$claimPosition]) {", "        if (true) {\n            return null;\n        }\n        if (count(\$members) === 1) {\n            foreach (\$claims as [\$claimText, \$claimPosition]) {", 'a context record is no longer required for an ambiguous neighbor'],
     ['src/CaseFlow/SwitchChecker.php', "if (!\$label->isDefault && self::isBareMultilineCondition(\$tokens, \$label)) {", "if (false) {", 'a bare multi-line case condition is accepted'],
     ['src/CaseFlow/SwitchChecker.php', "if (FallThroughWording::mentionsFallThrough(FallThroughWording::commentText(\$comment->text))) {\n                \$diagnostics[] = self::violation(\$path, \$comment->line, 'SWITCH_CLAIM_MISPLACED'", "if (false) {\n                \$diagnostics[] = self::violation(\$path, \$comment->line, 'SWITCH_CLAIM_MISPLACED'", 'a misplaced claim is accepted'],
     ['src/CaseFlow/SwitchChecker.php', "if (str_contains(\$comment->text, \"\\n\")) {\n                if (FallThroughWording::mentionsFallThrough(\$text)) {", "if (false) {\n                if (FallThroughWording::mentionsFallThrough(\$text)) {", 'a multi-line block comment claim is no longer unresolved'],
     ['src/CaseFlow/SwitchChecker.php', "if (\$lastCode === null) {\n            return \$diagnostics;\n        }\n\n        \$termination = self::termination(\$path, \$tokens, \$bodyStart", "if (false) {\n            return \$diagnostics;\n        }\n\n        \$termination = self::termination(\$path, \$tokens, \$bodyStart", 'stacked empty labels are treated as undocumented fall-throughs'],
-    ['src/CaseFlow/SwitchLocator.php', "} elseif (\$token->text === ':' && \$pending > 0) {\n                \$pending--;", "} elseif (false) {\n                \$pending--;", 'a ternary colon ends the case label'],
+    ['src/CaseFlow/SwitchLocator.php', "} elseif (TokenList::isChar(\$token, ':') && \$pending > 0) {\n                \$pending--;", "} elseif (false) {\n                \$pending--;", 'a ternary colon ends the case label'],
     ['src/CaseFlow/SwitchLocator.php', "if (\$token->is(T_SWITCH)) {\n                \$index = self::end(\$tokens, \$index);\n                continue;\n            }\n            if (\$tokens->opensGroup(\$index)) {\n                \$closer = \$tokens->closer(\$index);\n                if (\$closer === null) {\n                    throw new UnsupportedStructure('An unbalanced group inside a switch body.', \$token->line);", "if (false) {\n                \$index = self::end(\$tokens, \$index);\n                continue;\n            }\n            if (\$tokens->opensGroup(\$index)) {\n                \$closer = \$tokens->closer(\$index);\n                if (\$closer === null) {\n                    throw new UnsupportedStructure('An unbalanced group inside a switch body.', \$token->line);", 'a nested alternative-syntax switch leaks its labels into the outer switch'],
-    ['src/CaseFlow/SwitchChecker.php', "\$neighbors[] = [\$group[0][0], implode(' ', \$texts)];", "\$neighbors[] = [\$group[0][0], \$texts[0]];", 'a contradiction wrapped across comment lines is judged line by line'],
+    ['src/CaseFlow/SwitchChecker.php', "\$neighbors[] = [\$group[0][0], implode(' ', \$texts),", "\$neighbors[] = [\$group[0][0], \$texts[0],", 'a contradiction wrapped across comment lines is judged line by line'],
     ['src/CaseFlow/SwitchChecker.php', " || (FallThroughWording::isUncertain(\$judged) && FallThroughWording::namesTransfer(\$judged))", "", 'a question about entering the next case is read as unrelated'],
     ['src/CaseFlow/FallThroughWording.php', "if (\$normalized === 'no break') {\n            return true;\n        }", "if (str_contains(\$normalized, 'break')) {\n            return true;\n        }", 'any text mentioning break is read as clear'],
     ['src/CaseFlow/FallThroughWording.php', "(?<![a-z])(?:break|breaks|fall(?:s|ing)?[- ]?through|fallthrough)(?![a-z])/u'", "(?<![a-z])(?:breaks|fall(?:s|ing)?[- ]?through|fallthrough)(?![a-z])/u'", '"break" no longer names the claim vocabulary'],
     ['src/CaseFlow/ClaimRecord.php', "return implode(\"\\t\", [\$this->file, (string) \$this->line, \$this->label, \$this->comment, \$this->neighbor ?? \"\\0\"]);", "return implode(\"\\t\", [\$this->file, \$this->label, \$this->comment, \$this->neighbor ?? \"\\0\"]);", 'a record applies to a different line'],
-    ['src/CaseFlow/RecordLedger.php', "if (\$problem !== null) {", "if (false) {", 'a malformed record is accepted'],
+    ['src/CaseFlow/RecordLedger.php', "if (preg_match('/^[1-9][0-9]*\$/', \$fields[1]) !== 1) {", "if (false) {", 'a record with a non-numeric line is accepted'],
+    ['src/CaseFlow/SwitchChecker.php', " || FallThroughWording::avoids(\$judged)", "", 'an explicit avoidance of the next case is accepted with a record'],
+    ['src/CaseFlow/SwitchChecker.php', "if (count(\$members) === 1) {", "if (count(\$members) >= 1) {", 'a joined group of neighbor comments is attested by one record'],
+    ['src/CaseFlow/TokenList.php', "if (\$current !== null && (\$current->id === ord(')') || \$current->id === ord(']') || \$current->id === ord('}'))) {", "if (\$current !== null && (\$current->text === ')' || \$current->text === ']' || \$current->text === '}')) {", 'a brace inside a string segment closes the switch group (F8-03c)'],
+    ['src/CaseFlow/TokenList.php', "return \$token !== null && \$token->id === ord(\$character);", "return \$token !== null && \$token->text === \$character;", 'punctuation is matched by text instead of token kind (F8-03c)'],
+    ['src/CaseFlow/TerminationAnalyzer.php', "if (\$token->is(T_EXIT) && self::isCallableExit(\$tokens, \$first, \$end)) {", "if (false) {", 'exit(...) is read as a terminator (F8-03a)'],
+    ['src/CaseFlow/SwitchChecker.php', "        if (\$termination === Termination::Unreachable) {\n            return array_merge(\$diagnostics, [self::unreachable(\$path, \$label)]);", "        if (false) {\n            return array_merge(\$diagnostics, [self::unreachable(\$path, \$label)]);", 'code after a terminator is excused by a claim (F8-03b)'],
+    ['src/CaseFlow/SwitchChecker.php', "        if (\$termination instanceof Diagnostic) {\n            return array_merge(\$diagnostics, [\$termination]);\n        }\n        if (\$termination === Termination::Unreachable) {", "        if (\$claims === [] && \$termination instanceof Diagnostic) {\n            return array_merge(\$diagnostics, [\$termination]);\n        }\n        if (\$termination === Termination::Unreachable) {", 'a claim turns an unanalysed structure into success (F8-03b)'],
+    ['src/CaseFlow/RecordLedger.php', "\$this->bound[\$key][\$occurrence] = true;", "\$this->bound[\$key]['x'] = true;", 'one record silently authorizes several occurrences (F8-02)'],
+    ['src/CaseFlow/SwitchLocator.php', "return new CaseLabel(\$keyword, \$colon, \$next, \$isDefault, \$text, \$line);", "return new CaseLabel(\$keyword, \$colon, \$next, \$isDefault, (string) preg_replace('/\\s+/', ' ', \$text), \$line);", 'whitespace inside a literal of a label is normalized (F8-02)'],
+    ['src/CaseFlow/SwitchChecker.php', "\$token->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]) && str_contains(\$token->text, \"\\n\")", "\$token->is([T_WHITESPACE]) && str_contains(\$token->text, \"\\n\")", 'a line break inside a comment of a case condition is not seen (F8-03d)'],
+    ['src/CaseFlow/SwitchChecker.php', "if (TokenList::isChar(\$tokens->at(\$first), '(') && \$tokens->closer(\$first) === \$last) {", "if (TokenList::isChar(\$tokens->at(\$first), '(')) {", 'a condition that only starts with a group counts as wrapped (F8-03d)'],
 ];
 
 $php = PHP_BINARY;
-$run = static function (string $source) use ($php, $root): int {
-    $command = sprintf('PER_CS_KIT_SRC=%s %s %s > /dev/null 2>&1', escapeshellarg($source), escapeshellarg($php), escapeshellarg($root . '/tests/run.php'));
-    passthru($command, $status);
-
-    return $status;
+$copy = static function (string $work) use ($root): void {
+    foreach (['src', 'tests', 'docs/evidence/phase-3/suite'] as $path) {
+        if (!is_dir($root . '/' . $path)) {
+            fwrite(STDERR, "FAIL: missing $path\n");
+            exit(1);
+        }
+        @mkdir(dirname($work . '/' . $path), 0o777, true);
+        exec('cp -R ' . escapeshellarg($root . '/' . $path) . ' ' . escapeshellarg($work . '/' . $path));
+    }
 };
 
-if ($run($root . '/src') !== 0) {
-    fwrite(STDERR, "FAIL: the unmutated unit suite does not pass, so mutants cannot be judged\n");
+/**
+ * Runs the full suite of a disposable tree with a clean environment.
+ *
+ * @return array{int, string} Exit status and the complete output.
+ */
+$run = static function (string $work) use ($php): array {
+    $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    $environment = ['PATH' => (string) getenv('PATH'), 'PER_CS_KIT_REQUIRE_NO_SKIPS' => '1'];
+    $process = proc_open([$php, $work . '/tests/run.php'], $descriptors, $pipes, $work, $environment);
+    if (!is_resource($process)) {
+        return [255, 'cannot start php'];
+    }
+    $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+
+    return [proc_close($process), $output];
+};
+
+/**
+ * Reads the summary of a suite run, or null when the run did not finish.
+ *
+ * @return array{int, int, int}|null Passed, failed and skipped counts.
+ */
+$summary = static function (string $output): ?array {
+    return preg_match('/^tests: (\d+) passed, (\d+) failed, (\d+) skipped$/m', $output, $match) === 1 ? [(int) $match[1], (int) $match[2], (int) $match[3]] : null;
+};
+
+$baselineDirectory = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
+mkdir($baselineDirectory);
+$copy($baselineDirectory);
+[$status, $output] = $run($baselineDirectory);
+exec('rm -rf ' . escapeshellarg($baselineDirectory));
+$baseline = $summary($output);
+if ($status !== 0 || $baseline === null || $baseline[0] === 0 || $baseline[1] !== 0 || $baseline[2] !== 0) {
+    fwrite(STDERR, "FAIL: the unmutated full suite does not pass with zero failures and zero skips, so mutants cannot be judged\n");
     exit(1);
 }
+$expected = $baseline[0];
 
-$survivors = 0;
+$bad = 0;
 foreach ($mutants as $number => [$file, $search, $replace, $why]) {
     $work = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
     mkdir($work);
-    exec('cp -R ' . escapeshellarg($root . '/src') . ' ' . escapeshellarg($work . '/src'));
+    $copy($work);
     $path = $work . '/' . $file;
     $original = (string) file_get_contents($path);
     if (substr_count($original, $search) !== 1) {
         fwrite(STDERR, sprintf("FAIL mutant %d: the search text no longer matches exactly once in %s (%s)\n", $number + 1, $file, $why));
-        $survivors++;
+        $bad++;
         exec('rm -rf ' . escapeshellarg($work));
         continue;
     }
     file_put_contents($path, str_replace($search, $replace, $original));
-    $status = $run($work . '/src');
+    [$status, $output] = $run($work);
     exec('rm -rf ' . escapeshellarg($work));
+    $result = $summary($output);
     if ($status === 0) {
         fwrite(STDERR, sprintf("FAIL mutant %d SURVIVED: %s (%s)\n", $number + 1, $why, $file));
-        $survivors++;
+        $bad++;
+        continue;
+    }
+    $assertionFailures = preg_match('/^FAIL /m', $output) === 1;
+    if ($result === null || $result[0] + $result[1] !== $expected || $result[2] !== 0 || !$assertionFailures) {
+        fwrite(STDERR, sprintf("FAIL mutant %d INVALID: the run did not finish like the baseline with an assertion failure, so it proves nothing (%s, %s)\n", $number + 1, $why, $file));
+        $bad++;
         continue;
     }
     printf("KILLED mutant %d: %s\n", $number + 1, $why);
 }
 
-printf("mutants: %d, killed: %d, survived or unmatched: %d\n", count($mutants), count($mutants) - $survivors, $survivors);
-exit($survivors === 0 ? 0 : 1);
+printf("mutants: %d, killed: %d, survived, unmatched or invalid: %d\n", count($mutants), count($mutants) - $bad, $bad);
+exit($bad === 0 ? 0 : 1);

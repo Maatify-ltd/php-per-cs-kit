@@ -74,6 +74,17 @@ final readonly class TokenList
     }
 
     /**
+     * Tells whether a token is exactly the single punctuation character, by token kind.
+     *
+     * The comparison is on the token's identifier, never on its text: the text `}` or `;` inside a string, a heredoc or an
+     * interpolated segment belongs to a different token kind (such as `T_ENCAPSED_AND_WHITESPACE`) and is not punctuation.
+     */
+    public static function isChar(?\PhpToken $token, string $character): bool
+    {
+        return $token !== null && $token->id === ord($character);
+    }
+
+    /**
      * Tells whether a token opens a group that {@see TokenList::closer()} can match.
      */
     public function opensGroup(int $index): bool
@@ -83,7 +94,7 @@ final readonly class TokenList
             return false;
         }
 
-        return $token->text === '(' || $token->text === '[' || $token->text === '{'
+        return self::isChar($token, '(') || self::isChar($token, '[') || self::isChar($token, '{')
             || $token->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES, T_ATTRIBUTE]);
     }
 
@@ -91,20 +102,11 @@ final readonly class TokenList
      * Returns the index of the token that closes the group opened at an index, or null when it is unmatched.
      *
      * A parenthesis, bracket or brace group nests with its own kind; attribute and interpolation openers close like
-     * the bracket and brace they replace.
+     * the bracket and brace they replace. Every comparison is on the token kind.
      */
     public function closer(int $open): ?int
     {
-        $token = $this->at($open);
-        if ($token === null) {
-            return null;
-        }
-        $close = match (true) {
-            $token->text === '(' => ')',
-            $token->text === '[', $token->is(T_ATTRIBUTE) => ']',
-            $token->text === '{', $token->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => '}',
-            default => null,
-        };
+        $close = $this->closerOf($this->at($open));
         if ($close === null) {
             return null;
         }
@@ -112,18 +114,12 @@ final readonly class TokenList
         $stack = [$close];
         for ($index = $open + 1; $index < $this->count(); $index++) {
             if ($this->opensGroup($index)) {
-                $inner = $this->at($index);
-                $stack[] = $inner === null ? '' : match (true) {
-                    $inner->text === '(' => ')',
-                    $inner->text === '[', $inner->is(T_ATTRIBUTE) => ']',
-                    default => '}',
-                };
+                $stack[] = $this->closerOf($this->at($index)) ?? 0;
                 continue;
             }
             $current = $this->at($index);
-            if ($current !== null && ($current->text === ')' || $current->text === ']' || $current->text === '}')) {
-                $expected = array_pop($stack);
-                if ($current->text !== $expected) {
+            if ($current !== null && ($current->id === ord(')') || $current->id === ord(']') || $current->id === ord('}'))) {
+                if ($current->id !== array_pop($stack)) {
                     return null;
                 }
                 if ($stack === []) {
@@ -133,5 +129,19 @@ final readonly class TokenList
         }
 
         return null;
+    }
+
+    /**
+     * Returns the token identifier that closes the group a token opens, or null when it opens none.
+     */
+    private function closerOf(?\PhpToken $opener): ?int
+    {
+        return match (true) {
+            $opener === null => null,
+            self::isChar($opener, '(') => ord(')'),
+            self::isChar($opener, '['), $opener->is(T_ATTRIBUTE) => ord(']'),
+            self::isChar($opener, '{'), $opener->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]) => ord('}'),
+            default => null,
+        };
     }
 }

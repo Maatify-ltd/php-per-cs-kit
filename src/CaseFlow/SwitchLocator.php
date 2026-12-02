@@ -101,7 +101,7 @@ final class SwitchLocator
         $line = $tokens->at($switchIndex)->line ?? 0;
         $open = $tokens->firstCode($switchIndex + 1, $tokens->count());
         $conditionEnd = $open === null ? null : $tokens->closer($open);
-        if ($open === null || $conditionEnd === null || $tokens->at($open)?->text !== '(') {
+        if ($open === null || $conditionEnd === null || !TokenList::isChar($tokens->at($open), '(')) {
             throw new UnsupportedStructure('A switch without a parenthesised subject.', $line);
         }
         $bodyOpen = $tokens->firstCode($conditionEnd + 1, $tokens->count());
@@ -109,7 +109,7 @@ final class SwitchLocator
         if ($bodyOpen === null || $opener === null) {
             throw new UnsupportedStructure('A switch without a body.', $line);
         }
-        if ($opener->text === '{') {
+        if (TokenList::isChar($opener, '{')) {
             $close = $tokens->closer($bodyOpen);
             if ($close === null) {
                 throw new UnsupportedStructure('A switch body that is never closed.', $line);
@@ -117,7 +117,7 @@ final class SwitchLocator
 
             return [$bodyOpen, $close];
         }
-        if ($opener->text !== ':') {
+        if (!TokenList::isChar($opener, ':')) {
             throw new UnsupportedStructure('A switch body that starts with neither a brace nor a colon.', $line);
         }
         for ($index = $bodyOpen + 1; $index < $tokens->count(); $index++) {
@@ -152,7 +152,7 @@ final class SwitchLocator
         $next = $tokens->firstCode($index + 1, $limit);
         $token = $next === null ? null : $tokens->at($next);
 
-        return $token !== null && ($token->text === ':' || $token->text === ';');
+        return $token !== null && (TokenList::isChar($token, ':') || TokenList::isChar($token, ';'));
     }
 
     /**
@@ -181,11 +181,11 @@ final class SwitchLocator
                 $index = $closer;
                 continue;
             }
-            if ($token->text === '?') {
+            if (TokenList::isChar($token, '?')) {
                 $pending++;
-            } elseif ($token->text === ':' && $pending > 0) {
+            } elseif (TokenList::isChar($token, ':') && $pending > 0) {
                 $pending--;
-            } elseif ($token->text === ':' || $token->text === ';') {
+            } elseif (TokenList::isChar($token, ':') || TokenList::isChar($token, ';')) {
                 $colon = $index;
                 break;
             }
@@ -200,6 +200,6 @@ final class SwitchLocator
             $text .= $token === null ? '' : ($token->is(T_WHITESPACE) ? ' ' : $token->text);
         }
 
-        return new CaseLabel($keyword, $colon, $next, $isDefault, (string) preg_replace('/\s+/', ' ', $text), $line);
+        return new CaseLabel($keyword, $colon, $next, $isDefault, $text, $line);
     }
 }

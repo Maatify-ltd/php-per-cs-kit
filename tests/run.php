@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Maatify\PerCsKit\Tests\AssertionFailed;
 use Maatify\PerCsKit\Tests\SkippedTest;
 use Maatify\PerCsKit\Tests\TemporaryDirectories;
 use Maatify\PerCsKit\Tests\TestCase;
@@ -15,10 +16,6 @@ $passed = 0;
 $failed = 0;
 $skipped = 0;
 $files = glob(__DIR__ . '/Unit/*Test.php') ?: [];
-$only = getenv('PER_CS_KIT_TEST_FILTER');
-if ($only !== false && $only !== '') {
-    $files = array_values(array_filter($files, static fn(string $file): bool => str_contains(basename($file), $only)));
-}
 sort($files, SORT_STRING);
 foreach ($files as $file) {
     $class = 'Maatify\\PerCsKit\\Tests\\Unit\\' . basename($file, '.php');
@@ -37,9 +34,14 @@ foreach ($files as $file) {
         } catch (SkippedTest $skip) {
             $skipped++;
             echo "SKIP $class::$method: " . $skip->getMessage() . "\n";
-        } catch (Throwable $throwable) {
+        } catch (AssertionFailed $failure) {
             $failed++;
-            echo "FAIL $class::$method: " . $throwable->getMessage() . "\n";
+            echo "FAIL $class::$method: " . $failure->getMessage() . "\n";
+        } catch (Throwable $throwable) {
+            // A test that breaks instead of asserting (a type error, a missing class, a parse error) is a failure too, but it
+            // is reported as ERROR so that the mutation runner can tell a changed decision from a broken program.
+            $failed++;
+            echo "ERROR $class::$method: " . get_class($throwable) . ': ' . $throwable->getMessage() . "\n";
         }
     }
 }

@@ -69,7 +69,9 @@ jobs:
         run: composer test:gates
       - name: Regression controls for the local scripts
         run: composer test:local-scripts
-      - name: Mutation controls for the switch checker (every mutant must be killed)
+      - name: Real test runner ignores inherited source and test selection overrides
+        run: composer test:runner-integrity
+      - name: Mutation controls for the switch checker (every valid mutant must be killed)
         run: composer test:mutation
       - name: Dependency lane controls with a disposable specimen
         run: composer test:lanes

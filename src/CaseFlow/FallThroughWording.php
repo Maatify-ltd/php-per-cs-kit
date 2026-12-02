@@ -29,6 +29,8 @@ namespace Maatify\PerCsKit\CaseFlow;
  *   context record), so an unrelated question about "the next case" stays ordinary; a comment that names none of
  *   them is ordinary prose, needs no record, and is ignored however many other control-flow words it contains.
  * - {@see FallThroughWording::negates()}: the explicit negators, a subset of the opposition vocabulary.
+ * - {@see FallThroughWording::avoids()}: the verbs that say the next case is skipped, stopped or kept from running, the
+ *   other part of the explicit contradiction of a neighbor that names `case` or `switch`.
  * - {@see FallThroughWording::namesTransfer()}: the closed set of verbs that ask whether control enters or continues
  *   into another case. A neighbor that names `case` or `switch`, is uncertain and uses one of them is a question about
  *   the fall-through itself, a known contradiction of a clear claim.
@@ -46,6 +48,9 @@ final class FallThroughWording
 
     /** Closed opposition vocabulary of the claim language: negation plus avoidance and exit verbs. */
     public const string OPPOSITION_PATTERN = '/(?<![a-z])(?:skip|skips|skipped|prevent|prevents|stop|halt|abort|bypass|exit|return|will not|won.t|cannot|can.t|must not|do not|don.t|never|no(?! break)|not|without|instead|but|however)(?![a-z])|from running/u';
+
+    /** Verbs that state that the next case is avoided, skipped or kept from running: an explicit contradiction of a claim. */
+    public const string AVOIDANCE_PATTERN = '/(?<![a-z])(?:skip|skips|skipped|prevent|prevents|stop|halt|abort|bypass)(?![a-z])|from running/u';
 
     /** The claim's own vocabulary: a break or a fall-through form. */
     public const string BREAK_PATTERN = '/(?<![a-z])(?:break|breaks|fall(?:s|ing)?[- ]?through|fallthrough)(?![a-z])/u';
@@ -124,6 +129,14 @@ final class FallThroughWording
     public static function opposes(string $text): bool
     {
         return preg_match(self::OPPOSITION_PATTERN, strtolower($text)) === 1;
+    }
+
+    /**
+     * Tells whether a comment text uses a verb that states that control avoids or skips a case.
+     */
+    public static function avoids(string $text): bool
+    {
+        return preg_match(self::AVOIDANCE_PATTERN, strtolower($text)) === 1;
     }
 
     /**

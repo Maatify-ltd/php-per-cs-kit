@@ -65,7 +65,9 @@ final class TerminationAnalyzerTest extends TestCase
         $this->assertSame(Termination::Terminates, $this->analyze("{\n    echo 1;\n    break;\n}"));
         $this->assertSame(Termination::FallsThrough, $this->analyze("{\n    echo 1;\n}"));
         $this->assertSame(Termination::FallsThrough, $this->analyze(''));
-        $this->assertSame(Termination::Unknown, $this->analyze("break;\necho 'unreachable';"), 'a terminator followed by code is neither a fall-through nor a clean ending');
+        $this->assertSame(Termination::Unreachable, $this->analyze("break;\necho 'unreachable';"), 'a terminator followed by code is neither a fall-through nor a clean ending');
+        $this->assertSame(Termination::Terminates, $this->analyze("break;;"), 'an empty statement after the terminator is not code');
+        $this->assertSame(Termination::Unreachable, $this->analyze("if (\$a) {\n    return;\n} else {\n    return;\n}\necho 'unreachable';"), 'code after a fully terminating if chain');
         $this->assertSame(Termination::Terminates, $this->analyze("echo 1;\n// done\nbreak; // end"));
     }
 

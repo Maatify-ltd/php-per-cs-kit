@@ -11,7 +11,8 @@ namespace Maatify\PerCsKit\CaseFlow;
  * a jump statement (`break`, `continue`, `return`, `goto`), a statement that starts with `throw` or `exit`/`die`
  * (so `$a ?? exit;` and `$x or die()` are ordinary statements, not terminators), a block whose list terminates, an
  * `if` chain with an `else` whose every branch terminates, or a `try` whose body and catches all terminate or whose
- * `finally` terminates. An `if` without `else`, or any ordinary statement, provably falls through. A `break` or
+ * `finally` terminates. The first-class callable `exit(...)` / `die(...)` creates a closure and is an ordinary statement, not
+ * a terminator. An `if` without `else`, or any ordinary statement, provably falls through. A `break` or
  * `return` nested inside a loop, a nested `switch` or an untaken branch is never counted for the outer list. Loops,
  * nested switches and `declare` are {@see Termination::Unknown}. Shapes that the analysis does not model (inline
  * HTML, close tags, goto labels) raise {@see UnsupportedStructure}.
@@ -29,7 +30,9 @@ final class TerminationAnalyzer
         $index = $start;
         while (($first = $tokens->firstCode($index, $end)) !== null) {
             [$next, $result] = self::statement($tokens, $first, $end);
-            $results[] = $result;
+            if (!TokenList::isChar($tokens->at($first), ';')) {
+                $results[] = $result;
+            }
             $index = $next;
         }
 
@@ -40,21 +43,24 @@ final class TerminationAnalyzer
      * Combines the statement results of one list.
      *
      * The list terminates when its last statement does. A terminating statement that is followed by more code leaves
-     * unreachable code behind and is {@see Termination::Unknown}: it is neither a fall-through nor the clean ending
-     * the standard asks for, so it is never reported as either.
+     * unreachable code behind and is {@see Termination::Unreachable}: it is neither a fall-through nor the clean ending
+     * the standard asks for, so it is never reported as either, and a claim never excuses it. Empty statements are ignored.
      *
      * @param list<Termination> $results
      */
     private static function sequence(array $results): Termination
     {
-        if ($results !== [] && $results[array_key_last($results)] === Termination::Terminates) {
-            return Termination::Terminates;
+        $last = $results === [] ? null : $results[array_key_last($results)];
+        foreach (array_slice($results, 0, -1) as $result) {
+            if ($result === Termination::Terminates || $result === Termination::Unreachable) {
+                return Termination::Unreachable;
+            }
         }
-        if (in_array(Termination::Terminates, $results, true) || in_array(Termination::Unknown, $results, true)) {
-            return Termination::Unknown;
+        if ($last === Termination::Terminates || $last === Termination::Unreachable) {
+            return $last;
         }
 
-        return Termination::FallsThrough;
+        return in_array(Termination::Unknown, $results, true) ? Termination::Unknown : Termination::FallsThrough;
     }
 
     /**
@@ -66,6 +72,9 @@ final class TerminationAnalyzer
     {
         if (in_array(Termination::FallsThrough, $branches, true)) {
             return Termination::FallsThrough;
+        }
+        if (in_array(Termination::Unreachable, $branches, true)) {
+            return Termination::Unreachable;
         }
 
         return in_array(Termination::Unknown, $branches, true) ? Termination::Unknown : Termination::Terminates;
@@ -86,10 +95,10 @@ final class TerminationAnalyzer
         }
         $line = $token->line;
 
-        if ($token->text === ';') {
+        if (TokenList::isChar($token, ';')) {
             return [$first + 1, Termination::FallsThrough];
         }
-        if ($token->text === '{') {
+        if (TokenList::isChar($token, '{')) {
             $close = self::group($tokens, $first, $line);
 
             return [$close + 1, self::analyze($tokens, $first + 1, $close)];
@@ -100,9 +109,13 @@ final class TerminationAnalyzer
         if ($token->is(T_STRING)) {
             $after = $tokens->firstCode($first + 1, $end);
             $following = $after === null ? null : $tokens->at($after);
-            if ($following !== null && $following->text === ':') {
+            if ($following !== null && TokenList::isChar($following, ':')) {
                 throw new UnsupportedStructure('A goto label inside a case body.', $line);
             }
+        }
+
+        if ($token->is(T_EXIT) && self::isCallableExit($tokens, $first, $end)) {
+            return [self::simpleEnd($tokens, $first, $end), Termination::FallsThrough];
         }
 
         return match (true) {
@@ -113,6 +126,31 @@ final class TerminationAnalyzer
             self::declaresBlock($tokens, $first, $end) => [self::declaration($tokens, $first, $end), Termination::FallsThrough],
             default => [self::simpleEnd($tokens, $first, $end), Termination::FallsThrough],
         };
+    }
+
+    /**
+     * Tells whether an `exit` or `die` at an index is the first-class callable `exit(...)`, which creates a closure and
+     * never terminates anything, as opposed to an invocation.
+     *
+     * @throws UnsupportedStructure When the callable is used as more than a plain statement, a form that is not modelled.
+     */
+    private static function isCallableExit(TokenList $tokens, int $first, int $end): bool
+    {
+        $open = $tokens->firstCode($first + 1, $end);
+        if ($open === null || !TokenList::isChar($tokens->at($open), '(')) {
+            return false;
+        }
+        $close = $tokens->closer($open);
+        $inner = $close === null ? null : $tokens->firstCode($open + 1, $close);
+        if ($close === null || $inner === null || $tokens->at($inner)?->is(T_ELLIPSIS) !== true || $tokens->lastCode($open + 1, $close) !== $inner) {
+            return false;
+        }
+        $after = $tokens->firstCode($close + 1, $end);
+        if ($after === null || !TokenList::isChar($tokens->at($after), ';')) {
+            throw new UnsupportedStructure('A first-class callable `exit(...)` used inside a larger expression.', $tokens->at($first)->line ?? 0);
+        }
+
+        return true;
     }
 
     /**
@@ -147,7 +185,7 @@ final class TerminationAnalyzer
                 $index = self::group($tokens, $index, $line);
                 continue;
             }
-            if ($token->text === ';') {
+            if (TokenList::isChar($token, ';')) {
                 return $index + 1;
             }
             if ($token->is([T_CLOSE_TAG, T_INLINE_HTML])) {
@@ -175,7 +213,7 @@ final class TerminationAnalyzer
         }
         $next = $tokens->firstCode($first + 1, $end);
         $following = $next === null ? null : $tokens->at($next);
-        if ($following !== null && $following->text === '&') {
+        if ($following !== null && TokenList::isChar($following, '&')) {
             $next = $tokens->firstCode($next + 1, $end);
             $following = $next === null ? null : $tokens->at($next);
         }
@@ -196,10 +234,10 @@ final class TerminationAnalyzer
             if ($token === null) {
                 break;
             }
-            if ($token->text === '{') {
+            if (TokenList::isChar($token, '{')) {
                 return self::group($tokens, $index, $line) + 1;
             }
-            if ($token->text === ';') {
+            if (TokenList::isChar($token, ';')) {
                 return $index + 1;
             }
             if ($tokens->opensGroup($index)) {
@@ -230,7 +268,7 @@ final class TerminationAnalyzer
             }
             if ($token->is([T_IF, T_ELSEIF])) {
                 $open = $tokens->firstCode($index + 1, $end);
-                if ($open === null || $tokens->at($open)?->text !== '(') {
+                if ($open === null || !TokenList::isChar($tokens->at($open), '(')) {
                     throw new UnsupportedStructure('An if without a parenthesised condition.', $line);
                 }
                 $index = self::group($tokens, $open, $line) + 1;
@@ -279,7 +317,7 @@ final class TerminationAnalyzer
         if ($first === null || $token === null) {
             throw new UnsupportedStructure('An if branch without a body.', $line);
         }
-        if ($token->text === ':') {
+        if (TokenList::isChar($token, ':')) {
             $results = [];
             $cursor = $first + 1;
             while (($start = $tokens->firstCode($cursor, $end)) !== null) {
@@ -312,7 +350,7 @@ final class TerminationAnalyzer
         $finally = null;
         $index = $first + 1;
         $open = $tokens->firstCode($index, $end);
-        if ($open === null || $tokens->at($open)?->text !== '{') {
+        if ($open === null || !TokenList::isChar($tokens->at($open), '{')) {
             throw new UnsupportedStructure('A try without a block.', $line);
         }
         $close = self::group($tokens, $open, $line);
@@ -326,11 +364,11 @@ final class TerminationAnalyzer
             }
             if ($head->is(T_CATCH)) {
                 $paren = $tokens->firstCode($next + 1, $end);
-                if ($paren === null || $tokens->at($paren)?->text !== '(') {
+                if ($paren === null || !TokenList::isChar($tokens->at($paren), '(')) {
                     throw new UnsupportedStructure('A catch without a parenthesised type.', $line);
                 }
                 $block = $tokens->firstCode(self::group($tokens, $paren, $line) + 1, $end);
-                if ($block === null || $tokens->at($block)?->text !== '{') {
+                if ($block === null || !TokenList::isChar($tokens->at($block), '{')) {
                     throw new UnsupportedStructure('A catch without a block.', $line);
                 }
                 $blockEnd = self::group($tokens, $block, $line);
@@ -340,7 +378,7 @@ final class TerminationAnalyzer
             }
             if ($head->is(T_FINALLY)) {
                 $block = $tokens->firstCode($next + 1, $end);
-                if ($block === null || $tokens->at($block)?->text !== '{') {
+                if ($block === null || !TokenList::isChar($tokens->at($block), '{')) {
                     throw new UnsupportedStructure('A finally without a block.', $line);
                 }
                 $blockEnd = self::group($tokens, $block, $line);
@@ -350,7 +388,7 @@ final class TerminationAnalyzer
             break;
         }
 
-        return [$index, $finally === Termination::Terminates ? Termination::Terminates : self::allBranches($branches)];
+        return [$index, $finally === Termination::Terminates || $finally === Termination::Unreachable ? $finally : self::allBranches($branches)];
     }
 
     /**
@@ -379,13 +417,13 @@ final class TerminationAnalyzer
         }
 
         $open = self::required($tokens, $first + 1, $end, $line);
-        if ($tokens->at($open)?->text !== '(') {
+        if (!TokenList::isChar($tokens->at($open), '(')) {
             throw new UnsupportedStructure('A loop or declare without a parenthesised head.', $line);
         }
         $afterHead = self::group($tokens, $open, $line) + 1;
         $bodyStart = self::required($tokens, $afterHead, $end, $line);
         $body = $tokens->at($bodyStart);
-        if ($body !== null && $body->text === ':') {
+        if ($body !== null && TokenList::isChar($body, ':')) {
             $closers = [T_ENDWHILE, T_ENDFOR, T_ENDFOREACH, T_ENDDECLARE];
             for ($index = $bodyStart + 1; $index < $end; $index++) {
                 $current = $tokens->at($index);
@@ -405,7 +443,7 @@ final class TerminationAnalyzer
             }
             throw new UnsupportedStructure('An alternative-syntax loop without its end keyword.', $line);
         }
-        if ($body !== null && $body->text === ';') {
+        if ($body !== null && TokenList::isChar($body, ';')) {
             return $bodyStart + 1;
         }
 

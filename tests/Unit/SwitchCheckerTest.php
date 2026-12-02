@@ -7,6 +7,7 @@ namespace Maatify\PerCsKit\Tests\Unit;
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
 use Maatify\PerCsKit\CaseFlow\SwitchChecker;
 use Maatify\PerCsKit\Report\Diagnostic;
+use Maatify\PerCsKit\Tests\SkippedTest;
 use Maatify\PerCsKit\Tests\TestCase;
 use Maatify\PerCsKit\Token\SourceTokenizer;
 
@@ -232,8 +233,8 @@ final class SwitchCheckerTest extends TestCase
         $this->assertSame(['V:SWITCH_CASE_CONDITION_MULTILINE'], $this->codes($this->diagnostics("    case \$a === 10\n        && \$b === 20:\n        break;\n")));
         $this->assertSame([], $this->run("    case (\n        \$a === 10\n        && \$b === 20\n    ):\n        break;\n"));
         $this->assertSame([], $this->run("    case \$a ? 1 : 2:\n        break;\n    case \$b ? (\$c ? 1 : 2) : 3:\n        break;\n"));
-        $this->assertSame([], $this->run("    case foo(\n        1,\n        2,\n    ):\n        break;\n"), 'a newline inside a call is inside a group, not a bare multi-line condition');
         $this->assertSame([], $this->run("    case 'a\nb':\n        break;\n"), 'a newline inside a string literal is not a line break of the condition');
+        $this->assertSame([], $this->run("    case \"x\\{\$a}\nz\":\n        break;\n"), 'nor is a newline inside an interpolated string segment');
     }
 
     public function testMalformedSwitchIsUnresolvedAndDoesNotHideOthers(): void
@@ -249,6 +250,115 @@ final class SwitchCheckerTest extends TestCase
     public function testTheCheckIdIsTheSwitchCaseVerificationIdentifier(): void
     {
         $this->assertSame('switch-case-verification', SwitchChecker::CHECK_ID);
+    }
+
+    public function testAnUnwrappedMultilineConditionIsAViolationWhateverItsNestedGroupsLookLike(): void
+    {
+        $pairs = [
+            ["    case foo(\n        1,\n        2,\n    ):\n        break;\n", true],
+            ["    case (foo(\n        1,\n        2,\n    )):\n        break;\n", false],
+            ["    case (\n        \$a\n    ) + (\n        \$b\n    ):\n        break;\n", true],
+            ["    case (\n        (\n            \$a\n        ) + (\n            \$b\n        )\n    ):\n        break;\n", false],
+            ["    case \$a\n        . 'b':\n        break;\n", true],
+            ["    case (\n        \$a\n        . 'b'\n    ):\n        break;\n", false],
+            ["    case \$a /* spans\n    lines */ + 1:\n        break;\n", true],
+            ["    case foo(1, 2):\n        break;\n", false],
+            ["    case 'a\nb':\n        break;\n", false],
+            ["    case \"a\" . 'b\nc':\n        break;\n", false],
+        ];
+        foreach ($pairs as [$body, $violates]) {
+            $this->assertSame($violates ? ['V:SWITCH_CASE_CONDITION_MULTILINE'] : [], $this->run($body), $body);
+        }
+    }
+
+    public function testALiteralWithABraceOrSemicolonSegmentNeitherTruncatesTheSwitchNorHidesTheNextLabel(): void
+    {
+        foreach (['echo "{$x}}";', 'echo "$a:$b";', 'echo "$a;$b";', "echo <<<TXT\n{\$x}}\nTXT;"] as $statement) {
+            $found = $this->run("    case 1:\n        $statement\n    case 2:\n        break;\n");
+            $this->assertSame(['V:SWITCH_FALLTHROUGH_UNDOCUMENTED'], $found, $statement . ' must not hide the undocumented fall-through into the next label');
+        }
+        $this->assertSame([], $this->run("    case 1:\n        echo \"{\$x}}\";\n        break;\n    case 2:\n        break;\n"));
+        $this->assertSame([], $this->run("    case 1:\n        return \"\$a;\$b\";\n    case 2:\n        break;\n"), 'a semicolon segment of a string does not end the statement');
+        $this->assertSame([], $this->run("    case \"x\$a:\$b\":\n        return 1;\n    case 2:\n        break;\n"), 'a colon segment of a string does not end the label');
+    }
+
+    public function testExitAsAFirstClassCallableDoesNotTerminate(): void
+    {
+        if (version_compare((string) phpversion(), '8.4.0', '<')) {
+            throw new SkippedTest('exit(...) parses from PHP 8.4');
+        }
+        foreach (['exit(...);', 'die(...);'] as $statement) {
+            $this->assertSame(['V:SWITCH_FALLTHROUGH_UNDOCUMENTED'], $this->run("    case 1:\n        $statement\n    case 2:\n        break;\n"), $statement . ' creates a closure and falls through');
+            $this->assertSame(['V:SWITCH_FINAL_CASE_UNTERMINATED'], $this->run("    case 1:\n        break;\n    case 2:\n        $statement\n"), $statement . ' as the last statement of the final case');
+            $this->assertSame([], $this->run("    case 1:\n        $statement\n        // no break\n    case 2:\n        break;\n"), 'a clear claim documents the real fall-through');
+        }
+        foreach (['exit;', 'exit();', 'exit(1);', "die('x');"] as $statement) {
+            $this->assertSame([], $this->run("    case 1:\n        $statement\n    case 2:\n        break;\n"), $statement . ' really terminates');
+        }
+    }
+
+    public function testAClaimNeverTurnsAnUnanalysedStructureIntoSuccess(): void
+    {
+        $label = "    case 1:\n        done:\n        echo 'x';\n        // Deliberate fall-through.\n    case 2:\n        break;\n";
+        $this->assertSame(['U:SWITCH_UNSUPPORTED_SYNTAX'], $this->run($label), 'a goto label with a claim');
+        $this->assertSame(['U:SWITCH_UNSUPPORTED_SYNTAX'], $this->run(str_replace("        // Deliberate fall-through.\n", '', $label)), 'a goto label without one');
+        $html = "    case 1:\n        echo 'x';\n        ?>text<?php\n        // Deliberate fall-through.\n    case 2:\n        break;\n";
+        $this->assertSame(['U:SWITCH_UNSUPPORTED_SYNTAX'], $this->run($html), 'inline HTML with a claim');
+    }
+
+    public function testACodeAfterAnUnconditionalTerminatorIsNotExcusedByAClaim(): void
+    {
+        $with = "    case 1:\n        return 1;\n        echo 'dead';\n        // Deliberate fall-through.\n    case 2:\n        break;\n";
+        $this->assertSame(['U:SWITCH_UNREACHABLE_CODE'], $this->run($with));
+        $without = "    case 1:\n        return 1;\n        echo 'dead';\n    case 2:\n        break;\n";
+        $this->assertSame(['U:SWITCH_UNREACHABLE_CODE'], $this->run($without));
+        $final = "    case 1:\n        break;\n    case 2:\n        return 1;\n        echo 'dead';\n";
+        $this->assertSame(['U:SWITCH_UNREACHABLE_CODE'], $this->run($final));
+        $legitimate = "    case 1:\n        foreach (\$xs as \$x) {\n            echo \$x;\n        }\n        // Deliberate fall-through.\n    case 2:\n        break;\n";
+        $this->assertSame([], $this->run($legitimate), 'a conditional or loop ending stays accepted with a claim');
+    }
+
+    public function testAnExplicitAvoidanceOfTheNextCaseIsAContradictionNoRecordCanCure(): void
+    {
+        foreach (['Skip the next case.', 'We must skip the next case.', 'Stop before the next case.', 'Bypass the next case.', 'This keeps the next case from running.'] as $neighbor) {
+            $source = "    case 1:\n        echo 'x';\n        // Deliberate fall-through.\n        // $neighbor\n    case 2:\n        break;\n";
+            $this->assertSame(['U:SWITCH_CLAIM_CONTRADICTED'], $this->run($source), $neighbor);
+            $record = "s.php\t4\tcase 1:\tDeliberate fall-through.\t$neighbor\n";
+            $this->assertSame(['U:RECORD_UNUSED', 'U:SWITCH_CLAIM_CONTRADICTED'], $this->run($source, $record), $neighbor . ' with a matching record');
+        }
+    }
+
+    public function testARecordBindsOnlyTheExactLabelBytesIncludingLiteralWhitespace(): void
+    {
+        $unusual = 'Left out on purpose so the next case handles it.';
+        $source = static fn(string $label): string => "    case $label:\n        echo 'x';\n        // $unusual\n    case 2:\n        break;\n";
+        $this->assertSame([], $this->run($source("'a b'"), "s.php\t4\tcase 'a b':\t$unusual\n"));
+        $this->assertSame(['U:RECORD_UNUSED', 'V:SWITCH_FALLTHROUGH_UNDOCUMENTED'], $this->run($source("'a  b'"), "s.php\t4\tcase 'a b':\t$unusual\n"), 'two spaces inside the literal are another occurrence');
+        $this->assertSame([], $this->run($source("'a  b'"), "s.php\t4\tcase 'a  b':\t$unusual\n"));
+    }
+
+    public function testOneRecordCannotAuthorizeTwoDistinctOccurrencesOnOneLine(): void
+    {
+        $unusual = 'Left out on purpose so the next case handles it.';
+        $both = "<?php\nswitch (\$a) { case 1: echo 'x'; /* $unusual */ case 2: break; } switch (\$b) { case 1: echo 'x'; /* $unusual */ case 2: break; }\n";
+        $record = "s.php\t2\tcase 1:\t$unusual\n";
+        $this->assertSame(['U:RECORD_AMBIGUOUS'], $this->codes($this->check($both, $record)), 'the single record cannot attest two occurrences');
+        $one = "<?php\nswitch (\$a) { case 1: echo 'x'; /* $unusual */ case 2: break; }\n";
+        $this->assertSame([], $this->codes($this->check($one, $record)), 'a record for one occurrence stays valid');
+    }
+
+    public function testARecordAttestsOneExactNeighborCommentNotAJoinedGroup(): void
+    {
+        $neighbor = 'A helper can return here before the next case reads its data.';
+        $single = "    case 1:\n        echo 'x';\n        // Deliberate fall-through.\n        // $neighbor\n    case 2:\n        break;\n";
+        $this->assertSame([], $this->run($single, "s.php\t4\tcase 1:\tDeliberate fall-through.\t$neighbor\n"));
+        $wrapped = "    case 1:\n        echo 'x';\n        // Deliberate fall-through.\n        // A helper can return here\n        // before the next case reads its data.\n    case 2:\n        break;\n";
+        $this->assertSame(['U:RECORD_UNUSED', 'U:SWITCH_CONTEXT_UNRESOLVED'], $this->run($wrapped, "s.php\t4\tcase 1:\tDeliberate fall-through.\t$neighbor\n"), 'the joined text is not one exact comment');
+        $this->assertSame(['U:RECORD_UNUSED', 'U:SWITCH_CONTEXT_UNRESOLVED'], $this->run($wrapped, "s.php\t4\tcase 1:\tDeliberate fall-through.\tA helper can return here\n"), 'one member of a wrapped neighbor does not attest the whole');
+        $changedComment = str_replace('Deliberate fall-through.', 'No break.', $single);
+        $this->assertSame(['U:RECORD_UNUSED', 'U:SWITCH_CONTEXT_UNRESOLVED'], $this->run($changedComment, "s.php\t4\tcase 1:\tDeliberate fall-through.\t$neighbor\n"), 'a changed claim comment');
+        $changedNeighbor = str_replace('reads its data', 'reads its input', $single);
+        $this->assertSame(['U:RECORD_UNUSED', 'U:SWITCH_CONTEXT_UNRESOLVED'], $this->run($changedNeighbor, "s.php\t4\tcase 1:\tDeliberate fall-through.\t$neighbor\n"), 'a changed neighbor');
     }
 
     /**
