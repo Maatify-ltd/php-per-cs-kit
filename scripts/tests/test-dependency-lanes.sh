@@ -22,7 +22,10 @@ specimen() { # specimen <name> <abandoned for 2.0.0: true|false>
   jq -n '{name: "vendor/probe", version: "1.0.0", require: {php: ">=8.4"}}' > "$dir/pkgs/a/composer.json"
   jq -n --argjson abandoned "$2" '{name: "vendor/probe", version: "2.0.0", require: {php: ">=8.5"}, abandoned: $abandoned}' > "$dir/pkgs/b/composer.json"
   jq '.repositories = [{"type": "path", "url": "pkgs/*", "options": {"symlink": false}}, {"packagist.org": false}]
-      | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
+      | del(.["require-dev"], .autoload) | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
+  # The lane has no opt-out: a specimen owns an explicit no-op hook, which the hook controls below replace or remove.
+  mkdir -p "$dir/scripts/lane-checks"
+  printf '#!/usr/bin/env bash\n# Specimen-owned no-op hook: the specimen has no repository checks.\ntrue\n' > "$dir/scripts/lane-checks/root.sh"
   echo "$dir"
 }
 lane() { bash "$1/scripts/verify-dependency-lane.sh" "$2" >"$1.$2.out" 2>&1; }
@@ -80,5 +83,49 @@ jq --arg v "$workspace/escape3/bin" '.config["bin-dir"] = $v' "$d/composer.json"
 status=0; lane "$d" lowest || status=$?
 if [[ "$status" != 0 && -z "$(ls -A "$workspace/escape3")" ]] && grep -q 'outside the workspace' "$d.lowest.out"; then ok 'a bin-dir outside the workspace in composer.json is refused before resolution'
 else bad "a manifest bin-dir was not refused (status $status)"; cat "$d.lowest.out" >&2; fi
+
+# Lane checks (hooks): a repository-owned hook runs inside the disposable workspace against the RESOLVED vendor/, receives
+# the workspace, the repository root and the lane, and its failure fails the lane.
+d="$(specimen hook-pass false)"
+cat > "$d/scripts/lane-checks/root.sh" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -f "$1/vendor/autoload.php" && -f "$1/composer.lock" && "$3" =~ ^(highest|lowest)$ && -f "$2/composer.json" ]] || exit 1
+[[ "$1" != "$2" ]] || exit 1
+echo "hook saw resolved vendor in $3 lane"
+HOOK
+if lane "$d" highest && grep -q 'hook saw resolved vendor in highest lane' "$d.highest.out"; then ok 'a lane hook runs in the workspace against the resolved vendor/ and gets the lane'
+else bad 'the lane hook did not run against the resolved vendor/'; cat "$d.highest.out" >&2; fi
+d="$(specimen hook-fail false)"
+printf '#!/usr/bin/env bash\necho hook-failed >&2\nexit 1\n' > "$d/scripts/lane-checks/root.sh"
+status=0; lane "$d" lowest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'hook-failed' "$d.lowest.out"; then ok 'a failing lane hook fails the lane'
+else bad "a failing lane hook did not fail the lane (status $status)"; cat "$d.lowest.out" >&2; fi
+d="$(specimen hook-absent false)"; rm "$d/scripts/lane-checks/root.sh"
+status=0; lane "$d" highest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'required lane hook scripts/lane-checks/root.sh is missing or empty' "$d.highest.out"; then ok 'an absent required lane hook fails the lane even though resolution and audit pass'
+else bad "an absent required lane hook did not fail the lane (status $status)"; cat "$d.highest.out" >&2; fi
+# The lane has no opt-out: a variable inherited from a caller or the environment cannot make a missing hook pass.
+for value in optional required 1 true; do
+  status=0; PER_CS_KIT_LANE_HOOKS="$value" lane "$d" highest || status=$?
+  if [[ "$status" != 0 ]] && grep -q 'is missing or empty' "$d.highest.out"; then ok "an inherited PER_CS_KIT_LANE_HOOKS=$value cannot opt a missing hook out"
+  else bad "PER_CS_KIT_LANE_HOOKS=$value let a missing hook pass (status $status)"; cat "$d.highest.out" >&2; fi
+done
+# An empty hook, or one with only blanks and comments, is a no-op that runs nothing: it fails like a missing hook.
+d="$(specimen hook-empty false)"; : > "$d/scripts/lane-checks/root.sh"
+status=0; lane "$d" highest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'is missing or empty' "$d.highest.out"; then ok 'an empty lane hook fails the lane'
+else bad "an empty lane hook passed (status $status)"; cat "$d.highest.out" >&2; fi
+printf '#!/usr/bin/env bash\n\n   # only a comment\n\n' > "$d/scripts/lane-checks/root.sh"
+status=0; PER_CS_KIT_LANE_HOOKS=optional lane "$d" highest || status=$?
+if [[ "$status" != 0 ]] && grep -q 'is missing or empty' "$d.highest.out"; then ok 'a lane hook with only blanks and comments fails the lane, also under an inherited optional variable'
+else bad "a comment-only lane hook passed (status $status)"; cat "$d.highest.out" >&2; fi
+for real in root php-cs-fixer; do
+  [[ -s "$root/scripts/lane-checks/$real.sh" ]] && ok "the real required hook scripts/lane-checks/$real.sh exists and is not empty" || bad "the real required hook $real.sh is missing or empty"
+done
+for manifest in ../escape /abs/path a/../b missing-dir; do
+  status=0; bash "$d/scripts/verify-dependency-lane.sh" highest "$manifest" >"$d.manifest.out" 2>&1 || status=$?
+  [[ "$status" == 2 ]] && ok "the manifest directory '$manifest' is refused" || bad "the manifest directory '$manifest' was not refused (status $status)"
+done
 
 exit "$failed"

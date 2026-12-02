@@ -71,6 +71,10 @@ jobs:
         run: composer test:local-scripts
       - name: Dependency lane controls with a disposable specimen
         run: composer test:lanes
+      - name: PHP lint of the repository-owned source and tests
+        run: |
+          set -euo pipefail
+          find src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 
   compat:
     name: Compat PHP ${{ matrix.php }} (${{ matrix.dependencies }})
@@ -94,17 +98,43 @@ jobs:
           php-version: ${{ matrix.php }}
       - name: Composer validate --strict
         run: composer validate --strict
+      - name: Unit tests of the verification core on this PHP minor (a skipped test fails)
+        env:
+          PER_CS_KIT_REQUIRE_NO_SKIPS: "1"
+        run: composer test:unit
       - name: Dependency policy is exact before resolution
         run: composer verify:policy
-      - name: Resolve, check platform and audit the ${{ matrix.dependencies }} lane in a disposable workspace
+      - name: Resolve, check platform, audit, PHPStan max and unit tests in the ${{ matrix.dependencies }} lane (disposable workspace)
         env:
           DEPENDENCIES: ${{ matrix.dependencies }}
         run: bash scripts/verify-dependency-lane.sh "$DEPENDENCIES"
 
+  own-source:
+    name: Own-source raw check PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The pinned base tool does not run natively on PHP 8.6 yet (DEC-005 release gate): that lane is not attempted here.
+        php: ["8.4", "8.5"]
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: ${{ matrix.php }}
+      - name: Own-source construct report controls
+        run: composer test:own-source-report
+      - name: Raw @PER-CS3x0 check of this repository's own PHP (not full PER-CS 3.1 conformance; isolated tool root, exact policy and audit)
+        run: bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
+
   ci-gate:
     name: CI gate
     if: always()
-    needs: [workflow-lint, static, compat]
+    needs: [workflow-lint, static, compat, own-source]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -32,6 +32,11 @@ Exit status `0` means every CI gate passed. The script never modifies your check
 | Negative and positive controls of the dependency gate | `composer test:gates` |
 | Regression controls of the local scripts | `composer test:local-scripts` |
 | Dependency lane controls with a disposable specimen | `composer test:lanes` |
+| Unit tests of the verification core (dependency-free, no `vendor/` needed; a skipped test fails with `PER_CS_KIT_REQUIRE_NO_SKIPS=1`) | `composer test:unit` |
+| PHPStan level max over `src/` and `tests/` and the unit suite, against the resolved dependencies of each lane (disposable workspace) | `composer verify:lane -- highest` and `composer verify:lane -- lowest` |
+| Own-source report controls | `composer test:own-source-report` |
+| Raw base-tool check of this repository's own PHP in an isolated tool root (not full PER-CS conformance; PHP 8.4 and 8.5 only, on 8.6 it is unqualified and `verify-local` ends as a reduced run, DEC-005) | `composer verify:lane -- highest tools/php-cs-fixer` |
+| Same raw check followed by the explicit incompleteness verdict (exits `3` by design while coverage is incomplete, see the [obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md)) | `composer verify:own-style` |
 | Manifest validity | `composer validate --strict` |
 | Dependency policy before resolution | `composer verify:policy` |
 | Dependency lanes: resolve, real platform requirements and audit, in a disposable workspace | `composer verify:lane -- highest` (latest compatible on the actual PHP platform) and `composer verify:lane -- lowest` (lowest bounds on the declared minimum platform 8.4.0) |

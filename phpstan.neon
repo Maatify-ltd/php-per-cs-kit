@@ -1,0 +1,8 @@
+# PHPStan at level max over the repository-owned PHP paths (Package Building Standard section 21, CI Workflow Standard
+# section 8): no baseline, no ignoreErrors, no inline suppression. scripts/ holds shell scripts and one tooling
+# configuration file that is syntax-checked and style-checked instead.
+parameters:
+    level: max
+    paths:
+        - src
+        - tests

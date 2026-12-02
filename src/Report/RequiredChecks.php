@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\PerCsKit\Report;
+
+/**
+ * Identifiers of the checks a complete PER-CS 3.1 verification must run, and which of them exist yet.
+ *
+ * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A check that is required
+ * but not implemented keeps every report incomplete, so no run can end as compliant before the check set is whole.
+ * See docs/implementation/PHASE4_OBLIGATION_LEDGER.md for the obligation behind each identifier.
+ */
+final class RequiredChecks
+{
+    /** Source inventory and tokenization of every PHP file (implemented). */
+    public const string SOURCE_INVENTORY = 'source-inventory';
+
+    /** Exact non-whitespace token comparison used to prove a rewrite is whitespace only (implemented). */
+    public const string TOKEN_COMPARISON = 'token-comparison';
+
+    /** Strategy A: switch, termination and fall-through claim verification replacing `no_break_comment` (planned P4-02). */
+    public const string SWITCH_CASE_VERIFICATION = 'switch-case-verification';
+
+    /** Strategy B lane for `class_definition` with exact structural edits and complete accounting (planned P4-03). */
+    public const string CLASS_DEFINITION_LANE = 'class-definition-lane';
+
+    /** Strategy B lane for `method_argument_space` with exact structural edits and complete accounting (planned P4-03). */
+    public const string METHOD_ARGUMENT_SPACE_LANE = 'method-argument-space-lane';
+
+    /** Supplemental checks for the baseline false negatives: pipes, attributes, `yield from` (planned P4-03). */
+    public const string SUPPLEMENTAL_BASELINE_GAPS = 'supplemental-baseline-gaps';
+
+    /**
+     * Every remaining rule of the unmodified `@PER-CS3x0` base preset, run through the composed command so that the
+     * rules this kit does not override still count toward the verdict (planned P4-03 and P4-04).
+     */
+    public const string BASE_PRESET_LANE = 'base-preset-lane';
+
+    /**
+     * Real PHP syntax and compile validation of every source at the composed boundary. TOKEN_PARSE is only the
+     * engine's grammar parse: it accepts sources that fail compilation (`break;` outside a loop, a duplicate
+     * parameter), so it cannot stand in for this check (planned P4-04).
+     */
+    public const string PHP_SYNTAX_VALIDATION = 'php-syntax-validation';
+
+    /**
+     * Returns every check identifier a complete verification requires, in a fixed order.
+     *
+     * @return list<string>
+     */
+    public static function all(): array
+    {
+        return [
+            self::SOURCE_INVENTORY,
+            self::TOKEN_COMPARISON,
+            self::SWITCH_CASE_VERIFICATION,
+            self::CLASS_DEFINITION_LANE,
+            self::METHOD_ARGUMENT_SPACE_LANE,
+            self::SUPPLEMENTAL_BASELINE_GAPS,
+            self::BASE_PRESET_LANE,
+            self::PHP_SYNTAX_VALIDATION,
+        ];
+    }
+
+    /**
+     * Returns the identifiers that are implemented in this revision, in the same fixed order.
+     *
+     * @return list<string>
+     */
+    public static function implemented(): array
+    {
+        return [self::SOURCE_INVENTORY, self::TOKEN_COMPARISON];
+    }
+}
