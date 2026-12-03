@@ -208,11 +208,14 @@ $check($codes === ['STRATEGY_B_PATH_REFUSED'] && $r->outcome() === Outcome::Erro
 $check(!file_exists(sys_get_temp_dir() . '/escape.php'), 'no file was written outside the disposable workspace');
 shell_exec('rm -rf ' . escapeshellarg($tmp));
 
-// 5. Paired inputs for the PER-CS 3.1 obligations that the preset does not verify (sections 8, 11 and 12.2). Each variant is
+// 5. Paired inputs for the PER-CS 3.1 obligations that the preset does not verify (sections 8, 9, 11 and 12). Each variant is
 // otherwise conformant (strict_types header, the fixer's own `class {};` body) so that the only finding is the obligation
-// under test: the real class_definition and method_argument_space lanes and the base component accept it, and only the
-// supplemental checker reports exactly the one code. The 8-space variant is also rewritten by an indentation rule of the base
-// component: that is a second, correct finding of another rule, so only the supplemental code is asserted for it.
+// under test. The last column says what the real lanes are asserted to do: true = all three accept it (only the supplemental
+// checker reports exactly the expected codes); 'tool' = the real class_definition rule rewrites it outside the approved join and
+// the lane rejects it; 'any' = the supplemental codes are asserted and the outcome of each real lane is only printed (INFO) for
+// the record, no acceptance is claimed (the preset itself reports some of these shapes, such as a second parameter-attribute
+// block indented differently). The 8-space anonymous-class variant is also rewritten by an indentation rule of the base
+// component: a second, correct finding of another rule, so only the supplemental code is asserted for it (false).
 $header = "<?php\n\ndeclare(strict_types=1);\n\n";
 $gen = "function g(): iterable\n{\n";
 $paired = [
@@ -263,6 +266,18 @@ $paired = [
     ['compound attributes with a space before the comma', "#[A , B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_COMMA_SPACING'], true],
     ['compound attribute list split across lines', "#[A,\n    B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_LIST_SPLIT_IN_BLOCK'], true],
     ['split arguments beside another attribute', "#[A(\n    1,\n    2,\n), B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE', 'ATTRIBUTE_LIST_SPLIT_IN_BLOCK'], true],
+    ['closure attribute on its own line as an argument', "foo(\n    #[A]\n    fn(): int => 1,\n);\n", [], true],
+    ['closure attribute inline in an assignment (placement belongs to the preset)', "\$f = #[A] function (): void {\n    return;\n};\n", [], true],
+    ['closure attribute inline as an argument', "foo(#[A] fn(): int => 1);\n", ['ATTRIBUTE_NOT_OWN_LINE'], true],
+    ['closure attribute followed by a line break before function, in an assignment', "\$f = #[A]\n    function (): void {\n        return;\n    };\n", [], true],
+    ['blank line between a closure attribute and the closure', "foo(\n    #[A]\n\n    fn(): int => 1,\n);\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
+    ['reference-returning closure, parameter attribute with two spaces', "\$f = function &(#[A]  \$x) {\n    return \$x;\n};\n", ['ATTRIBUTE_PARAMETER_INLINE_SPACING'], 'any'],
+    ['reference-returning arrow function, parameter attribute with two spaces', "\$f = fn&(#[A]  \$x) => \$x;\n", ['ATTRIBUTE_PARAMETER_INLINE_SPACING'], 'any'],
+    ['blank line between two parameter attribute blocks', "function f(\n    #[A]\n\n    #[B]\n    int \$a,\n): void\n{\n    return;\n}\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
+    ['blank line between a parameter attribute and its parameter', "function f(\n    #[A]\n\n    int \$a,\n): void\n{\n    return;\n}\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
+    ['second parameter attribute block indented differently', "function f(\n    #[A]\n        #[B]\n    int \$a,\n): void\n{\n    return;\n}\n", ['ATTRIBUTE_PARAMETER_INDENT'], 'any'],
+    ['array after an if block, first value and closing bracket', "if (\$x) {\n    \$y = 1;\n}\n[1,\n    2];\n", ['ARRAY_FIRST_VALUE_SAME_LINE', 'ARRAY_CLOSER_NOT_ON_NEXT_LINE'], 'any'],
+    ['index access on an interpolated string is not an array declaration', "\$x = \"\$s\"[\n    0];\n", [], true],
     ['parameter attribute not on its own line in a split list', "function f(#[A]\n    int \$a): void\n{\n    return;\n}\n", ['ATTRIBUTE_PARAMETER_NOT_OWN_LINE'], true],
 ];
 foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
@@ -276,31 +291,18 @@ foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
         // by the lane and, independently, by the supplemental checker where it decides.
         [$r, $laneCodes] = $run(FixerLane::ClassDefinition, [new SourceFile('paired.php', $source)]);
         $check($r->outcome() === Outcome::Violation && $laneCodes === ['STRATEGY_B_UNCLASSIFIED_EDIT'], 'paired input "' . $label . '": the class_definition lane rejects the real rewrite as an unclassified edit');
+    } elseif ($lanesClean === 'any') {
+        // Reported for the record only: what the real lanes do with this shape is not asserted and no acceptance is claimed.
+        foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
+            [$r] = $run($lane, [new SourceFile('paired.php', $source)]);
+            echo 'INFO paired input "' . $label . '": the ' . $lane->name . ' lane outcome is ' . $r->outcome()->name . "\n";
+        }
     } elseif ($lanesClean === true) {
         foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
             [$r] = $run($lane, [new SourceFile('paired.php', $source)]);
             $check($r->outcome() === Outcome::Accepted, 'paired input "' . $label . '": the ' . $lane->name . ' lane reports nothing (the preset does not verify this obligation)');
         }
     }
-}
-
-// 6. NOT EXAMINED, pinned so that it cannot be mistaken for coverage. PER-CS 3.1 section 12.2 names classes, methods, functions,
-// constants and properties; it does not say where the attribute of a closure or arrow function sits in an expression, so no
-// component establishes a breach for this shape and none is claimed. The control asserts the present behavior (nothing reports
-// it) and fails when a later unit covers it, so that the record is updated.
-$notExamined = [
-    ['closure attribute followed by a line break before `function`', "\$f = #[A]\n    function (): void {\n        return;\n    };\n"],
-];
-foreach ($notExamined as [$label, $body]) {
-    $source = $header . $body;
-    $parsed = SourceTokenizer::parseContents('gap.php', $source);
-    $found = $parsed->source === null ? ['PARSE'] : array_map(static fn($d): string => $d->code, SupplementalChecker::check($parsed->source));
-    $lanes = [];
-    foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
-        [$r] = $run($lane, [new SourceFile('gap.php', $source)]);
-        $lanes[] = $r->outcome() === Outcome::Accepted;
-    }
-    $check($found === [] && $lanes === [true, true, true], 'NOT EXAMINED (not claimed): ' . $label . ' is reported by no lane and no check');
 }
 
 echo $failures === 0 ? "PASS strategy B real-tool integration\n" : "FAIL strategy B real-tool integration: $failures failing check(s)\n";

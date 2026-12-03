@@ -174,5 +174,61 @@ mkdir -p "$work/diff-only"
 printf '{"fine":[true,%s],"disagrees":[false,%s]}' "$src" "$src" > "$work/diff-only/cases.json"
 status=0; run "$work/tool.php" corpus "$work/diff-only" "$work/diff-only.tsv" 2 || status=$?
 [[ "$status" == 0 && "$(grep -c . "$work/diff-only.tsv")" == 3 ]] && grep -q 'operational failure (error or not-run, not a verdict of any kind): 0' "$work/out" && ok 'comparative disagreement alone is not an operational failure and does not fail the corpus run' || { bad "a disagreement-only corpus exited $status"; cat "$work/err" >&2; }
+# --- F9-06-R9: refusal order, aliases, input collisions and the temporary file -----------------------------------------------
+# A wrong count or mode is a refusal of an attempt on a SAFE path: the earlier report is removed.
+r9="$work/r9"; mk "$r9" a accept
+status=0; run "$work/tool.php" probes "$r9" "$work/r9.tsv" 1 || status=$?
+[[ "$status" == 0 && -s "$work/r9.tsv" ]] || bad "the r9 baseline run exited $status"
+status=0; run "$work/tool.php" probes "$r9" "$work/r9.tsv" 0 || status=$?
+[[ "$status" == 2 && ! -e "$work/r9.tsv" ]] && ok 'a count of zero after a success leaves no stale report (usage refusal on a safe path removes it)' || bad "a stale report survived a zero count (status $status)"
+status=0; run "$work/tool.php" probes "$r9" "$work/r9.tsv" 1 || status=$?
+status=0; run "$work/tool.php" bogus "$r9" "$work/r9.tsv" 1 || status=$?
+[[ "$status" == 2 && ! -e "$work/r9.tsv" ]] && ok 'an unknown mode after a success leaves no stale report' || bad "a stale report survived an unknown mode (status $status)"
+
+# An unsafe path is refused untouched: the result path is an input (also through aliases and a hard link), never deleted.
+keep="$(cat "$r9/a.php")"
+for alias in "$r9/a.php" "$r9/./a.php" "$r9/../r9/a.php" "$work/r9/../r9/a.php"; do
+  status=0; run "$work/tool.php" probes "$r9" "$alias" 1 || status=$?
+  [[ "$status" == 2 && "$(cat "$r9/a.php")" == "$keep" && -f "$r9/a.expect" ]] && grep -q 'same file' "$work/err" && ok "a result path that is an input ($alias) is refused and the input is untouched" || { bad "the input was touched or accepted through $alias (status $status)"; cat "$work/err" >&2; }
+done
+ln "$r9/a.php" "$work/hard.tsv"
+status=0; run "$work/tool.php" probes "$r9" "$work/hard.tsv" 1 || status=$?
+[[ "$status" == 2 && "$(cat "$r9/a.php")" == "$keep" && "$(cat "$work/hard.tsv")" == "$keep" ]] && ok 'a hard link to an input is the same file and is refused untouched' || bad "a hard link to an input was used (status $status)"
+mkdir -p "$work/r9c"; printf '{"a":[true,"<?php\\n\\n$x = 1;\\n"]}' > "$work/r9c/cases.json"; keepjson="$(cat "$work/r9c/cases.json")"
+status=0; run "$work/tool.php" corpus "$work/r9c" "$work/r9c/./cases.json" 1 || status=$?
+[[ "$status" == 2 && "$(cat "$work/r9c/cases.json")" == "$keepjson" ]] && ok 'the corpus input file is never the result file, not even through an alias' || bad "cases.json was replaced (status $status)"
+ln -s "$r9/a.php" "$work/inlink.tsv"
+status=0; run "$work/tool.php" probes "$r9" "$work/inlink.tsv" 1 || status=$?
+[[ "$status" == 2 && -L "$work/inlink.tsv" && "$(cat "$r9/a.php")" == "$keep" ]] && ok 'a link to an input is refused as a link, untouched' || bad "a link to an input was followed (status $status)"
+
+# The temporary file: an existing entry of that name (a link to an input, or a regular file) is never opened, followed or removed.
+printf 'input text' > "$work/input.txt"
+ln -s "$work/input.txt" "$work/out.tsv.partial-planted"
+status=0; php -r 'require $argv[1]; $e = writeEvidenceOutput($argv[2], "new report", $argv[3]); echo $e ?? "NO-ERROR";' "$root/scripts/evidence-output.php" "$work/out.tsv" "$work/out.tsv.partial-planted" >"$work/out" 2>"$work/err" || status=$?
+[[ "$(cat "$work/input.txt")" == 'input text' && -L "$work/out.tsv.partial-planted" && ! -e "$work/out.tsv" ]] && grep -q 'cannot create the temporary file' "$work/out" && ok 'a planted link at the temporary name is neither followed nor removed and nothing is written through it' || { bad 'a planted temporary link was followed or removed'; cat "$work/out" >&2; }
+printf 'someone else' > "$work/out2.tsv.partial-planted"
+status=0; php -r 'require $argv[1]; $e = writeEvidenceOutput($argv[2], "new report", $argv[3]); echo $e ?? "NO-ERROR";' "$root/scripts/evidence-output.php" "$work/out2.tsv" "$work/out2.tsv.partial-planted" >"$work/out" 2>"$work/err" || status=$?
+[[ "$(cat "$work/out2.tsv.partial-planted")" == 'someone else' && ! -e "$work/out2.tsv" ]] && grep -q 'cannot create the temporary file' "$work/out" && ok 'a pre-existing regular file at the temporary name is left untouched and the write is refused' || bad 'a pre-existing temporary entry was overwritten'
+status=0; php -r 'require $argv[1]; $e = writeEvidenceOutput($argv[2], "new report"); echo $e ?? "NO-ERROR";' "$root/scripts/evidence-output.php" "$work/out3.tsv" >"$work/out" 2>"$work/err" || status=$?
+[[ "$(cat "$work/out")" == NO-ERROR && "$(cat "$work/out3.tsv")" == 'new report' ]] && ! ls "$work" | grep -q 'out3.tsv.partial' && ok 'the default temporary name writes the report and leaves no temporary file' || bad 'the default temporary write failed'
+
+# --- F9-07-R9: the shape of cases.json is exact -------------------------------------------------------------------------------
+shape_case() { # shape_case <label> <json> <expected count> <expected status> <stderr pattern>
+  mkdir -p "$work/sh-$1"; printf '%s' "$2" > "$work/sh-$1/cases.json"
+  local status=0
+  run "$work/tool.php" corpus "$work/sh-$1" "$work/sh-$1.tsv" "$3" || status=$?
+  if [[ "$status" == "$4" ]] && { [[ "$5" == - ]] || grep -q -- "$5" "$work/err"; } && { [[ "$4" != 2 ]] || [[ ! -e "$work/sh-$1.tsv" ]]; }; then ok "$1"
+  else bad "$1 (status $status)"; cat "$work/err" >&2; fi
+}
+shape_case 'a root that is a list of cases is rejected, not given numeric identities' "[[true,$src]]" 1 2 'not a JSON object'
+shape_case 'a case that is an object with numeric keys is not a tuple' "{\"a\":{\"0\":true,\"1\":$src}}" 1 2 'exactly'
+shape_case 'a case with a third member is rejected' "{\"a\":[true,$src,123]}" 1 2 'exactly'
+shape_case 'a case with one member is rejected' '{"a":[true]}' 1 2 'exactly'
+shape_case 'a source that is not a string is rejected' '{"a":[true,123]}' 1 2 'exactly'
+shape_case 'a scalar root is rejected' '"text"' 1 2 'not a JSON object'
+shape_case 'an empty object root is the wrong count, not a crash' '{}' 1 2 'incomplete or changed'
+shape_case 'a name with an escaped quote and a backslash is a valid name' "{\"a\\\"b\\\\c\":[true,$src]}" 1 0 -
+shape_case 'a name with a non-ASCII character is a valid name' "{\"caf\\u00e9\":[true,$src]}" 1 0 -
+shape_case 'numeric string keys are still valid names' "{\"0\":[true,$src],\"1\":[true,$src]}" 2 0 -
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence cases utility controls'

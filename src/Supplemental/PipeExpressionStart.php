@@ -90,6 +90,19 @@ final class PipeExpressionStart
     }
 
     /**
+     * Tells whether the closing parenthesis or brace at an index ends a statement (the header or block of a control structure,
+     * a function, a class or a bare block: what follows begins a new statement) instead of closing an operand of an expression
+     * (a call, a parenthesized expression, a closure, a `match`, a member name: what follows continues the expression), or null
+     * when the owner of the group is not established by the structure. The owner decisions are the ones the pipe check uses.
+     */
+    public static function groupEndsStatement(TokenList $tokens, int $close): ?bool
+    {
+        $open = self::opener($tokens, $close);
+
+        return $open === null ? null : self::endsExpression($tokens, $close, $open);
+    }
+
+    /**
      * Tells whether the group closed at an index ends the statement that is being looked for instead of belonging to it, or
      * null when that cannot be established from the structure.
      *
@@ -225,8 +238,23 @@ final class PipeExpressionStart
 
         return $token->is([
             T_DOUBLE_ARROW,
-            T_RETURN, T_ECHO, T_PRINT, T_THROW, T_YIELD, T_YIELD_FROM, T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE,
-            T_ELSE, T_DO, T_CASE, T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML,
+            T_RETURN,
+            T_ECHO,
+            T_PRINT,
+            T_THROW,
+            T_YIELD,
+            T_YIELD_FROM,
+            T_INCLUDE,
+            T_INCLUDE_ONCE,
+            T_REQUIRE,
+            T_REQUIRE_ONCE,
+            T_ELSE,
+            T_DO,
+            T_CASE,
+            T_OPEN_TAG,
+            T_OPEN_TAG_WITH_ECHO,
+            T_CLOSE_TAG,
+            T_INLINE_HTML,
         ]);
     }
 

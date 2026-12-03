@@ -137,7 +137,7 @@ Added in review round R8 from the standard text; each was shown, by probe on the
 - `ArrayLayoutChecker`, for every multi-line short array literal that is an array declaration: `ARRAY_OPENER_OWN_LINE` (the opening bracket
   begins its line after an operand-binding token: `return`, `echo`, `yield`, a cast, unary `!` or `@`, `...`, an operator, `(`, `,`, `=>` and
   the like), `ARRAY_FIRST_VALUE_SAME_LINE`, `ARRAY_MULTIPLE_VALUES_ON_LINE`, `ARRAY_CLOSER_NOT_ON_NEXT_LINE`; Unresolved `ARRAY_UNSUPPORTED`.
-  Not examined: a bracket after a variable, name, string, `)`, `]` or `}` (index access, not a declaration); destructuring patterns (after
+  Not examined: a bracket after a variable, name, string (the closing quote of an interpolated string included), `]`, or a `)` or `}` that closes an operand (a call, a parenthesized expression, a closure, a `match`, a member name): index access, not a declaration. After the header of `if`, `while`, `for`, `foreach`, `switch` or `declare`, or after the block of a statement, the bracket begins a statement and its array is examined; the owner decision is the pipe check's, and a brace with an unestablished owner is Unresolved `ARRAY_UNSUPPORTED`, never a violation or an accept; destructuring patterns (after
   `as`, before `=`, nested) because the donor corpus accepts them and they are not array declarations; indentation inside the array and the
   long `array(` form (the preset). A scan of the repository's own sources reports arrays with several values per line; running the own
   sources through these checks is P4-04.
@@ -147,12 +147,17 @@ Added in review round R8 from the standard text; each was shown, by probe on the
   `ATTRIBUTE_EMPTY_PARENTHESES` (12.1), `ATTRIBUTE_NOT_OWN_LINE`, `ATTRIBUTE_BLANK_LINE`, `ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE` (12.2), the
   parameter codes (`ATTRIBUTE_PARAMETER_INLINE_SPACING`, `ATTRIBUTE_PARAMETER_NOT_OWN_LINE`, `ATTRIBUTE_PARAMETER_INDENT`), the compound
   codes (`ATTRIBUTE_COMMA_SPACING`, `ATTRIBUTE_LIST_SPLIT_IN_BLOCK`, `ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE`, 12.3); Unresolved
-  `ATTRIBUTE_INDENT_UNDECIDED` and `ATTRIBUTE_UNSUPPORTED`. Attributes of closures, arrow functions and call arguments are not examined, and
-  a control in the integration script pins that so it cannot be mistaken for coverage.
+  `ATTRIBUTE_INDENT_UNDECIDED` and `ATTRIBUTE_UNSUPPORTED`. The parameter rules judge every block of the parameter (blank lines between blocks and
+  between the last block and the parameter; a blank line before the first block is allowed by the standard; the indentation of each block),
+  and the parameter list is found structurally (`function` or `fn`, past the return-by-reference mark and the name: the mark's token kind
+  differs from a plain `&`). Closures and arrow functions are functions (section 12.2 names "functions"): where one begins a statement, an
+  argument or an element the own-line rule applies; after an operator (`=`, `??`, `?`, `return`...) the preset moves the operator to the start
+  of the continuation line, so no layout can satisfy both and the line placement is not judged (blank lines and a docblock still are). This is
+  an interpretation of section 12.2 recorded for the Lead, not a policy change.
 
 ## Mutation targets
 
-The authoritative list is `scripts/tests/mutation-switch-checker.php` (99 mutants: 34 from P4-02 and 65 for P4-03). Each is a single-site
+The authoritative list is `scripts/tests/mutation-switch-checker.php` (109 mutants: 34 from P4-02 and 75 for P4-03). Each is a single-site
 change with a search text that must match exactly once, and it counts as killed only when a unit assertion fails; a survivor or an invalid
 search fails the run. A candidate that proved equivalent was removed from the code, not left as an expected survivor (an earlier revision of
 this note listed two expected survivors; there are none now). Targets by file: `PipeChecker.php` (spacing, placement and indent decisions);

@@ -27,30 +27,69 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - `ARRAY_MULTIPLE_VALUES_ON_LINE`: a value starts on the line where the previous value ends.
  * - `ARRAY_CLOSER_NOT_ON_NEXT_LINE`: the closing bracket is on the line where the last value (or its trailing comma) ends.
  *
- * What is an array literal: a `[` whose previous meaningful token does not end an operand (a variable, name, string, `)`, `]`
- * or `}` before `[` is an index access, never examined). A destructuring pattern (the target of an assignment, the pattern after
+ * What is an array literal: a `[` whose previous meaningful token does not end an operand (a variable, name, string including
+ * the closing quote of an interpolated string, `]`, or a `)` or `}` that closes an operand before `[` is an index access, never
+ * examined). A destructuring pattern (the target of an assignment, the pattern after
  * `as` in a `foreach`, and every pattern nested in one) is not an array declaration and is not examined, whatever its layout.
- * A destructuring pattern (the target of an assignment, the pattern after `as` in a `foreach`, and every pattern nested in one) is
- * not an array declaration and is not examined, whatever its layout.
- * Not examined and not claimed: the long `array(` form (the formatter owns it), indentation inside an array, and a `[` after
- * `)` or `}` (an index access and a statement that starts with a list are not told apart there).
+ * Not examined and not claimed: the long `array(` form (the formatter owns it) and indentation inside an array.
+ *
+ * What a `[` after `)` or `}` is depends on what owns that group (the same owner decisions as the pipe check): after the header
+ * of a control structure or the block of a statement the bracket begins a statement and its array is examined; after a call,
+ * a parenthesized expression, a closure, a `match` or a member name it is an index access and is not examined; a brace whose
+ * owner the structure does not establish gives Unresolved `ARRAY_UNSUPPORTED` for a multi-line group, never a violation and
+ * never an accept.
  */
 final class ArrayLayoutChecker
 {
     /** Token kinds after which a `[` is an operand: assignment operators, `=>`, keywords that take an operand, casts, `...`. */
     private const array OPERAND_TOKENS = [
-        T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_CONCAT_EQUAL, T_MOD_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL,
-        T_SL_EQUAL, T_SR_EQUAL, T_POW_EQUAL, T_COALESCE_EQUAL,
-        T_DOUBLE_ARROW, T_RETURN, T_ECHO, T_PRINT, T_YIELD,
-        T_ARRAY_CAST, T_BOOL_CAST, T_DOUBLE_CAST, T_INT_CAST, T_OBJECT_CAST, T_STRING_CAST,
-        T_ELLIPSIS, T_COALESCE, T_BOOLEAN_AND, T_BOOLEAN_OR, T_LOGICAL_AND, T_LOGICAL_OR, T_LOGICAL_XOR,
-        T_IS_EQUAL, T_IS_NOT_EQUAL, T_IS_IDENTICAL, T_IS_NOT_IDENTICAL, T_SPACESHIP, T_IS_SMALLER_OR_EQUAL, T_IS_GREATER_OR_EQUAL,
-        T_SL, T_SR, T_POW,
+        T_PLUS_EQUAL,
+        T_MINUS_EQUAL,
+        T_MUL_EQUAL,
+        T_DIV_EQUAL,
+        T_CONCAT_EQUAL,
+        T_MOD_EQUAL,
+        T_AND_EQUAL,
+        T_OR_EQUAL,
+        T_XOR_EQUAL,
+        T_SL_EQUAL,
+        T_SR_EQUAL,
+        T_POW_EQUAL,
+        T_COALESCE_EQUAL,
+        T_DOUBLE_ARROW,
+        T_RETURN,
+        T_ECHO,
+        T_PRINT,
+        T_YIELD,
+        T_ARRAY_CAST,
+        T_BOOL_CAST,
+        T_DOUBLE_CAST,
+        T_INT_CAST,
+        T_OBJECT_CAST,
+        T_STRING_CAST,
+        T_ELLIPSIS,
+        T_COALESCE,
+        T_BOOLEAN_AND,
+        T_BOOLEAN_OR,
+        T_LOGICAL_AND,
+        T_LOGICAL_OR,
+        T_LOGICAL_XOR,
+        T_IS_EQUAL,
+        T_IS_NOT_EQUAL,
+        T_IS_IDENTICAL,
+        T_IS_NOT_IDENTICAL,
+        T_SPACESHIP,
+        T_IS_SMALLER_OR_EQUAL,
+        T_IS_GREATER_OR_EQUAL,
+        T_SL,
+        T_SR,
+        T_POW,
     ];
 
     /**
-     * Single characters after which a `[` is an operand: `=`, unary and binary operators and the `?` of a ternary. The `:` is
-     * left out: it is also the colon of a label, a `case` and a return type, and the preset reports the ternary colon.
+     * Single characters after which a `[` is an operand: `=`, unary and binary operators and the `?` of a ternary. The string
+     * holds a `:` as well, and `bindsOperand` excludes it explicitly: it is also the colon of a label, a `case` and a return
+     * type, and the preset reports the ternary colon.
      */
     private const string OPERAND_CHARS = '=!@~-+.*/%|^<>&?:';
 
@@ -70,12 +109,18 @@ final class ArrayLayoutChecker
             }
             $before = $tokens->lastCode(0, $index);
             $previous = $before === null ? null : $tokens->at($before);
-            if ($previous !== null && self::endsOperand($previous)) {
-                continue;
-            }
             $close = $tokens->closer($index);
             $closer = $close === null ? null : $tokens->at($close);
-            if ($close === null || $closer === null || $closer->line <= $open->line || self::isDestructuring($tokens, $index, $close, $previous)) {
+            if ($close === null || $closer === null || $closer->line <= $open->line) {
+                continue;
+            }
+            $operand = $previous === null || $before === null ? false : self::endsOperand($tokens, $before, $previous);
+            if ($operand === null) {
+                $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'ARRAY_UNSUPPORTED', $source->path, $open->line, 'The brace before this multi-line bracket group is not established as a block or as an operand, so it is not decided whether the group is an array declaration or an index access.');
+
+                continue;
+            }
+            if ($operand || self::isDestructuring($tokens, $index, $close, $previous)) {
                 continue;
             }
             foreach (self::layout($source, $tokens, $index, $open, $close, $closer, $previous) as $diagnostic) {
@@ -220,14 +265,35 @@ final class ArrayLayoutChecker
     }
 
     /**
-     * Tells whether a token ends an operand, so that a `[` after it is an index access.
+     * Tells whether the token at an index ends an operand, so that a `[` after it is an index access (true), begins something
+     * new (false), or null when the structure does not establish the owner of a closing brace.
+     *
+     * A closing parenthesis or brace is classified by what owns the group, never by the bracket that follows: after the header
+     * of `if`, `while`, `for`, `foreach`, `switch` or `declare`, or after the block of a statement, a bracket begins a new
+     * statement (an array literal); after a call, a parenthesized expression, a closure, a `match` or a member name it is an
+     * index access. The closing quote of an interpolated string ends an operand.
      */
-    private static function endsOperand(\PhpToken $token): bool
+    private static function endsOperand(TokenList $tokens, int $index, \PhpToken $token): ?bool
     {
+        if (TokenList::isChar($token, ')') || TokenList::isChar($token, '}')) {
+            $ends = PipeExpressionStart::groupEndsStatement($tokens, $index);
+
+            return $ends === null ? null : !$ends;
+        }
+
         return $token->is([
-            T_VARIABLE, T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_CONSTANT_ENCAPSED_STRING,
-            T_LNUMBER, T_DNUMBER, T_STATIC, T_NS_SEPARATOR, T_END_HEREDOC,
-        ]) || TokenList::isChar($token, ')') || TokenList::isChar($token, ']') || TokenList::isChar($token, '}');
+            T_VARIABLE,
+            T_STRING,
+            T_NAME_QUALIFIED,
+            T_NAME_FULLY_QUALIFIED,
+            T_NAME_RELATIVE,
+            T_CONSTANT_ENCAPSED_STRING,
+            T_LNUMBER,
+            T_DNUMBER,
+            T_STATIC,
+            T_NS_SEPARATOR,
+            T_END_HEREDOC,
+        ]) || TokenList::isChar($token, ']') || TokenList::isChar($token, '"');
     }
 
     /**

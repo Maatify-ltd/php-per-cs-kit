@@ -43,9 +43,14 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * Unresolved `ATTRIBUTE_INDENT_UNDECIDED`: the line of a parameter or its attribute begins inside a multi-line comment or string.
  * `ATTRIBUTE_UNSUPPORTED`: a block that does not close.
  *
- * Not examined, not claimed: the layout of an attribute's own arguments (the rules of multi-line calls), spacing inside `#[`
- * and before `]` (the preset's), attributes in the arguments of a call or `new` that are not those of a parameter list, and a
- * block that precedes a closure or arrow function in an expression.
+ * Closures and arrow functions are functions (section 12.2 names "functions"): where one begins a statement, an argument or an
+ * element, its attribute block follows the own-line rule; after an operator (`=`, `??`, `?`, `return`...) the line break belongs
+ * to the preset, which moves the operator to the start of the continuation line, so no layout can put the block on its own
+ * line and only the blank-line and docblock rules are judged. The parameter list of a function, method, closure or arrow
+ * function is found structurally (`function` or `fn`, past the by-reference mark and the name), never from a plain `&`.
+ *
+ * Not examined, not claimed: the layout of an attribute's own arguments (the rules of multi-line calls) and spacing inside `#[`
+ * and before `]` (the preset's).
  */
 final class AttributeChecker
 {
@@ -191,7 +196,7 @@ final class AttributeChecker
         $firstOpen = $blocks[0][0];
         $before = $tokens->lastCode(0, $firstOpen);
         $previous = $before === null ? null : $tokens->at($before);
-        $kind = self::kind($tokens, $firstOpen, $previous);
+        $kind = self::kind($tokens, $firstOpen, $previous, $next);
         if ($kind === null) {
             return [];
         }
@@ -202,11 +207,11 @@ final class AttributeChecker
         foreach ($blocks as [$open, $close]) {
             $line = $tokens->at($open)->line ?? 0;
             $shares = self::sharesLine($tokens, $open, $close);
-            if ($shares === 'comment' || ($shares === 'code' && $kind === 'structure')) {
+            if ($kind !== 'closure' && ($shares === 'comment' || ($shares === 'code' && $kind === 'structure'))) {
                 $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_NOT_OWN_LINE', $source, $line, 'An attribute block must be placed on its own line (PER-CS 3.1 section 12.2).');
             }
         }
-        if ($kind !== 'structure') {
+        if ($kind !== 'structure' && $kind !== 'closure') {
             return $diagnostics;
         }
         $docblock = self::previousDocblock($tokens, $firstOpen);
@@ -269,13 +274,32 @@ final class AttributeChecker
         }
         $lastClose = $blocks[count($blocks) - 1][1];
         $parameter = $next === null ? null : $tokens->at($next);
-        if (!$single && $parameter !== null && self::sharesLine($tokens, $blocks[0][0], $lastClose) === null) {
-            $expected = $lines->indent($tokens->at($blocks[0][0])->line ?? 0);
-            $actual = $lines->indent($parameter->line);
-            if ($expected === null || $actual === null) {
-                $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_INDENT_UNDECIDED', $source, $parameter->line, 'The line of this attribute or of its parameter begins inside a multi-line comment or string, so the indentation is not decided.');
-            } elseif ($actual !== $expected && $parameter->line > ($tokens->at($lastClose)->line ?? 0)) {
-                $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_PARAMETER_INDENT', $source, $parameter->line, 'A parameter must be indented the same as its attribute (PER-CS 3.1 section 12.2).');
+        if ($single || $parameter === null) {
+            return $diagnostics;
+        }
+        // Blank lines: none between two blocks of the parameter and none between the last block and the parameter. A blank line
+        // before the FIRST block (between the previous parameter and these attributes) is allowed by the standard and not examined.
+        for ($position = 1; $position < count($blocks); $position++) {
+            if (self::blankBetween($tokens, $blocks[$position - 1][1] + 1, $blocks[$position][0])) {
+                $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $tokens->at($blocks[$position][0])->line ?? 0, 'There must be no blank line between two attribute blocks of a parameter (PER-CS 3.1 section 12.2).');
+            }
+        }
+        if ($next !== null && self::blankBetween($tokens, $lastClose + 1, $next)) {
+            $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $tokens->at($lastClose)->line ?? 0, 'There must be no blank line between the attributes of a parameter and the parameter (PER-CS 3.1 section 12.2).');
+        }
+        // Indentation: every block that is on its own line is indented like the parameter (the first block is judged against it
+        // at the parameter's line, the others at their own).
+        $parameterIndent = $lines->indent($parameter->line);
+        foreach ($blocks as $position => [$open, $close]) {
+            $token = $tokens->at($open);
+            if ($token === null || self::sharesLine($tokens, $open, $close) !== null) {
+                continue;
+            }
+            $indent = $lines->indent($token->line);
+            if ($indent === null || $parameterIndent === null) {
+                $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_INDENT_UNDECIDED', $source, $position === 0 ? $parameter->line : $token->line, 'The line of this attribute or of its parameter begins inside a multi-line comment or string, so the indentation is not decided.');
+            } elseif ($indent !== $parameterIndent && $parameter->line > ($tokens->at($close)->line ?? 0)) {
+                $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_PARAMETER_INDENT', $source, $position === 0 ? $parameter->line : $token->line, 'An attribute of a parameter must be indented the same as the parameter (PER-CS 3.1 section 12.2).');
             }
         }
 
@@ -283,36 +307,29 @@ final class AttributeChecker
     }
 
     /**
-     * Returns what the run of blocks belongs to: `structure` (a class, function, method, constant, property or case),
-     * `anonymous` (the attributes of an anonymous class), `parameter`, or null for any other position, which is not examined.
+     * Returns what the run of blocks belongs to: `structure` (a class, function, method, constant, property or case, or a closure
+     * that begins a statement, an argument or an element), `closure` (a closure after an operator: only blank lines and a
+     * docblock are judged, the line placement is the preset's), `anonymous` (the attributes of an anonymous class), `parameter`,
+     * or null for any other position, which is not examined.
      */
-    private static function kind(TokenList $tokens, int $firstOpen, ?\PhpToken $previous): ?string
+    private static function kind(TokenList $tokens, int $firstOpen, ?\PhpToken $previous, ?int $next): ?string
     {
         if ($previous !== null && $previous->is(T_NEW)) {
             return 'anonymous';
         }
+        if (self::beginsClosure($tokens, $next)) {
+            // A closure that begins a statement, an argument or an element is placed by its attribute alone (`structure`). After
+            // an operator (`=`, `??`, `?`, `.`, `return`...) the line break around the operator belongs to the preset, which moves
+            // the operator, so no layout can put the block on its own line there: only the adjacency rules apply (`closure`).
+            return $previous === null || $previous->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])
+                || TokenList::isChar($previous, '(') || TokenList::isChar($previous, ',') || TokenList::isChar($previous, '[')
+                || TokenList::isChar($previous, ';') || TokenList::isChar($previous, '{') || TokenList::isChar($previous, '}')
+                ? 'structure'
+                : 'closure';
+        }
         $list = $tokens->enclosing($firstOpen);
         if ($list !== null && !TokenList::isChar($tokens->at($list), '{')) {
-            $before = $tokens->lastCode(0, $list);
-            $owner = $before === null ? null : $tokens->at($before);
-            if ($before !== null && $owner !== null && TokenList::isChar($tokens->at($list), '(')) {
-                if ($owner->is([T_FN, T_FUNCTION])) {
-                    return 'parameter';
-                }
-                if ($owner->is([T_STRING, T_STATIC, T_ARRAY, T_LIST, T_PRINT, T_EXIT, T_ECHO]) || $owner->id === ord('&')) {
-                    $named = $tokens->lastCode(0, $before);
-                    $head = $named === null ? null : $tokens->at($named);
-                    if ($named !== null && $head !== null && $head->is([T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG])) {
-                        $named = $tokens->lastCode(0, $named);
-                        $head = $named === null ? null : $tokens->at($named);
-                    }
-                    if ($head !== null && $head->is(T_FUNCTION)) {
-                        return 'parameter';
-                    }
-                }
-            }
-
-            return null;
+            return TokenList::isChar($tokens->at($list), '(') && self::isParameterList($tokens, $list) ? 'parameter' : null;
         }
         if ($previous === null || $previous->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO]) || TokenList::isChar($previous, ';')
             || TokenList::isChar($previous, '{') || TokenList::isChar($previous, '}')) {
@@ -320,6 +337,71 @@ final class AttributeChecker
         }
 
         return null;
+    }
+
+    /**
+     * Tells whether the parenthesis opened at an index is the parameter list of a function, method, closure or arrow function:
+     * what stands before it, past an optional return-by-reference mark and an optional name, is `function` or `fn`. The mark is
+     * the engine's own token kind, which differs from a plain `&` (it is not followed by a variable).
+     */
+    private static function isParameterList(TokenList $tokens, int $open): bool
+    {
+        $index = $tokens->lastCode(0, $open);
+        $token = $index === null ? null : $tokens->at($index);
+        if ($index === null || $token === null) {
+            return false;
+        }
+        if ($token->is([T_FN, T_FUNCTION])) {
+            return true;
+        }
+        if (!$token->is([T_STRING, T_STATIC, T_ARRAY, T_LIST, T_PRINT, T_EXIT, T_ECHO]) && !self::isReference($token)) {
+            return false;
+        }
+        if (!self::isReference($token)) {
+            $index = $tokens->lastCode(0, $index);
+            $token = $index === null ? null : $tokens->at($index);
+        }
+        if ($index !== null && $token !== null && self::isReference($token)) {
+            $index = $tokens->lastCode(0, $index);
+            $token = $index === null ? null : $tokens->at($index);
+        }
+
+        return $token !== null && $token->is([T_FN, T_FUNCTION]);
+    }
+
+    private static function isReference(\PhpToken $token): bool
+    {
+        return $token->is([T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG]) || TokenList::isChar($token, '&');
+    }
+
+    /**
+     * Tells whether the token at an index begins a closure or an arrow function (optionally after `static`): `function` or `fn`
+     * followed by a parameter list, with an optional return-by-reference mark but no name.
+     */
+    private static function beginsClosure(TokenList $tokens, ?int $index): bool
+    {
+        $token = $index === null ? null : $tokens->at($index);
+        if ($index === null || $token === null) {
+            return false;
+        }
+        if ($token->is(T_STATIC)) {
+            $index = $tokens->firstCode($index + 1, $tokens->count());
+            $token = $index === null ? null : $tokens->at($index);
+            if ($index === null || $token === null) {
+                return false;
+            }
+        }
+        if (!$token->is([T_FN, T_FUNCTION])) {
+            return false;
+        }
+        $after = $tokens->firstCode($index + 1, $tokens->count());
+        $afterToken = $after === null ? null : $tokens->at($after);
+        if ($afterToken !== null && self::isReference($afterToken)) {
+            $after = $tokens->firstCode($after + 1, $tokens->count());
+            $afterToken = $after === null ? null : $tokens->at($after);
+        }
+
+        return $afterToken !== null && TokenList::isChar($afterToken, '(');
     }
 
     /**

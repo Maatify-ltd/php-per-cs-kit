@@ -9,6 +9,12 @@ declare(strict_types=1);
 // commit by docs/evidence/phase-3/prior-art/dump-slug-corpus.sh into a scratch directory, and nothing of the donor is
 // copied into this repository or used at runtime.
 //
+// Result files: both paths are judged first against every input and against each other (resolved path and inode, so an alias or a
+// hard link of one file counts as the same file) and an unsafe path is refused untouched (exit 2, nothing removed). From safe paths
+// on, the reports of an earlier attempt are removed before anything else is read, so a refusal (exit 2) never leaves them behind;
+// both reports are written together through temporary files created exclusively. Exit 1: complete reports, with a structural case
+// that ended in an operational failure.
+//
 // Usage: php scripts/evidence-slug-corpus.php <corpus directory> <comment-cases output .tsv> <structural-cases output .tsv> <human adjudication .tsv>
 require dirname(__DIR__) . '/tests/bootstrap.php';
 require __DIR__ . '/evidence-output.php';
@@ -24,10 +30,20 @@ if ($argc !== 5) {
     exit(2);
 }
 [, $directory, $commentOutput, $structuralOutput, $adjudicationFile] = $argv;
-// Both reports belong to this attempt: a previous pair is removed before anything can refuse, and the two paths must differ.
-foreach ($commentOutput === $structuralOutput ? ['the two result paths are the same file'] : array_filter([prepareEvidenceOutput($commentOutput), prepareEvidenceOutput($structuralOutput)]) as $refused) {
-    fwrite(STDERR, "FAIL: $refused\n");
-    exit(2);
+// Both reports belong to this attempt. Both paths are judged first, changing nothing, against every input and against each other
+// (by resolved path and by inode, so aliases of one file count as one); only then is a previous pair removed.
+$inputs = array_merge(glob($directory . '/*') ?: [], [$adjudicationFile]);
+foreach ([checkEvidenceOutput($commentOutput, [...$inputs, $structuralOutput]), checkEvidenceOutput($structuralOutput, [...$inputs, $commentOutput])] as $refused) {
+    if ($refused !== null) {
+        fwrite(STDERR, "FAIL: $refused\n");
+        exit(2);
+    }
+}
+foreach ([removePreviousEvidence($commentOutput), removePreviousEvidence($structuralOutput)] as $refused) {
+    if ($refused !== null) {
+        fwrite(STDERR, "FAIL: $refused\n");
+        exit(2);
+    }
 }
 $human = humanAdjudication($adjudicationFile);
 

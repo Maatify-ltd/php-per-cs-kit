@@ -14,9 +14,13 @@ declare(strict_types=1);
 //
 // Exit status (the contract):
 //   2  the run cannot be trusted, and NO result file remains: an input that is missing, unreadable, malformed (a name with a
-//      control character, a duplicated JSON key, a missing or non-boolean expectation), duplicated after name normalisation or
-//      not the expected number of cases; a whole-lane failure; an unsafe or unwritable result path. A previous result file of the
-//      same path is removed before the attempt, so a refusal never leaves the report of an earlier attempt behind.
+//      control character, a duplicated JSON key, a root that is not an object, a case that is not exactly `[boolean, string]`),
+//      duplicated after name normalisation or not the expected number of cases; a wrong mode or count; a whole-lane failure; an
+//      unwritable result path. A previous result file of the same path is removed once the path is judged safe, before anything
+//      else is validated, so none of those refusals leaves the report of an earlier attempt behind.
+//      The exception is a result path that is refused as UNSAFE (empty, a symbolic link, a directory, a special file, a missing
+//      directory, or the same file as an input, by resolved path or by inode): it is reported and left completely untouched,
+//      because it is not a result file of this tool. A wrong number of arguments touches nothing either.
 //   1  the report is complete and written, and it must not be read as a success: probes and mixed modes (each specimen carries the
 //      recorded expectation) fail on any row that is not an agreement; the corpus mode fails when a row ended in an OPERATIONAL
 //      failure (an Error or a component that never ran: such a row is not a verdict of any kind).
@@ -38,17 +42,25 @@ use Maatify\PerCsKit\StrategyB\StrategyBLane;
 use Maatify\PerCsKit\Supplemental\SupplementalChecker;
 use Maatify\PerCsKit\Token\SourceTokenizer;
 
-if ($argc !== 6 || !in_array($argv[2], ['probes', 'mixed', 'corpus'], true) || preg_match('/\A[1-9][0-9]*\z/', $argv[5]) !== 1) {
+if ($argc !== 6) {
     fwrite(STDERR, "usage: evidence-composed-cases.php <tool executable> <probes|mixed|corpus> <input directory> <output .tsv> <expected case count>\n");
     exit(2);
 }
 [, $tool, $kind, $directory, $output] = $argv;
-$expectedCount = (int) $argv[5];
-$refusedPath = prepareEvidenceOutput($output);
+// The result path is judged BEFORE anything else is validated and before anything is removed: an unsafe path (a link, a directory,
+// an input, the same file as an input) is refused untouched, and from a safe path on every refusal below, a wrong mode or count
+// included, removes the report of an earlier attempt so that it cannot pass for the result of this one.
+$inputs = array_merge(glob($directory . '/*.php') ?: [], glob($directory . '/*.expect') ?: [], [$directory . '/cases.json']);
+$refusedPath = prepareEvidenceOutput($output, $inputs);
 if ($refusedPath !== null) {
     fwrite(STDERR, "FAIL: $refusedPath\n");
     exit(2);
 }
+if (!in_array($kind, ['probes', 'mixed', 'corpus'], true) || preg_match('/\A[1-9][0-9]*\z/', $argv[5]) !== 1) {
+    fwrite(STDERR, "usage: evidence-composed-cases.php <tool executable> <probes|mixed|corpus> <input directory> <output .tsv> <expected case count>\n");
+    exit(2);
+}
+$expectedCount = (int) $argv[5];
 
 /**
  * Stops the run: the evidence cannot be trusted.
@@ -133,10 +145,13 @@ function requireSafeName(string $name): void
 $cases = [];
 if ($kind === 'corpus') {
     $json = readCase($directory . '/cases.json');
-    $decoded = json_decode($json, true);
+    // Objects stay objects (no associative decoding), so that a root that is a list, a case that is an object and a case with
+    // more or fewer than two members are told apart from the shape the contract names: an OBJECT keyed by the original case
+    // names, each case exactly the two-member list [boolean expectation, source string].
+    $decoded = json_decode($json);
     $written = topLevelKeys($json);
-    if (!is_array($decoded) || $written === null) {
-        refuse('cases.json is not a JSON object');
+    if (!$decoded instanceof stdClass || $written === null) {
+        refuse('cases.json is not a JSON object keyed by case name (a list, a scalar or malformed text is refused)');
     }
     if (count($written) !== count(array_unique($written))) {
         $duplicated = array_keys(array_filter(array_count_values($written), static fn(int $n): bool => $n > 1));
@@ -145,8 +160,8 @@ if ($kind === 'corpus') {
     foreach ($decoded as $key => $case) {
         $name = (string) $key;
         requireSafeName($name);
-        if (!is_array($case) || !is_bool($case[0] ?? null) || !is_string($case[1] ?? null)) {
-            refuse('unexpected case shape (a boolean expectation and a source are required): ' . $name);
+        if (!is_array($case) || count($case) !== 2 || !is_bool($case[0]) || !is_string($case[1])) {
+            refuse('unexpected case shape (exactly [boolean expectation, source string] is required): ' . $name);
         }
         if (stripos($case[1], 'switch') === false) {
             $cases['c:' . $name] = [$case[0] ? 'accept' : 'reject', $case[1], $name];
@@ -227,8 +242,12 @@ foreach ($cases as $name => [, $source, $display]) {
 }
 $lanes = new StrategyBLane(new ProcessFixerRunner($tool));
 $perFileCodes = [
-    'STRATEGY_B_REWRITE_UNPARSABLE', 'STRATEGY_B_UNACCOUNTED_CHANGE', 'STRATEGY_B_STRUCTURE_UNREADABLE',
-    'STRATEGY_B_TOKEN_DIFFERENCE', 'STRATEGY_B_BASE_RULE_DIFFERENCE', 'STRATEGY_B_UNCLASSIFIED_EDIT',
+    'STRATEGY_B_REWRITE_UNPARSABLE',
+    'STRATEGY_B_UNACCOUNTED_CHANGE',
+    'STRATEGY_B_STRUCTURE_UNREADABLE',
+    'STRATEGY_B_TOKEN_DIFFERENCE',
+    'STRATEGY_B_BASE_RULE_DIFFERENCE',
+    'STRATEGY_B_UNCLASSIFIED_EDIT',
 ];
 foreach (FixerLane::cases() as $lane) {
     $result = $lanes->verify($lane, array_values($files));
@@ -285,7 +304,12 @@ foreach ($cases as $name => [$expected, , $display]) {
     $key = $expected . ' -> all ' . strtolower($all->name) . ' [' . $verdictOf($all, $expected) . '], layout ' . strtolower($layout->name) . ' [' . $verdictOf($layout, $expected) . ']';
     $tally[$key] = ($tally[$key] ?? 0) + 1;
     $rows[] = implode("\t", [
-        $display, $expected, strtolower($all->name), $verdictOf($all, $expected), strtolower($layout->name), $verdictOf($layout, $expected),
+        $display,
+        $expected,
+        strtolower($all->name),
+        $verdictOf($all, $expected),
+        strtolower($layout->name),
+        $verdictOf($layout, $expected),
         ...array_values($shown),
         ($codes[$name] ?? []) === [] ? '-' : implode(',', $codes[$name]),
     ]);

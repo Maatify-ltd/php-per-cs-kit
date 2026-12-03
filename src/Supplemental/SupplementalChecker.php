@@ -20,8 +20,8 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - the placement of anonymous class attributes and declaration (sections 8 and 12.2), see
  *   {@see AnonymousClassAttributeChecker};
  * - the opening bracket of a multi-line array after `yield from` is not on its own line (section 11), see {@see YieldFromChecker};
- * - the layout of every multi-line short array: opening bracket, first value, one value per line, closing bracket (section 11),
- *   see {@see ArrayLayoutChecker};
+ * - the layout of each multi-line short array that is an array declaration (not a destructuring pattern or an index access):
+ *   opening bracket, first value, one value per line, closing bracket (section 11), see {@see ArrayLayoutChecker};
  * - no `protected` member in an enum (section 9), see {@see EnumVisibilityChecker};
  * - attribute content and placement: empty parentheses, own line, blank lines, docblock order, parameters and compound blocks
  *   (sections 12.1, 12.2 and 12.3), see {@see AttributeChecker}.

@@ -462,17 +462,87 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("class C\n{\n    #[A]\n    /** Doc. */\n    public function f(): void\n    {\n        return;\n    }\n}")));
     }
 
-    public function testAnAttributeOnAClosureOrInACallIsNotTheAttributeOfAStructure(): void
+    public function testAnAttributeOfAClosureIsJudgedByItsContext(): void
     {
-        $shapes = [
-            'closure' => "\$f = #[A] function (): void {\n    return;\n};",
-            'arrow function' => "\$f = #[A] fn (): int => 1;",
-            'argument of a call' => "foo(#[A] fn (): int => 1);",
+        // PER-CS 3.1 section 12.2 names "functions": a closure and an arrow function are functions. Where the closure begins a
+        // statement, an argument or an element, the block must be on its own line. After an operator the line break around the
+        // operator belongs to the preset (which moves the operator to the start of the continuation line), so no layout can put
+        // the block on its own line there: the placement on the line is not judged, and only the adjacency rules apply.
+        $accepted = [
+            'argument, own line' => "foo(\n    #[A]\n    fn(): int => 1,\n);",
+            'static argument, own line' => "foo(\n    #[A]\n    static fn(): int => 1,\n);",
+            'second argument, own line' => "foo(\n    1,\n    #[A]\n    fn(): int => 1,\n);",
+            'array element, own line' => "\$xs = [\n    #[A]\n    fn(): int => 1,\n];",
+            'statement start' => "#[A]\nstatic function (): void {\n    return;\n};",
+            'new argument, own line' => "\$o = new Foo(\n    #[Param]\n    fn() => 1,\n);",
+            'assignment, inline' => "\$f = #[A] function (): void {\n    return;\n};",
+            'assignment, arrow, inline' => "\$f = #[A] fn(): int => 1;",
+            'assignment, line break before the function' => "\$f = #[A]\n    function (): void {\n        return;\n    };",
+            'return' => "function g(): callable\n{\n    return #[A] fn() => 1;\n}",
+            'null coalescing' => "\$f = \$a ?? #[A] fn() => 1;",
+            'ternary branch' => "\$f = \$c ? #[A] fn() => 1 : #[B] fn() => 2;",
             'attribute argument' => "#[A(1)]\nclass C\n{\n    public int \$p = 1;\n}",
         ];
-        foreach ($shapes as $label => $shape) {
+        foreach ($accepted as $label => $shape) {
             $this->assertSame([], $this->codes($this->diagnose($shape)), $label);
         }
+        $inline = [
+            'argument of a call' => "foo(#[A] fn(): int => 1);",
+            'static argument' => "foo(#[A] static fn(): int => 1);",
+            'second argument' => "foo(1, #[A] fn(): int => 1);",
+            'array element' => "\$xs = [\n    #[A] fn(): int => 1,\n];",
+            'argument of new' => "\$o = new Foo(#[Param] fn() => 1);",
+            'argument of an anonymous class' => "\$o = new class (#[Param] fn() => 1) {};",
+            'argument with a line break only before the function' => "foo(#[A]\n    fn(): int => 1);",
+        ];
+        foreach ($inline as $label => $shape) {
+            $this->assertSame(['V:ATTRIBUTE_NOT_OWN_LINE'], $this->codes($this->diagnose($shape)), $label);
+        }
+        // The adjacency rules apply in every context.
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("foo(\n    #[A]\n\n    fn(): int => 1,\n);")));
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("\$f = #[A]\n\n    fn(): int => 1;")), 'after an operator');
+        $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("foo(\n    #[A]\n    /** d */\n    fn(): int => 1,\n);")));
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("foo(\n    #[A]\n\n    #[B]\n    fn(): int => 1,\n);")));
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("\$f = #[A]\n\n    #[B]\n    fn(): int => 1;")), 'between two blocks after an operator');
+    }
+
+    public function testTheParameterListOfAReferenceReturningFunctionIsRecognisedWhateverItsForm(): void
+    {
+        // The engine's own token for a return-by-reference mark before `(` is not the plain `&`; the owner of the list is found
+        // structurally (function or fn, past the mark and the name), so a parameter attribute is judged in every form.
+        $forms = [
+            'anonymous function' => "\$f = function &(#[A]  \$x) {\n    return \$x;\n};",
+            'arrow function' => "\$f = fn&(#[A]  \$x) => \$x;",
+            'named function' => "function &f(#[A]  \$x)\n{\n    return \$x;\n}",
+            'method' => "class C\n{\n    public function &m(#[A]  \$x)\n    {\n        return \$x;\n    }\n}",
+            'static closure' => "\$f = static function &(#[A]  \$x) {\n    return \$x;\n};",
+            'plain function' => "function f(#[A]  \$x)\n{\n    return \$x;\n}",
+        ];
+        foreach ($forms as $label => $shape) {
+            $this->assertSame(['V:ATTRIBUTE_PARAMETER_INLINE_SPACING'], $this->codes($this->diagnose($shape)), $label);
+        }
+        $this->assertSame([], $this->codes($this->diagnose("\$f = function &(#[A] \$x) {\n    return \$x;\n};")));
+        $this->assertSame([], $this->codes($this->diagnose("\$f = fn&(#[A] \$x) => \$x;")));
+        $split = "\$f = function &(\n    #[A] \$x,\n) {\n    return \$x;\n};";
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_NOT_OWN_LINE'], $this->codes($this->diagnose($split)));
+        // A call is not a parameter list: the argument closure's own-line attribute is judged as a function attribute instead.
+        $this->assertSame([], $this->codes($this->diagnose("foo(\n    #[A]\n    fn (\$x) => \$x,\n);")));
+    }
+
+    public function testEveryBlockOfASplitParameterIsJudgedNotOnlyTheFirst(): void
+    {
+        $list = static fn(string $body): string => "function f(\n$body): void\n{\n    return;\n}";
+        $this->assertSame([], $this->codes($this->diagnose($list("    #[A]\n    #[B]\n    int \$a,\n"))));
+        $this->assertSame([], $this->codes($this->diagnose($list("    int \$a,\n\n    #[A]\n    #[B]\n    int \$b,\n"))), 'a blank line before the first block is allowed');
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose($list("    #[A]\n\n    #[B]\n    int \$a,\n"))), 'blank line between two blocks');
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose($list("    #[A]\n    #[B]\n\n    int \$a,\n"))), 'blank line between the last block and the parameter');
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose($list("    #[A]\n\n    int \$a,\n"))), 'one block, blank line before the parameter');
+        $second = $this->diagnose($list("    #[A]\n        #[B]\n    int \$a,\n"));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_INDENT'], $this->codes($second), 'the second block has another indentation');
+        $this->assertSame(7, $second[0]->line);
+        $first = $this->diagnose($list("        #[A]\n    #[B]\n    int \$a,\n"));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_INDENT'], $this->codes($first), 'the first block has another indentation than the parameter');
+        $this->assertSame([], $this->codes($this->diagnose($list("    #[A]\n    int \$a,\n\n    #[B]\n    int \$b,\n"))), 'a blank line between two parameters stays allowed');
     }
 
     public function testAnAttributeOfAParameterIsInlineInASingleLineListAndOnItsOwnLineInASplitList(): void
@@ -724,8 +794,6 @@ final class SupplementalChecksTest extends TestCase
             "\$o = new class {};",
             "\$o = new class (1, 2) {\n    public function __construct(public int \$a, public int \$b) {}\n};",
             "\$o = new readonly class {};",
-            "\$o = new Foo(#[Param] fn() => 1);",
-            "\$o = new class (#[Param] fn() => 1) {};",
             "\$o = new Foo();\n#[Marker]\nfinal class Named {}",
             "\$s = 'new #[Marker] class {}';\n// new #[Marker] class {}\n\$h = <<<TXT\n    new #[Marker] class {}\n    TXT;",
         ];
@@ -781,6 +849,48 @@ final class SupplementalChecksTest extends TestCase
         // A first value on the line of the bracket is a separate breach of section 11 (ArrayLayoutChecker), kept beside it.
         $this->assertSame(['V:ARRAY_FIRST_VALUE_SAME_LINE', $own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        [1,\n            2,\n        ];\n}")));
         $this->assertSame([$own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield\n        from\n        [\n            1,\n        ];\n}")));
+    }
+
+    public function testABracketAfterAClosingGroupIsJudgedByTheOwnerOfThatGroup(): void
+    {
+        $breaches = ['V:ARRAY_CLOSER_NOT_ON_NEXT_LINE', 'V:ARRAY_FIRST_VALUE_SAME_LINE'];
+        $literal = "[1,\n    2];";
+        // After a statement block or a control header the bracket begins a statement: its array is an array declaration.
+        $statements = [
+            'after an if block' => "if (\$x) {\n    \$y = 1;\n}\n$literal",
+            'after an else block' => "if (\$x) {\n    \$y = 1;\n} else {\n    \$y = 2;\n}\n$literal",
+            'after a while block' => "while (\$x) {\n    break;\n}\n$literal",
+            'after a foreach block' => "foreach (\$xs as \$x) {\n    echo \$x;\n}\n$literal",
+            'after a named function' => "function f(): void\n{\n    return;\n}\n$literal",
+            'after a class' => "final class C\n{\n    public int \$p = 1;\n}\n$literal",
+            'after a bare block' => "{\n    \$y = 1;\n}\n$literal",
+            'after a brace-less if header' => "if (\$x) $literal",
+            'after a brace-less while header' => "while (\$x) $literal",
+            'after a brace-less foreach header' => "foreach (\$xs as \$x) $literal",
+            'after try catch' => "try {\n    \$y = 1;\n} catch (Exception \$e) {\n    \$y = 2;\n}\n$literal",
+        ];
+        foreach ($statements as $label => $shape) {
+            $this->assertSame($breaches, $this->codes($this->diagnose($shape)), $label);
+        }
+        // After an operand the bracket is an index access, never an array declaration.
+        $accesses = [
+            'after a call' => "foo()[\n    0\n];",
+            'after a parenthesized expression' => "\$x = (\$a ?? \$b)[\n    0];",
+            'after a closure call' => "\$x = (function () {\n    return [1];\n})()[\n    0];",
+            'after a parenthesized match' => "\$x = (match (\$a) {\n    1 => [1],\n    default => [2],\n})[\n    0];",
+            'after a member name' => "\$x = \$o->{\$name}[\n    0];",
+            'after an interpolated string' => "\$x = \"\$s\"[\n    0];",
+            'after a braced interpolated string' => "\$x = \"{\$s}\"[\n    0];",
+            'after a variable' => "\$x = \$a[\n    0];",
+            'after a constant' => "\$x = FOO[\n    0];",
+            'after an index' => "\$x = \$a[0][\n    1];",
+        ];
+        foreach ($accesses as $label => $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $label);
+        }
+        // A brace whose owner the structure does not establish is neither a violation nor an accept.
+        $this->assertSame(['U:ARRAY_UNSUPPORTED'], $this->codes(SupplementalChecker::check($this->unparsed("<?php\n\$x = 1 {\n}\n[1,\n    2];\n"))));
+        $this->assertSame([], $this->codes(SupplementalChecker::check($this->unparsed("<?php\n\$x = 1 {\n}\n[1, 2];\n"))), 'a one-line group has no layout rule to decide');
     }
 
     public function testAnArrayThatOpensOnTheLineOfYieldFromIsValid(): void

@@ -42,5 +42,22 @@ printf 'keep\n' > "$work/target.txt"; ln -s "$work/target.txt" "$work/link.tsv"
 status=0; run "$work/clean" "$work/link.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
 [[ "$status" == 2 && "$(cat "$work/target.txt")" == keep ]] && grep -q 'symbolic link' "$work/err" && ok 'a symbolic result path is refused and its target untouched' || bad "a symbolic result path exited $status"
 
+# F9-06-R9: aliases of one file are one file, and an input is never a result path (nothing is deleted before the check).
+status=0; run "$work/clean" "$work/c.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 0 && -s "$work/c.tsv" ]] || bad "the baseline attempt before the alias controls exited $status"
+for alias in "$work/./same2.tsv" "$work/../$(basename "$work")/same2.tsv"; do
+  status=0; run "$work/clean" "$work/same2.tsv" "$alias" "$work/adjudication.tsv" || status=$?
+  [[ "$status" == 2 && ! -e "$work/same2.tsv" ]] && grep -q 'same file' "$work/err" && ok "two spellings of one result path ($alias) are the same file and are refused" || bad "an alias of the other result path was accepted (status $status)"
+done
+sum_before="$(cksum < "$work/adjudication.tsv")"
+status=0; run "$work/clean" "$work/adjudication.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 2 && "$(cksum < "$work/adjudication.tsv")" == "$sum_before" ]] && ok 'the human adjudication file is never a result path and is untouched' || bad "the adjudication file was deleted or replaced (status $status)"
+cases_before="$(cksum < "$work/clean/cases.json")"
+status=0; run "$work/clean" "$work/c.tsv" "$work/clean/./cases.json" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 2 && "$(cksum < "$work/clean/cases.json")" == "$cases_before" ]] && ok 'the structural corpus input is never a result path, not even through an alias, and is untouched' || bad "cases.json was deleted or replaced (status $status)"
+ln "$work/adjudication.tsv" "$work/hard-adj.tsv"
+status=0; run "$work/clean" "$work/hard-adj.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 2 && "$(cksum < "$work/adjudication.tsv")" == "$sum_before" ]] && ok 'a hard link to an input is refused untouched' || bad "a hard link to an input was used (status $status)"
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence corpus utility controls'
