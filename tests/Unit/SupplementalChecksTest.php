@@ -462,25 +462,23 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("class C\n{\n    #[A]\n    /** Doc. */\n    public function f(): void\n    {\n        return;\n    }\n}")));
     }
 
-    public function testAnAttributeOfAClosureIsJudgedByItsContext(): void
+    public function testAnAttributeOfAClosureOrArrowFunctionIsPlacedLikeThatOfAnyFunctionInEveryContext(): void
     {
-        // PER-CS 3.1 section 12.2 names "functions": a closure and an arrow function are functions. Where the closure begins a
-        // statement, an argument or an element, the block must be on its own line. After an operator the line break around the
-        // operator belongs to the preset (which moves the operator to the start of the continuation line), so no layout can put
-        // the block on its own line there: the placement on the line is not judged, and only the adjacency rules apply.
+        // PER-CS 3.1 section 12.2 names "functions": a closure and an arrow function are functions, so their attribute block is on
+        // its own line immediately before the function, whatever the context. No context is exempt. The parenthesized form keeps
+        // the block on its own line where an operator precedes the closure (the real preset leaves it as it is).
         $accepted = [
-            'argument, own line' => "foo(\n    #[A]\n    fn(): int => 1,\n);",
-            'static argument, own line' => "foo(\n    #[A]\n    static fn(): int => 1,\n);",
-            'second argument, own line' => "foo(\n    1,\n    #[A]\n    fn(): int => 1,\n);",
-            'array element, own line' => "\$xs = [\n    #[A]\n    fn(): int => 1,\n];",
+            'argument' => "foo(\n    #[A]\n    fn(): int => 1,\n);",
+            'static argument' => "foo(\n    #[A]\n    static fn(): int => 1,\n);",
+            'second argument' => "foo(\n    1,\n    #[A]\n    fn(): int => 1,\n);",
+            'array element' => "\$xs = [\n    #[A]\n    fn(): int => 1,\n];",
             'statement start' => "#[A]\nstatic function (): void {\n    return;\n};",
-            'new argument, own line' => "\$o = new Foo(\n    #[Param]\n    fn() => 1,\n);",
-            'assignment, inline' => "\$f = #[A] function (): void {\n    return;\n};",
-            'assignment, arrow, inline' => "\$f = #[A] fn(): int => 1;",
-            'assignment, line break before the function' => "\$f = #[A]\n    function (): void {\n        return;\n    };",
-            'return' => "function g(): callable\n{\n    return #[A] fn() => 1;\n}",
-            'null coalescing' => "\$f = \$a ?? #[A] fn() => 1;",
-            'ternary branch' => "\$f = \$c ? #[A] fn() => 1 : #[B] fn() => 2;",
+            'new argument' => "\$o = new Foo(\n    #[Param]\n    fn() => 1,\n);",
+            'assignment, parenthesized' => "\$f = (\n    #[A]\n    function (): void {\n        return;\n    }\n);",
+            'assignment, arrow, parenthesized' => "\$f = (\n    #[A]\n    fn() => 1\n);",
+            'return, parenthesized' => "function g(): callable\n{\n    return (\n        #[A]\n        fn() => 1\n    );\n}",
+            'null coalescing, parenthesized' => "\$f = \$a ?? (\n    #[A]\n    fn() => 1\n);",
+            'ternary branches, parenthesized' => "\$f = \$c ? (\n    #[A]\n    fn() => 1\n) : (\n    #[B]\n    fn() => 2\n);",
             'attribute argument' => "#[A(1)]\nclass C\n{\n    public int \$p = 1;\n}",
         ];
         foreach ($accepted as $label => $shape) {
@@ -494,16 +492,21 @@ final class SupplementalChecksTest extends TestCase
             'argument of new' => "\$o = new Foo(#[Param] fn() => 1);",
             'argument of an anonymous class' => "\$o = new class (#[Param] fn() => 1) {};",
             'argument with a line break only before the function' => "foo(#[A]\n    fn(): int => 1);",
+            'assignment, inline' => "\$f = #[A] function (): void {\n    return;\n};",
+            'assignment, arrow, inline' => "\$f = #[A] fn(): int => 1;",
+            'assignment, line break before the function' => "\$f = #[A]\n    function (): void {\n        return;\n    };",
+            'return' => "function g(): callable\n{\n    return #[A] fn() => 1;\n}",
+            'null coalescing' => "\$f = \$a ?? #[A] fn() => 1;",
+            'ternary branch' => "\$f = \$c ? #[A] fn() => 1 : #[B] fn() => 2;",
         ];
         foreach ($inline as $label => $shape) {
-            $this->assertSame(['V:ATTRIBUTE_NOT_OWN_LINE'], $this->codes($this->diagnose($shape)), $label);
+            $this->assertSame($label === 'ternary branch' ? ['V:ATTRIBUTE_NOT_OWN_LINE', 'V:ATTRIBUTE_NOT_OWN_LINE'] : ['V:ATTRIBUTE_NOT_OWN_LINE'], $this->codes($this->diagnose($shape)), $label);
         }
         // The adjacency rules apply in every context.
         $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("foo(\n    #[A]\n\n    fn(): int => 1,\n);")));
-        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("\$f = #[A]\n\n    fn(): int => 1;")), 'after an operator');
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("\$f = (\n    #[A]\n\n    fn(): int => 1\n);")), 'parenthesized');
         $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("foo(\n    #[A]\n    /** d */\n    fn(): int => 1,\n);")));
         $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("foo(\n    #[A]\n\n    #[B]\n    fn(): int => 1,\n);")));
-        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("\$f = #[A]\n\n    #[B]\n    fn(): int => 1;")), 'between two blocks after an operator');
     }
 
     public function testTheParameterListOfAReferenceReturningFunctionIsRecognisedWhateverItsForm(): void

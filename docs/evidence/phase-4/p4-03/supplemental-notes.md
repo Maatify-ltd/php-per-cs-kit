@@ -150,14 +150,14 @@ Added in review round R8 from the standard text; each was shown, by probe on the
   `ATTRIBUTE_INDENT_UNDECIDED` and `ATTRIBUTE_UNSUPPORTED`. The parameter rules judge every block of the parameter (blank lines between blocks and
   between the last block and the parameter; a blank line before the first block is allowed by the standard; the indentation of each block),
   and the parameter list is found structurally (`function` or `fn`, past the return-by-reference mark and the name: the mark's token kind
-  differs from a plain `&`). Closures and arrow functions are functions (section 12.2 names "functions"): where one begins a statement, an
-  argument or an element the own-line rule applies; after an operator (`=`, `??`, `?`, `return`...) the preset moves the operator to the start
-  of the continuation line, so no layout can satisfy both and the line placement is not judged (blank lines and a docblock still are). This is
-  an interpretation of section 12.2 recorded for the Lead, not a policy change.
+  differs from a plain `&`). Closures and arrow functions are functions (section 12.2 names "functions"): the block of one is placed like that of any function in
+  every context, on its own line immediately before the function. There is no exemption after an operator: the parenthesized form keeps the
+  block on its own line there and the real preset leaves it as it is (paired rows, all three lanes accept it); the bare `$f =` newline `#[A]`
+  form is rewritten by the preset, which is the preset's finding.
 
 ## Mutation targets
 
-The authoritative list is `scripts/tests/mutation-switch-checker.php` (109 mutants: 34 from P4-02 and 75 for P4-03). Each is a single-site
+The authoritative list is `scripts/tests/mutation-switch-checker.php` (108 mutants: 34 from P4-02 and 74 for P4-03). Each is a single-site
 change with a search text that must match exactly once, and it counts as killed only when a unit assertion fails; a survivor or an invalid
 search fails the run. A candidate that proved equivalent was removed from the code, not left as an expected survivor (an earlier revision of
 this note listed two expected survivors; there are none now). Targets by file: `PipeChecker.php` (spacing, placement and indent decisions);

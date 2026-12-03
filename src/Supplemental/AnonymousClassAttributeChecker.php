@@ -36,7 +36,7 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * and `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED` when the line of `new` begins inside a multi-line comment or string (its
  * indentation is not layout, so the indent obligations are not decided; the line obligations still are).
  *
- * Not proven: the layout inside an attribute block and its arguments, compound attributes (section 12.3), and the rules of
+ * Not proven here: the layout inside an attribute block and its arguments, and the rules of
  * an anonymous class that has no attributes (arguments, `extends`, `implements` and brace placement are the formatter's).
  * An attribute that precedes a closure or arrow function in the arguments of `new class(...)` is not an attribute of the
  * class and is not examined.

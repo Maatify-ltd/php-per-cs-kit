@@ -114,7 +114,7 @@ final class ArrayLayoutChecker
             if ($close === null || $closer === null || $closer->line <= $open->line) {
                 continue;
             }
-            $operand = $previous === null || $before === null ? false : self::endsOperand($tokens, $before, $previous);
+            $operand = $before === null ? false : ($previous === null ? false : self::endsOperand($tokens, $before, $previous));
             if ($operand === null) {
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'ARRAY_UNSUPPORTED', $source->path, $open->line, 'The brace before this multi-line bracket group is not established as a block or as an operand, so it is not decided whether the group is an array declaration or an index access.');
 

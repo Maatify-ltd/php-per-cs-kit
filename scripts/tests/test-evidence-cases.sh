@@ -201,6 +201,19 @@ ln -s "$r9/a.php" "$work/inlink.tsv"
 status=0; run "$work/tool.php" probes "$r9" "$work/inlink.tsv" 1 || status=$?
 [[ "$status" == 2 && -L "$work/inlink.tsv" && "$(cat "$r9/a.php")" == "$keep" ]] && ok 'a link to an input is refused as a link, untouched' || bad "a link to an input was followed (status $status)"
 
+# The tool executable is protected like an input: given as the result path (directly, through an alias or a hard link) it is refused untouched.
+tool_sum="$(cksum < "$work/tool.php")"
+for alias in "$work/tool.php" "$work/./tool.php" "$work/../$(basename "$work")/tool.php"; do
+  status=0; run "$work/tool.php" probes "$r9" "$alias" 1 || status=$?
+  [[ "$status" == 2 && "$(cksum < "$work/tool.php")" == "$tool_sum" ]] && grep -q 'same file' "$work/err" && ok "the tool executable given as the result path ($alias) is refused and untouched" || { bad "the tool executable was removed or accepted through $alias (status $status)"; cat "$work/err" >&2; }
+done
+ln "$work/tool.php" "$work/tool-hard.tsv"
+status=0; run "$work/tool.php" probes "$r9" "$work/tool-hard.tsv" 1 || status=$?
+[[ "$status" == 2 && "$(cksum < "$work/tool.php")" == "$tool_sum" && "$(cksum < "$work/tool-hard.tsv")" == "$tool_sum" ]] && ok 'a hard link to the tool executable is the same file and is refused untouched' || bad "a hard link to the tool executable was used (status $status)"
+mkdir -p "$work/toolbin"; cp "$work/tool.php" "$work/toolbin/tool2.php"
+status=0; run "$work/toolbin/tool2.php" probes "$r9" "$work/toolbin/../toolbin/tool2.php" 1 || status=$?
+[[ "$status" == 2 && -f "$work/toolbin/tool2.php" ]] && ok 'a tool outside the specimen directory is protected too' || bad "a tool outside the specimen directory was removed (status $status)"
+
 # The temporary file: an existing entry of that name (a link to an input, or a regular file) is never opened, followed or removed.
 printf 'input text' > "$work/input.txt"
 ln -s "$work/input.txt" "$work/out.tsv.partial-planted"

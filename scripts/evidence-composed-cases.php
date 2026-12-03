@@ -19,7 +19,7 @@ declare(strict_types=1);
 //      unwritable result path. A previous result file of the same path is removed once the path is judged safe, before anything
 //      else is validated, so none of those refusals leaves the report of an earlier attempt behind.
 //      The exception is a result path that is refused as UNSAFE (empty, a symbolic link, a directory, a special file, a missing
-//      directory, or the same file as an input, by resolved path or by inode): it is reported and left completely untouched,
+//      directory, or the same file as an input or as the tool executable, by resolved path or by inode): it is reported and left completely untouched,
 //      because it is not a result file of this tool. A wrong number of arguments touches nothing either.
 //   1  the report is complete and written, and it must not be read as a success: probes and mixed modes (each specimen carries the
 //      recorded expectation) fail on any row that is not an agreement; the corpus mode fails when a row ended in an OPERATIONAL
@@ -30,6 +30,7 @@ declare(strict_types=1);
 // Usage: php scripts/evidence-composed-cases.php <tool executable> <probes|mixed|corpus> <input directory> <output .tsv> <expected case count>
 require dirname(__DIR__) . '/tests/bootstrap.php';
 require __DIR__ . '/evidence-output.php';
+require __DIR__ . '/evidence-input.php';
 
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
 use Maatify\PerCsKit\CaseFlow\SwitchChecker;
@@ -50,7 +51,8 @@ if ($argc !== 6) {
 // The result path is judged BEFORE anything else is validated and before anything is removed: an unsafe path (a link, a directory,
 // an input, the same file as an input) is refused untouched, and from a safe path on every refusal below, a wrong mode or count
 // included, removes the report of an earlier attempt so that it cannot pass for the result of this one.
-$inputs = array_merge(glob($directory . '/*.php') ?: [], glob($directory . '/*.expect') ?: [], [$directory . '/cases.json']);
+// The tool executable is an input too: it is run later and must never be the file that is removed or replaced.
+$inputs = array_merge(glob($directory . '/*.php') ?: [], glob($directory . '/*.expect') ?: [], [$directory . '/cases.json', $tool]);
 $refusedPath = prepareEvidenceOutput($output, $inputs);
 if ($refusedPath !== null) {
     fwrite(STDERR, "FAIL: $refusedPath\n");
@@ -82,51 +84,6 @@ function readCase(string $path): string
     }
 
     return $contents;
-}
-
-/**
- * Returns the keys of the top-level object of a JSON text exactly as written, in order, so that a key given twice is seen: the
- * decoder keeps only the last one, and counting the decoded cases cannot reveal it. Returns null when the text is not an object
- * whose keys can be read.
- *
- * @return list<string>|null
- */
-function topLevelKeys(string $json): ?array
-{
-    $keys = [];
-    $depth = 0;
-    $expectKey = false;
-    $length = strlen($json);
-    for ($i = 0; $i < $length; $i++) {
-        $char = $json[$i];
-        if ($char === '"') {
-            $end = $i + 1;
-            while ($end < $length && $json[$end] !== '"') {
-                $end += $json[$end] === '\\' ? 2 : 1;
-            }
-            if ($end >= $length) {
-                return null;
-            }
-            if ($depth === 1 && $expectKey) {
-                $key = json_decode(substr($json, $i, $end - $i + 1));
-                if (!is_string($key)) {
-                    return null;
-                }
-                $keys[] = $key;
-                $expectKey = false;
-            }
-            $i = $end;
-        } elseif ($char === '{' || $char === '[') {
-            $depth++;
-            $expectKey = $depth === 1 && $char === '{';
-        } elseif ($char === '}' || $char === ']') {
-            $depth--;
-        } elseif ($char === ',' && $depth === 1) {
-            $expectKey = true;
-        }
-    }
-
-    return $depth === 0 ? $keys : null;
 }
 
 /**

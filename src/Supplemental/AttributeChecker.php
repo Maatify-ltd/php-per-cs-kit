@@ -43,11 +43,12 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * Unresolved `ATTRIBUTE_INDENT_UNDECIDED`: the line of a parameter or its attribute begins inside a multi-line comment or string.
  * `ATTRIBUTE_UNSUPPORTED`: a block that does not close.
  *
- * Closures and arrow functions are functions (section 12.2 names "functions"): where one begins a statement, an argument or an
- * element, its attribute block follows the own-line rule; after an operator (`=`, `??`, `?`, `return`...) the line break belongs
- * to the preset, which moves the operator to the start of the continuation line, so no layout can put the block on its own
- * line and only the blank-line and docblock rules are judged. The parameter list of a function, method, closure or arrow
- * function is found structurally (`function` or `fn`, past the by-reference mark and the name), never from a plain `&`.
+ * Closures and arrow functions are functions (section 12.2 names "functions"): the attribute block of one is placed like that of any
+ * function, in every context (a statement, an argument, an element, an assignment, a `return`, an operand of `??` or of a ternary).
+ * Where the preset moves an operator to the start of the continuation line the block can still be on its own line inside
+ * parentheses (`$f = (` newline `#[A]` newline `function ...`), which the preset leaves as it is. The parameter list of a function,
+ * method, closure or arrow function is found structurally (`function` or `fn`, past the by-reference mark and the name), never
+ * from a plain `&`.
  *
  * Not examined, not claimed: the layout of an attribute's own arguments (the rules of multi-line calls) and spacing inside `#[`
  * and before `]` (the preset's).
@@ -207,11 +208,11 @@ final class AttributeChecker
         foreach ($blocks as [$open, $close]) {
             $line = $tokens->at($open)->line ?? 0;
             $shares = self::sharesLine($tokens, $open, $close);
-            if ($kind !== 'closure' && ($shares === 'comment' || ($shares === 'code' && $kind === 'structure'))) {
+            if ($shares === 'comment' || ($shares === 'code' && $kind === 'structure')) {
                 $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_NOT_OWN_LINE', $source, $line, 'An attribute block must be placed on its own line (PER-CS 3.1 section 12.2).');
             }
         }
-        if ($kind !== 'structure' && $kind !== 'closure') {
+        if ($kind !== 'structure') {
             return $diagnostics;
         }
         $docblock = self::previousDocblock($tokens, $firstOpen);
@@ -273,8 +274,11 @@ final class AttributeChecker
             }
         }
         $lastClose = $blocks[count($blocks) - 1][1];
-        $parameter = $next === null ? null : $tokens->at($next);
-        if ($single || $parameter === null) {
+        if ($single || $next === null) {
+            return $diagnostics;
+        }
+        $parameter = $tokens->at($next);
+        if ($parameter === null) {
             return $diagnostics;
         }
         // Blank lines: none between two blocks of the parameter and none between the last block and the parameter. A blank line
@@ -284,7 +288,7 @@ final class AttributeChecker
                 $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $tokens->at($blocks[$position][0])->line ?? 0, 'There must be no blank line between two attribute blocks of a parameter (PER-CS 3.1 section 12.2).');
             }
         }
-        if ($next !== null && self::blankBetween($tokens, $lastClose + 1, $next)) {
+        if (self::blankBetween($tokens, $lastClose + 1, $next)) {
             $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $tokens->at($lastClose)->line ?? 0, 'There must be no blank line between the attributes of a parameter and the parameter (PER-CS 3.1 section 12.2).');
         }
         // Indentation: every block that is on its own line is indented like the parameter (the first block is judged against it
@@ -308,9 +312,8 @@ final class AttributeChecker
 
     /**
      * Returns what the run of blocks belongs to: `structure` (a class, function, method, constant, property or case, or a closure
-     * that begins a statement, an argument or an element), `closure` (a closure after an operator: only blank lines and a
-     * docblock are judged, the line placement is the preset's), `anonymous` (the attributes of an anonymous class), `parameter`,
-     * or null for any other position, which is not examined.
+     * or arrow function in any context), `anonymous` (the attributes of an anonymous class), `parameter`, or null for any other
+     * position, which is not examined.
      */
     private static function kind(TokenList $tokens, int $firstOpen, ?\PhpToken $previous, ?int $next): ?string
     {
@@ -318,14 +321,10 @@ final class AttributeChecker
             return 'anonymous';
         }
         if (self::beginsClosure($tokens, $next)) {
-            // A closure that begins a statement, an argument or an element is placed by its attribute alone (`structure`). After
-            // an operator (`=`, `??`, `?`, `.`, `return`...) the line break around the operator belongs to the preset, which moves
-            // the operator, so no layout can put the block on its own line there: only the adjacency rules apply (`closure`).
-            return $previous === null || $previous->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])
-                || TokenList::isChar($previous, '(') || TokenList::isChar($previous, ',') || TokenList::isChar($previous, '[')
-                || TokenList::isChar($previous, ';') || TokenList::isChar($previous, '{') || TokenList::isChar($previous, '}')
-                ? 'structure'
-                : 'closure';
+            // A closure and an arrow function are functions (section 12.2): the block is placed like that of any function, in
+            // every context. The preset leaves the parenthesized form `$f = (` newline `#[A]` newline `function ...` newline `);`
+            // as it is (shown by the real tool), so a conforming layout exists wherever a closure appears.
+            return 'structure';
         }
         $list = $tokens->enclosing($firstOpen);
         if ($list !== null && !TokenList::isChar($tokens->at($list), '{')) {

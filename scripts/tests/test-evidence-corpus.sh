@@ -59,5 +59,38 @@ ln "$work/adjudication.tsv" "$work/hard-adj.tsv"
 status=0; run "$work/clean" "$work/hard-adj.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
 [[ "$status" == 2 && "$(cksum < "$work/adjudication.tsv")" == "$sum_before" ]] && ok 'a hard link to an input is refused untouched' || bad "a hard link to an input was used (status $status)"
 
+# F9-07-R10: the companion corpus applies the donor's real input contract, never skipping or defaulting a malformed case.
+sw='"<?php\\nswitch ($a) {\\n    case 1:\\n        break;\\n}\\n"'
+input_case() { # input_case <label> <comment-cases json> <cases json> <expected status> <stderr pattern>
+  local d="$work/in-$(printf '%s' "$1" | cksum | cut -d' ' -f1)"
+  mkdir -p "$d"; printf '%s' "$2" > "$d/comment-cases.json"; printf '%s' "$3" > "$d/cases.json"
+  rm -f "$d.c.tsv" "$d.s.tsv"
+  local status=0
+  run "$d" "$d.c.tsv" "$d.s.tsv" "$work/adjudication.tsv" || status=$?
+  if [[ "$status" == "$4" ]] && { [[ "$5" == - ]] || grep -q -- "$5" "$work/err"; } && { [[ "$4" != 2 ]] || { [[ ! -e "$d.c.tsv" && ! -e "$d.s.tsv" ]]; }; }; then ok "$1"
+  else bad "$1 (status $status)"; cat "$work/err" >&2; fi
+}
+input_case 'a null expectation of a structural case is refused, not turned into a reject' '[]' "{\"bad\":[null,$sw]}" 2 'not exactly'
+input_case 'a source that is not a string is refused, not dropped' '[]' '{"bad":[true,123]}' 2 'not exactly'
+input_case 'a structural case with three members is refused' '[]' "{\"bad\":[true,$sw,1]}" 2 'not exactly'
+input_case 'a structural case that is an object is refused' '[]' "{\"bad\":{\"0\":true,\"1\":$sw}}" 2 'not exactly'
+input_case 'a list as the structural root is refused' '[]' "[[true,$sw]]" 2 'not a JSON object'
+input_case 'a key given twice in the structural corpus is refused' '[]' "{\"a\":[true,$sw],\"a\":[false,$sw]}" 2 'more than once'
+input_case 'a control character in a structural case name is refused' '[]' "{\"a\\tb\":[true,$sw]}" 2 'control character'
+input_case 'an empty structural case name is refused' '[]' "{\"\":[true,$sw]}" 2 'control character'
+input_case 'invalid JSON is refused' '[]' '{"a":' 2 'not valid JSON'
+input_case 'a well-formed case of another construct is skipped and counted, not refused' '[]' '{"other":[true,"<?php\n$x = 1;\n"]}' 0 -
+grep -q 'structural cases of other constructs, not examined: 1' "$work/out" && ok 'the skipped case is counted in the output' || bad 'the skipped case is not counted'
+input_case 'an object as the comment root is refused' '{"a":["x",null,3,true]}' "{\"fine\":[true,$sw]}" 2 'not a JSON list'
+input_case 'a comment case that is not a list is refused' '["text"]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a comment case with three members is refused' '[["x",null,3]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a comment case with six members is refused' '[["x",null,3,true,"s",1]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a missing donor boolean in a comment case is refused' '[["x",null,3,null]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a line that is not an integer is refused' '[["x",null,"3",true]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a label that is neither a string nor null is refused' '[["x",5,3,true]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a statement that is not a string is refused' '[["x",null,3,true,7]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
+input_case 'a label with a control character is refused' '[["x","case 1:\tz",3,true]]' "{\"fine\":[true,$sw]}" 2 'control character'
+input_case 'the four-member and five-member donor shapes are accepted' '[["No break: continue to the next case.",null,3,true],["Deliberate fall-through.",null,3,true,"echo 2;"]]' "{\"fine\":[true,$sw]}" 0 -
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence corpus utility controls'
