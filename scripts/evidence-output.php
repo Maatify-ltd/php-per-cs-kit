@@ -10,7 +10,9 @@ declare(strict_types=1);
 //   1. checkEvidenceOutput validates the path WITHOUT changing anything: it must not be empty, a symbolic link, a directory or a
 //      special file, its directory must exist, and it must not be the same file as any input or any other output (compared by
 //      resolved path and by device and inode, so `/a/./r.tsv`, a link to an input and a hard link are all the same file).
-//   2. removePreviousEvidence removes the report of an earlier attempt. From here every refusal of the run leaves no report.
+//   2. removePreviousEvidence removes the report of an earlier attempt. After a successful removal every refusal of the run leaves
+//      no report. If the removal fails (the directory or the file is not writable for this user) the run is refused with exit 2, the
+//      old file stays on disk with its bytes unchanged, and it is not evidence of this attempt; nothing changes permissions.
 // The report itself is written to a NEW temporary file of the same directory (exclusive creation: an existing entry of that
 // name, a link included, is never opened or followed), compared byte for byte, and only then renamed into place.
 // Nothing here is an approval mechanism.

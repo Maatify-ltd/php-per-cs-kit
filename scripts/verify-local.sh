@@ -65,6 +65,7 @@ step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
 step 'Evidence corpus utility controls'; bash scripts/tests/test-evidence-corpus.sh
 step 'Evidence cases utility controls'; bash scripts/tests/test-evidence-cases.sh
+step 'Evidence self-scan controls'; bash scripts/tests/test-evidence-self-scan.sh
 step 'Runner integrity (inherited overrides are ignored)'; php scripts/tests/verify-runner-ignores-overrides.php
 step 'Mutation controls (switch checker)'
 mutation=1 mutation_status=0

@@ -114,5 +114,17 @@ adj_case 'a duplicate index is refused' "${H}22\tCONTRADICTORY\tb\n22\tAMBIGUOUS
 adj_case 'valid indexes 0 and 22 parse and are then judged stale against an empty corpus' "${H}0\tUNRELATED\tb\n22\tCONTRADICTORY\tb\n" 'out of range): 0,22' 1
 adj_case 'an out-of-range valid index is stale' "${H}5000\tAMBIGUOUS\tb\n" 'out of range): 5000' 1
 
+# F9-10-R13: a previous report that cannot be removed (no permission) refuses the run, unchanged on disk.
+if [[ "$(id -u)" != 0 ]]; then
+  mkdir -p "$work/locked"; printf 'previous report\n' > "$work/locked/c.tsv"; chmod 555 "$work/locked"
+  status=0; run "$work/clean" "$work/locked/c.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+  chmod 755 "$work/locked"
+  [[ "$status" == 2 && "$(cat "$work/locked/c.tsv")" == 'previous report' ]] && grep -q 'cannot be removed' "$work/err" \
+    && ok 'a previous report that cannot be removed refuses the run (exit 2) and stays unchanged on disk' \
+    || bad "an unremovable previous report: exit $status, content $(cat "$work/locked/c.tsv" 2>/dev/null)"
+else
+  echo 'NOTE: the unremovable-report control is not exercised: it needs a non-root user'
+fi
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence corpus utility controls'

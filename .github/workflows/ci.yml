@@ -136,6 +136,8 @@ jobs:
         run: composer test:evidence-corpus
       - name: Evidence cases utility controls (an error or unresolved result is never an expected violation)
         run: composer test:evidence-cases
+      - name: Evidence self-scan controls (a scan of no file is never a success)
+        run: composer test:evidence-self-scan
       - name: Raw @PER-CS3x0 check of this repository's own PHP (not full PER-CS 3.1 conformance; isolated tool root, exact policy and audit)
         run: bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
 

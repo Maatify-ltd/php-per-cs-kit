@@ -11,7 +11,7 @@ declare(strict_types=1);
 //
 // Result files: both paths are judged first against every input and against each other (resolved path and inode, so an alias or a
 // hard link of one file counts as the same file) and an unsafe path is refused untouched (exit 2, nothing removed). From safe paths
-// on, the reports of an earlier attempt are removed before anything else is read, so a refusal (exit 2) never leaves them behind;
+// on, the reports of an earlier attempt are removed before anything else is read, so after a successful removal a refusal (exit 2) never leaves them behind (a report that cannot be removed for lack of permission refuses the run and stays on disk unchanged, as evidence of nothing);
 // both reports are written together through temporary files created exclusively. Exit 1: complete reports, with a structural case
 // that ended in an operational failure.
 //

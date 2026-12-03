@@ -10,19 +10,34 @@ declare(strict_types=1);
 // deliberate inputs of the studies, some of them non-conforming by design. Nothing else is excluded. Only the supplemental checks
 // run here: the raw preset runs over the same sources in the own-source lane of the repository's CI.
 //
-// Exit status: 0 no finding; 1 at least one finding (the list is printed); 2 the scan could not be completed (no file list, a
-// file that cannot be read or does not parse): a scan that did not cover every file in scope is never a pass.
+// Exit status: 0 no finding; 1 at least one finding (the list is printed); 2 the scan could not be completed (the file list could
+// not be produced or git did not exit 0, no file is in scope after the exclusion, a file that cannot be read or does not parse): a
+// scan that did not cover every file in scope, or covered none, is never a pass.
 //
-// Usage: php scripts/evidence-self-scan.php
+// Usage: php scripts/evidence-self-scan.php [repository root]   (the root defaults to this repository; the argument exists so that
+// the controls in scripts/tests/test-evidence-self-scan.sh can run the scan on a scratch repository)
 require dirname(__DIR__) . '/tests/bootstrap.php';
 
 use Maatify\PerCsKit\Supplemental\SupplementalChecker;
 use Maatify\PerCsKit\Token\SourceTokenizer;
 
-$root = dirname(__DIR__);
-$listing = shell_exec('git -C ' . escapeshellarg($root) . ' ls-files -z -- "*.php"');
-if (!is_string($listing) || $listing === '') {
-    fwrite(STDERR, "FAIL: the list of tracked PHP files is not available\n");
+$root = $argv[1] ?? dirname(__DIR__);
+$process = proc_open(['git', '-C', $root, 'ls-files', '-z', '--', '*.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+if (!is_resource($process)) {
+    fwrite(STDERR, "FAIL: git could not be started\n");
+    exit(2);
+}
+$listing = (string) stream_get_contents($pipes[1]);
+$gitError = trim((string) stream_get_contents($pipes[2]));
+fclose($pipes[1]);
+fclose($pipes[2]);
+$gitStatus = proc_close($process);
+if ($gitStatus !== 0) {
+    fwrite(STDERR, "FAIL: git ls-files exited with status $gitStatus: $gitError\n");
+    exit(2);
+}
+if ($listing === '') {
+    fwrite(STDERR, "FAIL: the list of tracked PHP files is empty\n");
     exit(2);
 }
 $scanned = 0;
@@ -51,4 +66,8 @@ foreach (explode("\0", $listing) as $path) {
     }
 }
 echo "files scanned: $scanned\nfindings: $findings\nfiles not scanned: $incomplete\n";
+if ($scanned === 0) {
+    fwrite(STDERR, "FAIL: no tracked PHP file is in scope, so nothing was scanned\n");
+    exit(2);
+}
 exit($incomplete > 0 ? 2 : ($findings > 0 ? 1 : 0));

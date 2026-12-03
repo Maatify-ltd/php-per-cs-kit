@@ -462,6 +462,36 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("class C\n{\n    #[A]\n    /** Doc. */\n    public function f(): void\n    {\n        return;\n    }\n}")));
     }
 
+    public function testADocblockBetweenTwoAttributeBlocksIsAViolationLikeOneAfterTheLastBlock(): void
+    {
+        $after = ['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'];
+        $body = "{\n    public int \$p = 1;\n}";
+        // Before all blocks: accepted. Between two blocks: violation. After all blocks: violation. Both: one finding each.
+        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n#[A]\n#[B]\nclass C\n$body")));
+        $this->assertSame($after, $this->codes($this->diagnose("#[A]\n/** Doc. */\n#[B]\nclass C\n$body")));
+        $this->assertSame($after, $this->codes($this->diagnose("#[A]\n#[B]\n/** Doc. */\nclass C\n$body")));
+        $this->assertSame([...$after, ...$after], $this->codes($this->diagnose("#[A]\n/** One. */\n#[B]\n/** Two. */\nclass C\n$body")));
+        $this->assertSame($after, $this->codes($this->diagnose("/** Doc. */\n#[A]\n/** Again. */\n#[B]\n#[C]\nclass C\n$body")), 'a docblock before all blocks does not excuse a second one');
+        $this->assertSame($after, $this->codes($this->diagnose("#[A]\n#[B]\n/** Doc. */\n#[C]\nclass C\n$body")), 'between the second and the third block');
+        // An ordinary comment between two blocks is not a docblock.
+        $this->assertSame([], $this->codes($this->diagnose("#[A]\n// note\n#[B]\nclass C\n$body")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A]\n/* note */\n#[B]\nclass C\n$body")));
+        // Named structures and functions.
+        $this->assertSame($after, $this->codes($this->diagnose("#[A]\n/** Doc. */\n#[B]\nfunction f(): void\n{\n    return;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n#[A]\n#[B]\nfunction f(): void\n{\n    return;\n}")));
+        $this->assertSame($after, $this->codes($this->diagnose("class C\n{\n    #[A]\n    /** Doc. */\n    #[B]\n    public function f(): void\n    {\n        return;\n    }\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("class C\n{\n    /** Doc. */\n    #[A]\n    #[B]\n    public function f(): void\n    {\n        return;\n    }\n}")));
+        $this->assertSame($after, $this->codes($this->diagnose("class C\n{\n    #[A]\n    /** Doc. */\n    #[B]\n    public int \$p = 1;\n}")));
+        // A closure is a function: the same rule, in the parenthesized layout that conforms.
+        $this->assertSame($after, $this->codes($this->diagnose("\$f = (\n    #[A]\n    /** Doc. */\n    #[B]\n    function (): void {\n    }\n);")));
+        $this->assertSame([], $this->codes($this->diagnose("\$f = (\n    /** Doc. */\n    #[A]\n    #[B]\n    function (): void {\n    }\n);")));
+        // The blocks of an anonymous class follow `new`: a docblock there is not the declaration's docblock, so this rule does not apply.
+        $this->assertSame([], array_values(array_filter(
+            $this->codes($this->diagnose("\$o = new\n    #[A]\n    /** Doc. */\n    #[B]\n    class {\n    };")),
+            static fn(string $code): bool => str_contains($code, 'DOCBLOCK'),
+        )));
+    }
+
     public function testAnAttributeOfAClosureOrArrowFunctionIsPlacedLikeThatOfAnyFunctionInEveryContext(): void
     {
         // PER-CS 3.1 section 12.2 names "functions": a closure and an arrow function are functions, so their attribute block is on

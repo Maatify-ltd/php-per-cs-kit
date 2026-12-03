@@ -51,6 +51,7 @@
     "test:own-source-report": "bash scripts/tests/test-own-source-report.sh",
     "test:evidence-corpus": "bash scripts/tests/test-evidence-corpus.sh",
     "test:evidence-cases": "bash scripts/tests/test-evidence-cases.sh",
+    "test:evidence-self-scan": "bash scripts/tests/test-evidence-self-scan.sh",
     "test:mutation": "php scripts/tests/mutation-switch-checker.php",
     "test:runner-integrity": "php scripts/tests/verify-runner-ignores-overrides.php"
   },

@@ -13,11 +13,13 @@ declare(strict_types=1);
 // the intended style violation. Every component keeps its own outcome column.
 //
 // Exit status (the contract):
-//   2  the run cannot be trusted, and NO result file remains: an input that is missing, unreadable, malformed (a name with a
+//   2  the run cannot be trusted, and no result file of this attempt exists (once the previous result file has been removed, none
+//      remains; if it cannot be removed, for lack of permission, the attempt is refused and the old file stays on disk unchanged: it is
+//      not evidence of this attempt): an input that is missing, unreadable, malformed (a name with a
 //      control character, a duplicated JSON key, a root that is not an object, a case that is not exactly `[boolean, string]`),
 //      duplicated after name normalisation or not the expected number of cases; a wrong mode or count; a whole-lane failure; an
 //      unwritable result path. A previous result file of the same path is removed once the path is judged safe, before anything
-//      else is validated, so none of those refusals leaves the report of an earlier attempt behind.
+//      else is validated, so after a successful removal none of those refusals leaves the report of an earlier attempt behind.
 //      The exception is a result path that is refused as UNSAFE (empty, a symbolic link, a directory, a special file, a missing
 //      directory, or the same file as an input or as the tool executable, by resolved path or by inode): it is reported and left completely untouched,
 //      because it is not a result file of this tool. A wrong number of arguments touches nothing either.

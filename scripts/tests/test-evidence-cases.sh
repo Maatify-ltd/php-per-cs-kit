@@ -243,5 +243,17 @@ shape_case 'an empty object root is the wrong count, not a crash' '{}' 1 2 'inco
 shape_case 'a name with an escaped quote and a backslash is a valid name' "{\"a\\\"b\\\\c\":[true,$src]}" 1 0 -
 shape_case 'a name with a non-ASCII character is a valid name' "{\"caf\\u00e9\":[true,$src]}" 1 0 -
 shape_case 'numeric string keys are still valid names' "{\"0\":[true,$src],\"1\":[true,$src]}" 2 0 -
+# F9-10-R13: a previous report that cannot be removed (no permission) refuses the attempt; it is neither removed nor rewritten.
+if [[ "$(id -u)" != 0 ]]; then
+  mkdir -p "$work/locked"; printf 'previous report\n' > "$work/locked/o.tsv"; chmod 555 "$work/locked"
+  status=0; run "$work/tool.php" probes "$work/clean" "$work/locked/o.tsv" 1 || status=$?
+  chmod 755 "$work/locked"
+  [[ "$status" == 2 && "$(cat "$work/locked/o.tsv")" == 'previous report' ]] && grep -q 'cannot be removed' "$work/err" \
+    && ok 'a previous report that cannot be removed refuses the run (exit 2) and stays unchanged on disk' \
+    || bad "an unremovable previous report: exit $status, content $(cat "$work/locked/o.tsv" 2>/dev/null)"
+else
+  echo 'NOTE: the unremovable-report control is not exercised: it needs a non-root user'
+fi
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence cases utility controls'

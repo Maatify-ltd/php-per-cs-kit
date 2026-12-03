@@ -26,7 +26,7 @@ use Maatify\PerCsKit\Token\ParsedSource;
  *   comment shares the line, so that the same breach is not reported twice.
  * - `ATTRIBUTE_BLANK_LINE`: a blank line between a docblock and the first block, between two blocks, or between the last block
  *   and the structure.
- * - `ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE`: a docblock between the attributes and the structure.
+ * - `ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE`: a docblock after the first attribute block: between two blocks or between the last block and the structure.
  * - `ATTRIBUTE_PARAMETER_INLINE_SPACING`: in a parameter list on one line, the block is not followed by exactly one space.
  * - `ATTRIBUTE_PARAMETER_NOT_OWN_LINE`: in a parameter list split across lines, the block shares its line with other tokens.
  * - `ATTRIBUTE_PARAMETER_INDENT`: in a split list, the parameter does not have the indentation of its attribute.
@@ -229,9 +229,16 @@ final class AttributeChecker
         if (self::blankBetween($tokens, $lastClose + 1, $limit)) {
             $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $tokens->at($lastClose)->line ?? 0, 'There must be no blank line between the attributes and the structure (PER-CS 3.1 section 12.2).');
         }
-        for ($index = $lastClose + 1; $index < $limit; $index++) {
-            if ($tokens->at($index)?->is(T_DOC_COMMENT) === true) {
-                $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE', $source, $tokens->at($index)->line ?? 0, 'A docblock must come before the attributes, not between them and the structure (PER-CS 3.1 section 12.2).');
+        // The docblock comes before the first block: none between two blocks of the chain and none after the last one.
+        $gaps = [[$lastClose + 1, $limit]];
+        for ($position = 1; $position < count($blocks); $position++) {
+            $gaps[] = [$blocks[$position - 1][1] + 1, $blocks[$position][0]];
+        }
+        foreach ($gaps as [$from, $to]) {
+            for ($index = $from; $index < $to; $index++) {
+                if ($tokens->at($index)?->is(T_DOC_COMMENT) === true) {
+                    $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE', $source, $tokens->at($index)->line ?? 0, 'A docblock must come before the attributes, not between two attribute blocks or between them and the structure (PER-CS 3.1 section 12.2).');
+                }
             }
         }
 
