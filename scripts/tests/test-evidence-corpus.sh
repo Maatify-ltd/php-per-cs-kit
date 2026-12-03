@@ -16,7 +16,7 @@ printf '[]' > "$work/clean/comment-cases.json"
 printf '[]' > "$work/broken/comment-cases.json"
 printf '{"fine":[true,"<?php\\nswitch ($a) {\\n    case 1:\\n        break;\\n}\\n"]}' > "$work/clean/cases.json"
 printf '{"fine":[true,"<?php\\nswitch ($a) {\\n    case 1:\\n        break;\\n}\\n"],"broken":[false,"<?php\\nswitch ($a = ;\\n"]}' > "$work/broken/cases.json"
-printf 'index\tclass\tbasis\n' > "$work/adjudication.tsv"
+printf 'index\thuman_class\tbasis\n' > "$work/adjudication.tsv"
 
 status=0; run "$work/clean" "$work/c.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
 [[ "$status" == 0 ]] && grep -q '^structural operational failures: 0$' "$work/out" && ok 'a clean corpus succeeds and reports zero operational failures' || { bad "a clean corpus exited $status"; cat "$work/out" "$work/err" >&2; }
@@ -91,6 +91,28 @@ input_case 'a label that is neither a string nor null is refused' '[["x",5,3,tru
 input_case 'a statement that is not a string is refused' '[["x",null,3,true,7]]' "{\"fine\":[true,$sw]}" 2 'comment case 0'
 input_case 'a label with a control character is refused' '[["x","case 1:\tz",3,true]]' "{\"fine\":[true,$sw]}" 2 'control character'
 input_case 'the four-member and five-member donor shapes are accepted' '[["No break: continue to the next case.",null,3,true],["Deliberate fall-through.",null,3,true,"echo 2;"]]' "{\"fine\":[true,$sw]}" 0 -
+
+# F9-07-R11: the human adjudication file's identity is validated, never coerced.
+adj_case() { # adj_case <label> <file content (printf format)> <expected stderr pattern> [expected status, default 2]
+  local f="$work/adj-$(printf '%s' "$1" | cksum | cut -d' ' -f1).tsv" d="$work/clean" status=0
+  printf "$2" > "$f"; rm -f "$work/ac.tsv" "$work/as.tsv"
+  run "$d" "$work/ac.tsv" "$work/as.tsv" "$f" || status=$?
+  if [[ "$status" == "${4:-2}" ]] && grep -q -- "$3" "$work/err"; then ok "$1"; else bad "$1 (status $status)"; cat "$work/err" >&2; fi
+}
+H='index\thuman_class\tbasis\n'
+adj_case 'an index with trailing characters is refused, not read as its leading digits' "${H}22garbage\tCONTRADICTORY\tbasis\n" 'malformed adjudication row'
+adj_case 'a signed index is refused' "${H}-1\tCONTRADICTORY\tbasis\n" 'malformed adjudication row'
+adj_case 'an index with a leading zero is refused' "${H}07\tCONTRADICTORY\tbasis\n" 'malformed adjudication row'
+adj_case 'an index too large for the case range is refused' "${H}99999999999999999999\tCONTRADICTORY\tbasis\n" 'malformed adjudication row'
+adj_case 'an empty index is refused' "${H}\tCONTRADICTORY\tbasis\n" 'malformed adjudication row'
+adj_case 'an empty basis is refused' "${H}22\tCONTRADICTORY\t\n" 'malformed adjudication row'
+adj_case 'a blank basis is refused' "${H}22\tCONTRADICTORY\t  \n" 'malformed adjudication row'
+adj_case 'a wrong header is refused' "index\tclass\tbasis\n22\tCONTRADICTORY\tbasis\n" 'header must be exactly'
+adj_case 'a data row in place of the header is refused' "22\tCONTRADICTORY\tbasis\n" 'header must be exactly'
+adj_case 'an empty file is refused' "" 'header must be exactly'
+adj_case 'a duplicate index is refused' "${H}22\tCONTRADICTORY\tb\n22\tAMBIGUOUS\tb\n" 'duplicate adjudication row'
+adj_case 'valid indexes 0 and 22 parse and are then judged stale against an empty corpus' "${H}0\tUNRELATED\tb\n22\tCONTRADICTORY\tb\n" 'out of range): 0,22' 1
+adj_case 'an out-of-range valid index is stale' "${H}5000\tAMBIGUOUS\tb\n" 'out of range): 5000' 1
 
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence corpus utility controls'

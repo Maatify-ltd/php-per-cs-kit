@@ -182,18 +182,28 @@ function humanAdjudication(string $path): array
         fwrite(STDERR, "cannot read $path\n");
         exit(2);
     }
+    if (($lines[0] ?? null) !== "index\thuman_class\tbasis") {
+        fwrite(STDERR, "adjudication header must be exactly: index<TAB>human_class<TAB>basis\n");
+        exit(2);
+    }
     $classes = [];
     foreach (array_slice($lines, 1) as $line) {
         $fields = explode("\t", $line);
-        if (count($fields) !== 3 || !in_array($fields[1], ['UNRELATED', 'CONTRADICTORY', 'AMBIGUOUS'], true)) {
+        if (
+            count($fields) !== 3
+            || preg_match('/^(?:0|[1-9][0-9]{0,8})$/', $fields[0]) !== 1
+            || !in_array($fields[1], ['UNRELATED', 'CONTRADICTORY', 'AMBIGUOUS'], true)
+            || trim($fields[2]) === ''
+        ) {
             fwrite(STDERR, "malformed adjudication row: $line\n");
             exit(2);
         }
-        if (isset($classes[(int) $fields[0]])) {
+        $index = (int) $fields[0];
+        if (isset($classes[$index])) {
             fwrite(STDERR, "duplicate adjudication row for case {$fields[0]}\n");
             exit(2);
         }
-        $classes[(int) $fields[0]] = $fields[1];
+        $classes[$index] = $fields[1];
     }
 
     return $classes;
