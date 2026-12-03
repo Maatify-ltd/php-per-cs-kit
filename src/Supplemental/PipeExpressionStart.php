@@ -267,7 +267,7 @@ final class PipeExpressionStart
             }
             if (TokenList::isChar($token, ':') && !self::isReturnTypeColon($tokens, $index)) {
                 $pending++;
-            } elseif (TokenList::isChar($token, '?')) {
+            } elseif (TokenList::isChar($token, '?') && !self::isNullableTypeMark($tokens, $index)) {
                 if ($pending === 0) {
                     return $index;
                 }
@@ -324,6 +324,18 @@ final class PipeExpressionStart
         }
 
         return null;
+    }
+
+    /**
+     * Tells whether the `?` at an index marks a nullable type instead of opening a ternary: it directly follows the colon of a
+     * closure or arrow function return type. A `?` that opens a ternary never follows a return-type colon, because that colon
+     * is always followed by a type. Parameter types sit inside the parameter list, which the walk skips as a whole group.
+     */
+    private static function isNullableTypeMark(TokenList $tokens, int $question): bool
+    {
+        $previous = $tokens->lastCode(0, $question);
+
+        return $previous !== null && TokenList::isChar($tokens->at($previous), ':') && self::isReturnTypeColon($tokens, $previous);
     }
 
     /**

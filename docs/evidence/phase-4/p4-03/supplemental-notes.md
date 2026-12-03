@@ -58,7 +58,8 @@ not the last line of a multi-line left operand.
   argument or statement (`case $a ? 1 : 2:` keeps its label colon); the walk then resumes at that `?`, so the true branch is never read.
   The `=>` of an arrow function inside the true branch (`$c ? fn () => 'a' : $s`, with or without return type, `static`, a DNF type
   or a nested arrow) is part of that branch and is skipped with its `fn (...)` head; the `=>` of an array element or match arm ends the
-  search. A pipe inside the arrow body itself keeps the reference of that body.
+  search. A pipe inside the arrow body itself keeps the reference of that body. A `?` that directly follows the return-type colon of a
+  closure or arrow function is a nullable type mark, never the `?` of a ternary (`$c ? fn () => $a ? function (): ?string {...} : 'x' : $s`).
 - Nested contexts keep their own reference (paired positive/negative tests for each): the argument of a call (the argument start line),
   a named argument, an array element, a match arm, an arrow function body, closure and method bodies, brace-less `if`/`else`/`foreach`
   bodies (the reference starts after the closed condition), `case X:` bodies, and a `}` operand followed by `|>` (closure with or without

@@ -86,6 +86,7 @@ $mutants = [
     ["src/Supplemental/PipeExpressionStart.php", "if (\$owner !== null && \$owner->is(T_FN)) {\n                    return \$before;", "if (false) {\n                    return \$before;", "the head of an arrow function is not recognised"],
     ["src/Supplemental/PipeExpressionStart.php", "\$index = \$question;", "\$index = \$index;", "the walk does not resume at the question mark of the ternary"],
     ["src/Supplemental/PipeExpressionStart.php", "\$index = \$before;\n\n                continue;", "return null;\n\n                continue;", "a parenthesised part of a return type ends the arrow function head search"],
+    ["src/Supplemental/PipeExpressionStart.php", "TokenList::isChar(\$token, '?') && !self::isNullableTypeMark(\$tokens, \$index)", "TokenList::isChar(\$token, '?')", "a nullable type mark is counted as the question mark of a ternary"],
     ["src/Supplemental/YieldFromChecker.php", "if (\$closer->line <= \$opener->line) {", "if (true) {", "a multi-line yield from array opening on a later line is accepted"],
     ["src/Supplemental/YieldFromChecker.php", "!str_contains(\$before->text, \"\\n\")", "false", "yield from placement is never examined"],
     ["src/Supplemental/PipeChecker.php", "if (\$before === null || !\$before->is(T_WHITESPACE) || \$after === null || !\$after->is(T_WHITESPACE)) {", "if (false) {", "a pipe without surrounding whitespace is accepted"],

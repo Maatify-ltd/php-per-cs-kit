@@ -264,6 +264,31 @@ final class SupplementalChecksTest extends TestCase
         $this->assertPipe([], "switch (\$x) {\n    case \$a ? fn () => 1 : 2:\n        \$r = \$s\n            |> trim(...);\n        break;\n}");
     }
 
+    public function testANullableTypeQuestionMarkIsNeverTheQuestionMarkOfATernary(): void
+    {
+        $closures = [
+            'nullable return type' => "function (): ?string {\n        return null;\n    }",
+            'non-nullable return type' => "function (): string {\n        return '';\n    }",
+            'nullable by reference' => "function &(): ?array {\n        return \$x;\n    }",
+            'nullable with use' => "function () use (\$a): ?string {\n        return null;\n    }",
+            'static nullable' => "static function (): ?string {\n        return null;\n    }",
+            'nullable qualified' => "function (): ?\\Foo\\Bar {\n        return null;\n    }",
+            'nullable parameter' => "function (?string \$p): ?string {\n        return \$p;\n    }",
+            'nullable arrow' => "fn (?int \$p): ?int => \$p",
+        ];
+        foreach ($closures as $label => $closure) {
+            $flat = "\$result = \$cond\n    ? fn () => \$a ? $closure : 'x'\n    : \$source\n    |> trim(...);";
+            $this->assertPipe([], $flat);
+            $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], str_replace("\n    |> trim", "\n        |> trim", $flat));
+            $nested = "\$result = foo(\n    \$cond\n        ? fn () => \$a ? " . str_replace("\n    ", "\n        ", $closure) . " : 'x'\n        : \$source\n        |> trim(...),\n);";
+            $this->assertPipe([], $nested);
+            $this->assertPipe(['V:PIPE_CONTINUATION_INDENT'], str_replace("\n        |> trim", "\n            |> trim", $nested));
+        }
+        // A ternary question mark right before a name is still a ternary.
+        $this->assertPipe([], "\$result = \$cond\n    ? fn () => \$a ? FOO : 'x'\n    : \$source\n    |> trim(...);");
+        $this->assertPipe([], "\$result = \$cond\n    ? fn () => \$a ?: 'x'\n    : \$source\n    |> trim(...);");
+    }
+
     public function testEveryBraceThatIsAnOperandKeepsTheFlatStatementAndNoOtherDoes(): void
     {
         $operands = [
