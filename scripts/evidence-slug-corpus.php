@@ -11,6 +11,7 @@ declare(strict_types=1);
 //
 // Usage: php scripts/evidence-slug-corpus.php <corpus directory> <comment-cases output .tsv> <structural-cases output .tsv> <human adjudication .tsv>
 require dirname(__DIR__) . '/tests/bootstrap.php';
+require __DIR__ . '/evidence-output.php';
 
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
 use Maatify\PerCsKit\CaseFlow\SwitchChecker;
@@ -23,6 +24,11 @@ if ($argc !== 5) {
     exit(2);
 }
 [, $directory, $commentOutput, $structuralOutput, $adjudicationFile] = $argv;
+// Both reports belong to this attempt: a previous pair is removed before anything can refuse, and the two paths must differ.
+foreach ($commentOutput === $structuralOutput ? ['the two result paths are the same file'] : array_filter([prepareEvidenceOutput($commentOutput), prepareEvidenceOutput($structuralOutput)]) as $refused) {
+    fwrite(STDERR, "FAIL: $refused\n");
+    exit(2);
+}
 $human = humanAdjudication($adjudicationFile);
 
 /**
@@ -149,10 +155,8 @@ foreach ($comments as $index => $case) {
     $tally[$key] = ($tally[$key] ?? 0) + 1;
     $lines[] = implode("\t", [(string) $index, $donorAccepts ? 'accept' : 'reject', $word, $relation, $semantic, $codes, rtrim(str_replace(["\n", "\t"], [' | ', ' '], substr($comment, 0, 90)))]);
 }
-if (file_put_contents($commentOutput, implode("\n", $lines) . "\n") === false) {
-    fwrite(STDERR, "cannot write $commentOutput\n");
-    exit(2);
-}
+// Written with the structural report, once both are complete: a refusal in between leaves neither.
+$commentReport = implode("\n", $lines) . "\n";
 $stale = array_keys(array_diff_key($human, $consumed));
 ksort($tally);
 echo "comment cases: " . count($comments) . "\n";
@@ -185,8 +189,10 @@ foreach ($structural as $name => $case) {
     $lines[] = implode("\t", [(string) $name, ($case[0] ?? false) === true ? 'accept' : 'reject', $word, $codes]);
     $count++;
 }
-if (file_put_contents($structuralOutput, implode("\n", $lines) . "\n") === false) {
-    fwrite(STDERR, "cannot write $structuralOutput\n");
+if (($failure = writeEvidenceOutput($commentOutput, $commentReport)) !== null || ($failure = writeEvidenceOutput($structuralOutput, implode("\n", $lines) . "\n")) !== null) {
+    @unlink($commentOutput);
+    @unlink($structuralOutput);
+    fwrite(STDERR, "FAIL: $failure\n");
     exit(2);
 }
 echo "structural switch cases: $count\n";

@@ -289,6 +289,224 @@ final class SupplementalChecksTest extends TestCase
         $this->assertPipe([], "\$result = \$cond\n    ? fn () => \$a ?: 'x'\n    : \$source\n    |> trim(...);");
     }
 
+    public function testADeclarationThatBeginsInsideACommentIsUndecidedNeverAProvenIndentViolation(): void
+    {
+        // The `class` keyword follows a multi-line comment on the line where that comment ends: the physical line begins inside the comment.
+        $this->assertAnonymous(['U:ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED'], "\$x = new\n    #[A]\n    /* comment\n     */ class {};");
+        $this->assertAnonymous(['U:ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED'], "\$x = new\n    #[A]\n    /* comment\n     */ readonly class {};");
+        // An independently provable finding is kept beside the undecided one.
+        $this->assertAnonymous(['U:ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED', 'V:ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE'], "\$x = new\n    #[A]\n\n    /* comment\n     */ class {};");
+        // A comment that ends on an earlier line, or an ordinary one-line comment, leaves the line decided.
+        $this->assertAnonymous([], "\$x = new\n    #[A]\n    /* comment\n     */\n    class {};");
+        $this->assertAnonymous([], "\$x = new\n    #[A]\n    /* note */ class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$x = new\n    #[A]\n        class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$x = new\n    #[A]\nclass {};");
+    }
+
+    public function testTheOpeningBracketOfAMultiLineArrayIsNeverMovedOffTheLineOfItsOperator(): void
+    {
+        $own = ['V:ARRAY_OPENER_OWN_LINE'];
+        // Every previous token that binds the array as its operand: the bracket on the next line is the breach, the same
+        // array with its bracket on the line of the operator is not.
+        $forms = [
+            'assignment' => ['$x =', '$x = ['],
+            'compound assignment' => ['$x .=', '$x .= ['],
+            'fat arrow' => ["\$x = [\n    'k' =>", "\$x = [\n    'k' => ["],
+            'return' => ["function f(): array\n{\n    return", "function f(): array\n{\n    return ["],
+            'echo' => ['echo', 'echo ['],
+            'print' => ['print', 'print ['],
+            'yield' => ["function g(): Generator\n{\n    yield", "function g(): Generator\n{\n    yield ["],
+            'array cast' => ['$x = (array)', '$x = (array) ['],
+            'object cast' => ['$x = (object)', '$x = (object) ['],
+            'logical not' => ['$x = !', '$x = ! ['],
+            'silence' => ['$x = @', '$x = @ ['],
+            'unary minus' => ['$x = -', '$x = - ['],
+            'bitwise not' => ['$x = ~', '$x = ~ ['],
+            'array union' => ['$x = $a +', '$x = $a + ['],
+            'coalesce' => ['$x = $a ??', '$x = $a ?? ['],
+            'comparison' => ['$x = $a ===', '$x = $a === ['],
+            'unpacked argument' => ["foo(\n    ...", "foo(\n    ... ["],
+            'unpacked element' => ["\$x = [\n    ...", "\$x = [\n    ... ["],
+        ];
+        foreach ($forms as $label => [$head, $inline]) {
+            // Inside an array element, an argument or a function body the lines of the array are indented once more.
+            $indent = str_starts_with($head, 'function') || str_starts_with($head, "\$x = [") || str_starts_with($head, 'foo(') ? '    ' : '';
+            $tail = match (true) {
+                str_starts_with($head, 'function') => ";\n}",
+                str_starts_with($head, "\$x = [") => ",\n];",
+                str_starts_with($head, 'foo(') => ",\n);",
+                str_starts_with($head, 'foreach') => ") {\n}",
+                default => ';',
+            };
+            $values = "\n" . $indent . "    1,\n" . $indent . "    2,\n" . $indent . ']' . $tail;
+            $moved = $head . "\n" . $indent . '[' . $values;
+            $kept = $inline . $values;
+            $this->assertSame($own, $this->codes($this->diagnose($moved)), $label . ' moved: ' . $moved);
+            $this->assertSame([], $this->codes($this->diagnose($kept)), $label . ' kept: ' . $kept);
+        }
+    }
+
+    public function testTheOpeningBracketAfterTheQuestionMarkOfATernaryIsOwnLineButTheColonIsNotExamined(): void
+    {
+        $this->assertSame(['V:ARRAY_OPENER_OWN_LINE'], $this->codes($this->diagnose("\$x = \$c ?\n[\n    1,\n] : [];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = \$c ? [\n    1,\n] : [];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = \$c\n    ? [\n        1,\n    ]\n    : [];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = \$c ? [] :\n[\n    1,\n];")), 'the colon is not examined by this check (the preset reports it)');
+    }
+
+    public function testAnArrayBracketThatBeginsItsLineAsAnArgumentElementOrStatementIsNotMoved(): void
+    {
+        $shapes = [
+            'argument' => "foo(\n    [\n        1,\n        2,\n    ],\n);",
+            'element' => "\$x = [\n    [\n        1,\n    ],\n];",
+            'statement destructuring' => "[\n    \$a,\n    \$b,\n] = foo();",
+            'after a brace' => "if (\$x) {\n    foo();\n}\n[\n    \$a,\n    \$b,\n] = foo();",
+            'index access' => "\$x = \$a\n    [0];",
+            'index access of a call' => "\$x = foo()\n    [0];",
+            'a single-line array on a later line' => "\$x =\n    [1, 2];",
+            'foreach destructuring' => "foreach (\$rows as\n[\n    \$first,\n    \$second,\n]) {\n}",
+            'foreach key and destructuring' => "foreach (\$rows as \$key =>\n[\n    \$first,\n    \$second,\n]) {\n}",
+            'keyed assignment destructuring' => "[\n    'key' =>\n    [\n        \$first,\n        \$second,\n    ],\n] = \$values;",
+            'keyed nested foreach destructuring' => "foreach (\$rows as\n[\n    'key' =>\n    [\n        \$first,\n        \$second,\n    ],\n]) {\n}",
+            'nested element of a destructuring pattern' => "[\n    \$a,\n    [\n        \$b,\n        \$c,\n    ],\n] = \$values;",
+            'a bracket after a comment on its line' => "\$x = /* note */ [\n    1,\n];",
+        ];
+        foreach ($shapes as $label => $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $label);
+        }
+    }
+
+    public function testTheFirstValueOneValuePerLineAndTheClosingBracketOfAMultiLineArray(): void
+    {
+        $this->assertSame(['V:ARRAY_FIRST_VALUE_SAME_LINE'], $this->codes($this->diagnose("\$x = [1,\n    2,\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    1,\n    2,\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [ // note\n    1,\n    2,\n];")));
+        $this->assertSame(['V:ARRAY_MULTIPLE_VALUES_ON_LINE'], $this->codes($this->diagnose("\$x = [\n    1, 2,\n    3,\n];")));
+        $this->assertSame(['V:ARRAY_MULTIPLE_VALUES_ON_LINE'], $this->codes($this->diagnose("\$x = [\n    'a' => 1, 'b' => 2,\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    'a' => [1, 2],\n    'b' => foo(1, 2),\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    'a' => [\n        1,\n        2,\n    ],\n    'b' => 3,\n];")));
+        $this->assertSame(['V:ARRAY_CLOSER_NOT_ON_NEXT_LINE'], $this->codes($this->diagnose("\$x = [\n    1,\n    2];")));
+        $this->assertSame(['V:ARRAY_CLOSER_NOT_ON_NEXT_LINE'], $this->codes($this->diagnose("\$x = [\n    1,\n    2,];")));
+        $this->assertSame(['V:ARRAY_CLOSER_NOT_ON_NEXT_LINE'], $this->codes($this->diagnose("\$x = [\n    'a' => [\n        1,\n    ]];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    1,\n    2\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    // only a comment\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [1, 2, 3];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    <<<TXT\n        a\n        TXT,\n    2,\n];")));
+        $this->assertSame([], $this->codes($this->diagnose("\$x = [\n    'a' =>\n        1,\n    'b' => 2,\n];")));
+    }
+
+    public function testNoEnumMemberIsProtected(): void
+    {
+        $this->assertSame(['V:ENUM_PROTECTED_MEMBER'], $this->codes($this->diagnose("enum E\n{\n    case A;\n\n    protected const X = 1;\n}")));
+        $this->assertSame(['V:ENUM_PROTECTED_MEMBER'], $this->codes($this->diagnose("enum E: string\n{\n    case A = 'a';\n\n    protected function f(): void\n    {\n        return;\n    }\n}")));
+        $this->assertSame(['V:ENUM_PROTECTED_MEMBER'], $this->codes($this->diagnose("enum E implements Marker\n{\n    case A;\n\n    protected static function f(): void\n    {\n        return;\n    }\n}")));
+        $this->assertSame(['V:ENUM_PROTECTED_MEMBER', 'V:ENUM_PROTECTED_MEMBER'], $this->codes($this->diagnose("enum E\n{\n    case A;\n\n    protected const X = 1;\n    protected const Y = 2;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("enum E\n{\n    case A;\n\n    private const X = 1;\n    public const Y = 2;\n    const Z = 3;\n}")));
+        // A protected member of something that sits inside the enum is not a member of the enum.
+        $this->assertSame([], $this->codes($this->diagnose("enum E\n{\n    case A;\n\n    public function f(): object\n    {\n        return new class {\n            protected int \$v = 1;\n        };\n    }\n}")));
+        // A class is not an enum, and a later class after an enum keeps its own members.
+        $this->assertSame([], $this->codes($this->diagnose("class C\n{\n    protected const X = 1;\n}")));
+        $this->assertSame(['V:ENUM_PROTECTED_MEMBER'], $this->codes($this->diagnose("class C\n{\n    protected const X = 1;\n}\n\nenum E\n{\n    case A;\n\n    protected const Y = 1;\n}\n\nclass D\n{\n    protected const Z = 1;\n}")));
+        // A property or constant named like the keyword is not an enum.
+        $this->assertSame([], $this->codes($this->diagnose("\$enum = 1;\nclass C\n{\n    protected int \$enum = 1;\n}")));
+    }
+
+    public function testAnAttributeWithoutArgumentsOmitsItsParentheses(): void
+    {
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("#[A()]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("class C\n{\n    #[A()]\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("#[A(\n)]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("#[Foo\\Bar()]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("#[A, B()]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("function f(#[A()] int \$a): void\n{\n    return;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_EMPTY_PARENTHESES'], $this->codes($this->diagnose("\$o = new\n    #[A()]\n    class {};")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A(1)]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A(name: 'x')]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A(foo())]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A(/* note */ 1)]\nclass C\n{\n    public int \$p = 1;\n}")));
+    }
+
+    public function testAnAttributeOfAStructureIsOnItsOwnLineWithoutBlankLinesAndAfterItsDocblock(): void
+    {
+        $own = ['V:ATTRIBUTE_NOT_OWN_LINE'];
+        $class = "{\n    public int \$p = 1;\n}";
+        foreach (['class C', 'final class C', 'interface I', 'trait T', 'abstract class C'] as $head) {
+            $body = str_starts_with($head, 'interface') ? "{\n    public function f(): void;\n}" : $class;
+            $this->assertSame([], $this->codes($this->diagnose("#[A]\n$head\n$body")), $head);
+            $this->assertSame($own, $this->codes($this->diagnose("#[A] $head\n$body")), $head . ' on the attribute line');
+        }
+        $this->assertSame([], $this->codes($this->diagnose("#[A]\nfunction f(): void\n{\n    return;\n}")));
+        $this->assertSame($own, $this->codes($this->diagnose("#[A] function f(): void\n{\n    return;\n}")));
+        $this->assertSame($own, $this->codes($this->diagnose("class C\n{\n    #[A] public function f(): void\n    {\n        return;\n    }\n}")));
+        $this->assertSame($own, $this->codes($this->diagnose("class C\n{\n    #[A] public int \$p = 1;\n}")));
+        $this->assertSame($own, $this->codes($this->diagnose("class C\n{\n    #[A] public const X = 1;\n}")));
+        $this->assertSame($own, $this->codes($this->diagnose("enum E\n{\n    #[A] case X;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("enum E\n{\n    #[A]\n    case X;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("class C\n{\n    #[A]\n    public int \$p = 1;\n\n    #[B]\n    public const X = 1;\n}")));
+        // A comment on the line of a block is not the block's own line either.
+        $this->assertSame($own, $this->codes($this->diagnose("/* note */ #[A]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame($own, $this->codes($this->diagnose("#[A] // note\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("// note\n#[A]\nclass C\n{\n    public int \$p = 1;\n}")));
+        // Blank lines.
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("#[A]\n\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("#[A]\n\n#[B]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("#[A]\n#[B]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([...$own, ...$own], $this->codes($this->diagnose("#[A] #[B]\nclass C\n{\n    public int \$p = 1;\n}")), 'two blocks on one line, each shares it');
+        // Docblock first, directly before the attributes, none after them.
+        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n#[A]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_BLANK_LINE'], $this->codes($this->diagnose("/** Doc. */\n\n#[A]\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("#[A]\n/** Doc. */\nclass C\n{\n    public int \$p = 1;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("class C\n{\n    /**\n     * Doc.\n     */\n    #[A]\n    public function f(): void\n    {\n        return;\n    }\n}")));
+        $this->assertSame(['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], $this->codes($this->diagnose("class C\n{\n    #[A]\n    /** Doc. */\n    public function f(): void\n    {\n        return;\n    }\n}")));
+    }
+
+    public function testAnAttributeOnAClosureOrInACallIsNotTheAttributeOfAStructure(): void
+    {
+        $shapes = [
+            'closure' => "\$f = #[A] function (): void {\n    return;\n};",
+            'arrow function' => "\$f = #[A] fn (): int => 1;",
+            'argument of a call' => "foo(#[A] fn (): int => 1);",
+            'attribute argument' => "#[A(1)]\nclass C\n{\n    public int \$p = 1;\n}",
+        ];
+        foreach ($shapes as $label => $shape) {
+            $this->assertSame([], $this->codes($this->diagnose($shape)), $label);
+        }
+    }
+
+    public function testAnAttributeOfAParameterIsInlineInASingleLineListAndOnItsOwnLineInASplitList(): void
+    {
+        $this->assertSame([], $this->codes($this->diagnose("function f(#[A] int \$a, #[B] int \$b): void\n{\n    return;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("function f(#[A] #[B] int \$a): void\n{\n    return;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_INLINE_SPACING'], $this->codes($this->diagnose("function f(#[A]  int \$a): void\n{\n    return;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_INLINE_SPACING'], $this->codes($this->diagnose("function f(#[A]int \$a): void\n{\n    return;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("function f(\n    #[A]\n    int \$a,\n    #[B]\n    int \$b,\n): void\n{\n    return;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("class C\n{\n    public function __construct(\n        #[A]\n        private readonly int \$a,\n\n        #[B]\n        private readonly int \$b,\n    ) {}\n}")));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_NOT_OWN_LINE'], $this->codes($this->diagnose("function f(\n    #[A] int \$a,\n    int \$b,\n): void\n{\n    return;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_NOT_OWN_LINE'], $this->codes($this->diagnose("function f(#[A]\n    int \$a): void\n{\n    return;\n}")));
+        $this->assertSame(['V:ATTRIBUTE_PARAMETER_INDENT'], $this->codes($this->diagnose("function f(\n    #[A]\n        int \$a,\n): void\n{\n    return;\n}")));
+        $this->assertSame([], $this->codes($this->diagnose("\$f = function (\n    #[A]\n    int \$a,\n): void {\n    return;\n};")));
+        $this->assertSame([], $this->codes($this->diagnose("\$f = fn (#[A] int \$a): int => \$a;")));
+        $this->assertSame(['U:ATTRIBUTE_INDENT_UNDECIDED'], $this->codes($this->diagnose("function f(\n    #[A]\n    /* a\n b */ int \$a,\n): void\n{\n    return;\n}")));
+    }
+
+    public function testSeveralAttributesOfOneBlockAreSeparatedByACommaAndOneSpaceAndNeverSplitAcrossLines(): void
+    {
+        $tail = "\nclass C\n{\n    public int \$p = 1;\n}";
+        $this->assertSame([], $this->codes($this->diagnose("#[A, B]" . $tail)));
+        $this->assertSame([], $this->codes($this->diagnose("#[A(1), B(2)]" . $tail)));
+        $this->assertSame(['V:ATTRIBUTE_COMMA_SPACING'], $this->codes($this->diagnose("#[A,B]" . $tail)));
+        $this->assertSame(['V:ATTRIBUTE_COMMA_SPACING'], $this->codes($this->diagnose("#[A , B]" . $tail)));
+        $this->assertSame(['V:ATTRIBUTE_COMMA_SPACING'], $this->codes($this->diagnose("#[A,  B]" . $tail)));
+        $this->assertSame(['V:ATTRIBUTE_LIST_SPLIT_IN_BLOCK'], $this->codes($this->diagnose("#[A,\n    B]" . $tail)));
+        $this->assertSame([], $this->codes($this->diagnose("#[A]\n#[B]" . $tail)));
+        $this->assertSame([], $this->codes($this->diagnose("#[A,]" . $tail)));
+        $this->assertSame([], $this->codes($this->diagnose("#[A(\n    1,\n    2,\n)]" . $tail)));
+        $this->assertSame(['V:ATTRIBUTE_LIST_SPLIT_IN_BLOCK', 'V:ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE'], $this->codes($this->diagnose("#[A(\n    1,\n    2,\n), B]" . $tail)));
+        $this->assertSame(['V:ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE'], $this->codes($this->diagnose("#[B, A(\n    1,\n    2,\n)]" . $tail)));
+    }
+
     public function testEveryBraceThatIsAnOperandKeepsTheFlatStatementAndNoOtherDoes(): void
     {
         $operands = [
@@ -463,14 +681,19 @@ final class SupplementalChecksTest extends TestCase
 
     public function testACommentOnTheSameLineDoesNotExcuseTheIndentationOrPlacementOfAnAttribute(): void
     {
-        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], "\$o = new\n/* note */ #[A]\nclass {};");
-        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$o = new\n/* note */ #[A]\n    class {};");
-        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], "\$o = new\n        /* note */ #[A]\n        class {};");
+        // A comment that shares the line of a block is also a breach of section 12.2 (the block must be on its own line).
+        $own = 'V:ATTRIBUTE_NOT_OWN_LINE';
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', $own], "\$o = new\n/* note */ #[A]\nclass {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'V:ANONYMOUS_CLASS_DECLARATION_INDENT', $own], "\$o = new\n/* note */ #[A]\n    class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', $own], "\$o = new\n        /* note */ #[A]\n        class {};");
         $this->assertAnonymous(['V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$o = new\n    #[A]\n/* note */ class {};");
-        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'V:ANONYMOUS_CLASS_DECLARATION_INDENT'], "\$o = new\n    #[A]\n/* note */ #[B]\n    class {};");
-        $this->assertAnonymous([], "\$o = new\n    /* note */ #[A]\n    class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'V:ANONYMOUS_CLASS_DECLARATION_INDENT', $own], "\$o = new\n    #[A]\n/* note */ #[B]\n    class {};");
+        $this->assertAnonymous([$own], "\$o = new\n    /* note */ #[A]\n    class {};");
+        $this->assertAnonymous([$own], "\$o = new\n    #[A] // note\n    class {};");
+        $this->assertAnonymous([$own], "\$o = new\n    #[A] /* note */\n    class {};");
+        $this->assertAnonymous(['V:ANONYMOUS_CLASS_ATTRIBUTE_NOT_NEXT_LINE'], "\$o = new\n    // note\n    #[A]\n    class {};");
         $this->assertAnonymous([], "\$o = new\n    #[A]\n    // another\n    #[B]\n    class {};");
-        $this->assertAnonymous(['U:ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED'], "\$o = new\n    #[A]\n    /* a\n b */ #[B]\n    class {};");
+        $this->assertAnonymous(['U:ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED', $own], "\$o = new\n    #[A]\n    /* a\n b */ #[B]\n    class {};");
     }
 
     public function testSeparateAttributeBlocksAreOnSeparateLinesWithoutBlankLines(): void
@@ -555,7 +778,8 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame([$own], $this->codes($this->diagnose("function g(): Generator\n{\n    \$x = yield from // note\n        [\n            1,\n        ];\n}")));
         $this->assertSame([$own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from /* c */\n        [\n            1,\n        ];\n}")));
         $this->assertSame([$own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n    [\n        1,\n    ];\n}")));
-        $this->assertSame([$own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        [1,\n            2,\n        ];\n}")));
+        // A first value on the line of the bracket is a separate breach of section 11 (ArrayLayoutChecker), kept beside it.
+        $this->assertSame(['V:ARRAY_FIRST_VALUE_SAME_LINE', $own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        [1,\n            2,\n        ];\n}")));
         $this->assertSame([$own], $this->codes($this->diagnose("function g(): Generator\n{\n    yield\n        from\n        [\n            1,\n        ];\n}")));
     }
 
@@ -581,7 +805,8 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame([], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        [1, 2];\n}")));
         $this->assertSame([], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from /* c */\n        [1, 2];\n}")));
         $this->assertSame([], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from\n        array(1, 2);\n}")));
-        $this->assertSame([], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from [1,\n        2];\n}")));
+        // Not applicable to `yield from`; the general array layout check judges this shape on its own (first value and closing bracket).
+        $this->assertSame(['V:ARRAY_CLOSER_NOT_ON_NEXT_LINE', 'V:ARRAY_FIRST_VALUE_SAME_LINE'], $this->codes($this->diagnose("function g(): Generator\n{\n    yield from [1,\n        2];\n}")));
     }
 
     public function testOperandsThatAreNotArrayLiteralsAreNotExamined(): void

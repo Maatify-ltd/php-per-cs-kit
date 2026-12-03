@@ -132,6 +132,31 @@ final readonly class TokenList
     }
 
     /**
+     * Returns the index of the unmatched opening token (parenthesis, bracket, brace, attribute or interpolation opener) that
+     * holds the token at an index, or null at the top level.
+     */
+    public function enclosing(int $index): ?int
+    {
+        $depth = 0;
+        for ($cursor = $index - 1; $cursor >= 0; $cursor--) {
+            $token = $this->at($cursor);
+            if ($token === null) {
+                continue;
+            }
+            if ($token->id === ord(')') || $token->id === ord(']') || $token->id === ord('}')) {
+                $depth++;
+            } elseif ($this->opensGroup($cursor)) {
+                if ($depth === 0) {
+                    return $cursor;
+                }
+                $depth--;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Returns the token identifier that closes the group a token opens, or null when it opens none.
      */
     private function closerOf(?\PhpToken $opener): ?int

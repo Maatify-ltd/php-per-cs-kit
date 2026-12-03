@@ -9,12 +9,23 @@ declare(strict_types=1);
 // or the donor corpus dump (`cases.json`, each case `[passes, source]`, docs/evidence/phase-3/prior-art/dump-slug-corpus.sh).
 //
 // The kit column is the WORST actual outcome of the case (accept, violation, unresolved, error), never folded: only a
-// Violation can agree with an expected reject, so an Error (an operational failure) or an Unresolved result is a difference
-// and fails the run, it is never a proof of the intended style violation. Every component keeps its own outcome column. An
-// input that is missing, unreadable, duplicated after name normalisation or not the expected number of cases fails the run.
+// Violation can agree with an expected reject, so an Error (an operational failure) or an Unresolved result is never a proof of
+// the intended style violation. Every component keeps its own outcome column.
+//
+// Exit status (the contract):
+//   2  the run cannot be trusted, and NO result file remains: an input that is missing, unreadable, malformed (a name with a
+//      control character, a duplicated JSON key, a missing or non-boolean expectation), duplicated after name normalisation or
+//      not the expected number of cases; a whole-lane failure; an unsafe or unwritable result path. A previous result file of the
+//      same path is removed before the attempt, so a refusal never leaves the report of an earlier attempt behind.
+//   1  the report is complete and written, and it must not be read as a success: probes and mixed modes (each specimen carries the
+//      recorded expectation) fail on any row that is not an agreement; the corpus mode fails when a row ended in an OPERATIONAL
+//      failure (an Error or a component that never ran: such a row is not a verdict of any kind).
+//   0  the report is complete. In the corpus mode this still includes comparative differences and Unresolved rows: a difference
+//      from the donor's verdict is evidence for the comparison, not an operational failure, and is counted, never hidden.
 //
 // Usage: php scripts/evidence-composed-cases.php <tool executable> <probes|mixed|corpus> <input directory> <output .tsv> <expected case count>
 require dirname(__DIR__) . '/tests/bootstrap.php';
+require __DIR__ . '/evidence-output.php';
 
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
 use Maatify\PerCsKit\CaseFlow\SwitchChecker;
@@ -33,6 +44,11 @@ if ($argc !== 6 || !in_array($argv[2], ['probes', 'mixed', 'corpus'], true) || p
 }
 [, $tool, $kind, $directory, $output] = $argv;
 $expectedCount = (int) $argv[5];
+$refusedPath = prepareEvidenceOutput($output);
+if ($refusedPath !== null) {
+    fwrite(STDERR, "FAIL: $refusedPath\n");
+    exit(2);
+}
 
 /**
  * Stops the run: the evidence cannot be trusted.
@@ -56,19 +72,84 @@ function readCase(string $path): string
     return $contents;
 }
 
-/** @var array<string, array{string, string}> $cases Name to expected verdict and source. */
+/**
+ * Returns the keys of the top-level object of a JSON text exactly as written, in order, so that a key given twice is seen: the
+ * decoder keeps only the last one, and counting the decoded cases cannot reveal it. Returns null when the text is not an object
+ * whose keys can be read.
+ *
+ * @return list<string>|null
+ */
+function topLevelKeys(string $json): ?array
+{
+    $keys = [];
+    $depth = 0;
+    $expectKey = false;
+    $length = strlen($json);
+    for ($i = 0; $i < $length; $i++) {
+        $char = $json[$i];
+        if ($char === '"') {
+            $end = $i + 1;
+            while ($end < $length && $json[$end] !== '"') {
+                $end += $json[$end] === '\\' ? 2 : 1;
+            }
+            if ($end >= $length) {
+                return null;
+            }
+            if ($depth === 1 && $expectKey) {
+                $key = json_decode(substr($json, $i, $end - $i + 1));
+                if (!is_string($key)) {
+                    return null;
+                }
+                $keys[] = $key;
+                $expectKey = false;
+            }
+            $i = $end;
+        } elseif ($char === '{' || $char === '[') {
+            $depth++;
+            $expectKey = $depth === 1 && $char === '{';
+        } elseif ($char === '}' || $char === ']') {
+            $depth--;
+        } elseif ($char === ',' && $depth === 1) {
+            $expectKey = true;
+        }
+    }
+
+    return $depth === 0 ? $keys : null;
+}
+
+/**
+ * Stops the run when a case name cannot be written safely to a row of the result file.
+ */
+function requireSafeName(string $name): void
+{
+    if ($name === '' || preg_match('/[\x00-\x1f\x7f]/', $name) === 1) {
+        refuse('a case name is empty or holds a control character (tab, line break or NUL), so it cannot be a row identity: ' . json_encode($name, JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+}
+
+// Cases are keyed by `c:` plus the name: a name made of digits (123.php, "123") would otherwise become an integer array key and
+// reach the string functions as an integer. The name itself is carried in the entry.
+/** @var array<string, array{string, string, string}> $cases Key to expected verdict, source and name. */
 $cases = [];
 if ($kind === 'corpus') {
-    $decoded = json_decode(readCase($directory . '/cases.json'), true);
-    if (!is_array($decoded)) {
+    $json = readCase($directory . '/cases.json');
+    $decoded = json_decode($json, true);
+    $written = topLevelKeys($json);
+    if (!is_array($decoded) || $written === null) {
         refuse('cases.json is not a JSON object');
     }
-    foreach ($decoded as $name => $case) {
-        if (!is_array($case) || !is_string($case[1] ?? null)) {
-            refuse('unexpected case shape: ' . $name);
+    if (count($written) !== count(array_unique($written))) {
+        $duplicated = array_keys(array_filter(array_count_values($written), static fn(int $n): bool => $n > 1));
+        refuse('cases.json gives a key more than once, so one of the cases would be silently dropped: ' . implode(', ', $duplicated));
+    }
+    foreach ($decoded as $key => $case) {
+        $name = (string) $key;
+        requireSafeName($name);
+        if (!is_array($case) || !is_bool($case[0] ?? null) || !is_string($case[1] ?? null)) {
+            refuse('unexpected case shape (a boolean expectation and a source are required): ' . $name);
         }
         if (stripos($case[1], 'switch') === false) {
-            $cases[(string) $name] = [($case[0] ?? false) === true ? 'accept' : 'reject', $case[1]];
+            $cases['c:' . $name] = [$case[0] ? 'accept' : 'reject', $case[1], $name];
         }
     }
 } else {
@@ -83,12 +164,14 @@ if ($kind === 'corpus') {
         }
     }
     foreach ($sources as $file) {
+        $name = basename($file, '.php');
+        requireSafeName($name);
         $lines = explode("\n", readCase(substr($file, 0, -4) . '.expect'));
         $first = trim($lines[0]);
         if ($first !== 'accept' && $first !== 'reject') {
             refuse('unusable expectation for ' . basename($file));
         }
-        $cases[basename($file, '.php')] = [$first, readCase($file)];
+        $cases['c:' . $name] = [$first, readCase($file), $name];
     }
 }
 ksort($cases, SORT_STRING);
@@ -116,10 +199,10 @@ $nameOf = [];
 $codes = [];
 /** @var array<string, array<string, true>> $notRun Case name to the components that were never executed for it. */
 $notRun = [];
-foreach ($cases as $name => [, $source]) {
-    $path = preg_replace('/[^A-Za-z0-9._-]+/', '-', $name) . '.php';
+foreach ($cases as $name => [, $source, $display]) {
+    $path = preg_replace('/[^A-Za-z0-9._-]+/', '-', $display) . '.php';
     if (isset($nameOf[$path])) {
-        refuse("two cases share the path $path after name normalisation: " . $nameOf[$path] . ' and ' . $name);
+        refuse("two cases share the path $path after name normalisation: " . $cases[$nameOf[$path]][2] . ' and ' . $display);
     }
     $nameOf[$path] = $name;
     $outcome = SourceTokenizer::parseContents($path, $source);
@@ -177,7 +260,8 @@ $verdictOf = static function (Outcome $worst, string $expected): string {
 };
 $rows = ["case\texpected\tall\tall_agreement\tlayout\tlayout_agreement\t" . implode("\t", $componentNames) . "\tfindings"];
 $tally = [];
-foreach ($cases as $name => [$expected]) {
+$operational = 0;
+foreach ($cases as $name => [$expected, , $display]) {
     $perComponent = [];
     foreach ($componentNames as $component) {
         $perComponent[$component] = $worstOf($components[$name][$component] ?? []);
@@ -192,24 +276,33 @@ foreach ($cases as $name => [$expected]) {
         }
     }
     $all = $worstOf($perComponent);
+    if ($all === Outcome::Error) {
+        $operational++;
+    }
     $layout = $kind === 'corpus'
         ? $worstOf(array_diff_key($perComponent, ['other_rules' => 1, 'class_definition' => 1]))
         : $all;
     $key = $expected . ' -> all ' . strtolower($all->name) . ' [' . $verdictOf($all, $expected) . '], layout ' . strtolower($layout->name) . ' [' . $verdictOf($layout, $expected) . ']';
     $tally[$key] = ($tally[$key] ?? 0) + 1;
     $rows[] = implode("\t", [
-        $name, $expected, strtolower($all->name), $verdictOf($all, $expected), strtolower($layout->name), $verdictOf($layout, $expected),
+        $display, $expected, strtolower($all->name), $verdictOf($all, $expected), strtolower($layout->name), $verdictOf($layout, $expected),
         ...array_values($shown),
         ($codes[$name] ?? []) === [] ? '-' : implode(',', $codes[$name]),
     ]);
 }
-if (file_put_contents($output, implode("\n", $rows) . "\n") === false) {
-    refuse("cannot write $output");
+$failure = writeEvidenceOutput($output, implode("\n", $rows) . "\n");
+if ($failure !== null) {
+    refuse($failure);
 }
 ksort($tally);
 echo count($cases) . " cases ($kind)\n";
 foreach ($tally as $key => $count) {
     echo str_pad((string) $count, 4, ' ', STR_PAD_LEFT) . "  $key\n";
+}
+echo "rows that ended in an operational failure (error or not-run, not a verdict of any kind): $operational\n";
+if ($kind === 'corpus' && $operational > 0) {
+    fwrite(STDERR, "FAIL: $operational corpus row(s) ended in an operational failure and are not verdicts; comparative differences alone do not fail the run\n");
+    exit(1);
 }
 if ($kind !== 'corpus') {
     // The Phase 3 specimens carry the expectation that the study recorded for the real tool: anything but agreement fails, and an

@@ -22,9 +22,10 @@ use Maatify\PerCsKit\CaseFlow\TokenList;
  *
  * Special cases, all decided by token kind:
  *
- * - A `}` that closes the body of a `match` or of a closure is an operand: it never ends the statement, whatever operator follows
- *   it. Any other `}` continues the expression only when the next meaningful token is a pipe, `->`, `?->`, `::`, `(` or `[`;
- *   otherwise it ends the previous statement.
+ * - A `}` is classified by its owner, not by the token that follows it. Operand owners (a member-name brace, `match`,
+ *   a closure with any return type, an anonymous class) never end the statement, whatever operator follows. Statement
+ *   owners (control structures, named declarations, namespace, a bare block) end the previous statement. A brace whose
+ *   owner the structure does not establish gives no answer (null) and the caller reports Unresolved.
  * - The `)` that closes the condition of `if`, `elseif`, `while`, `for`, `foreach`, `switch` or `declare` ends the
  *   header; the expression of a brace-less body begins after it.
  * - A `:` that directly follows the parameter or `use` list of a closure or arrow function is a return type colon and does

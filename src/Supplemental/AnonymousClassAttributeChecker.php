@@ -175,8 +175,15 @@ final class AnonymousClassAttributeChecker
             $diagnostics[] = self::diagnostic(Outcome::Violation, 'ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE', $source, $token->line, 'There must be no blank line between the attributes and the anonymous class declaration (PER-CS 3.1 section 12.2).');
         }
         $expected = $lastGroup === null ? null : $lines->indent($lastGroup->line);
-        if ($expected !== null && $lines->indent($token->line) !== $expected) {
-            $diagnostics[] = self::diagnostic(Outcome::Violation, 'ANONYMOUS_CLASS_DECLARATION_INDENT', $source, $token->line, 'The anonymous class declaration must keep the indentation of its attributes (PER-CS 3.1 section 8).');
+        if ($expected !== null) {
+            $actual = $lines->indent($token->line);
+            if ($actual === null) {
+                // The line begins inside a multi-line comment or string: its indentation is not layout, so it is neither the
+                // expected one nor a proven different one.
+                $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED', $source, $token->line, 'The line of the anonymous class declaration begins inside a multi-line comment or string, so its indentation is not decided.');
+            } elseif ($actual !== $expected) {
+                $diagnostics[] = self::diagnostic(Outcome::Violation, 'ANONYMOUS_CLASS_DECLARATION_INDENT', $source, $token->line, 'The anonymous class declaration must keep the indentation of its attributes (PER-CS 3.1 section 8).');
+            }
         }
 
         return $diagnostics;

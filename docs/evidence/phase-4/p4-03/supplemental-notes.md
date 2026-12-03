@@ -1,10 +1,10 @@
 # Supplemental checks (check id `supplemental-baseline-gaps`): implementation notes
 
 Code: `src/Supplemental/` (`SupplementalChecker` entry point; `PipeChecker`, `PipeExpressionStart`, `SourceLines`,
-`AnonymousClassAttributeChecker`, `YieldFromChecker`). Tests: `tests/Unit/SupplementalChecksTest.php`,
+`AnonymousClassAttributeChecker`, `YieldFromChecker`, `ArrayLayoutChecker`, `EnumVisibilityChecker`, `AttributeChecker`). Tests: `tests/Unit/SupplementalChecksTest.php`,
 `tests/Unit/SupplementalSuiteFixturesTest.php`.
 
-Obligations are derived from the reference standard (PHP-FIG PER Coding Style 3.1, sections 6.2, 6.4, 8, 11, 12.2, read verbatim
+Obligations are derived from the reference standard (PHP-FIG PER Coding Style 3.1, sections 6.2, 6.4, 8, 9, 11, 12.1 to 12.3, read verbatim
 from https://www.php-fig.org/per/coding-style/) and from the pinned example in `PHP_CODING_STYLE_STANDARD.md` section 5. The 28
 suite fixtures (`docs/evidence/phase-3/suite/fixtures.php`) are consistency evidence, not the source of the rules.
 
@@ -80,7 +80,7 @@ not the last line of a multi-line left operand.
   makes the reference Unresolved (`PIPE_UNBALANCED_STRUCTURE`), never a guessed base.
 - Unresolved, never accepted and never guessed: `PIPE_INDENT_UNDECIDED` when the line on which the reference begins starts inside a
   multi-line comment, string or heredoc (its leading bytes are token content, not layout); `PIPE_UNBALANCED_STRUCTURE` when the group
-  nesting of the stream does not allow the reference to be found (cannot occur in a source that parsed). The reference line is the line of
+  nesting of the stream does not allow the reference to be found (no source that parses is known to reach it; it stays Unresolved and is covered by a test on a hand-built token stream, not claimed unreachable). The reference line is the line of
   the first token of the statement or nested element even when that token is not first on its line (`$r = $provider` uses the `$r` line).
   The donor's wider reading (a looser operand starts its own chain) is not adopted.
 - Fixtures: pipe-multiline-operand-indent/-overindent, pipe-leading-placement.
@@ -99,14 +99,16 @@ structure".
   `ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE` (blank line between blocks or between the last block and the declaration),
   `ANONYMOUS_CLASS_DECLARATION_SAME_LINE` (`class` / `readonly class` starts on the line where the last block ends),
   `ANONYMOUS_CLASS_DECLARATION_INDENT` (the declaration begins its line with an indentation other than that of the last block's line,
-  decided only when that block begins its line).
+  decided only when that block begins its line and the declaration's own line does not begin inside a multi-line comment or string).
 - The `new` line is the base of the indent, so nested anonymous classes are each measured from their own `new`. The indentation judged is the leading whitespace of the physical line, whether or not a comment precedes the block or the declaration on that line (`new` then `/* note */ #[A]` at column 0 is `ANONYMOUS_CLASS_ATTRIBUTE_INDENT`); a block that shares its line with `new` or with the previous block is reported by its placement code instead, not twice. A comment on the line is not otherwise judged (no comment policy is created); if the line begins inside a multi-line comment or string the indent is `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED`.
 - Unresolved: `ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED` (unclosed block, or blocks not followed by a class declaration; unreachable from
-  a parsed source, tested through an unparsed token stream), `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED` (the `new` line begins inside a
-  multi-line comment or string; the line rules still apply).
+  a parsed source, tested through an unparsed token stream), `ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED` (the `new` line, or the line of a block, begins inside a
+  multi-line comment or string; the line rules still apply) and `ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED` (the line of the
+  declaration begins inside a multi-line comment or string, e.g. `/* ...` on one line and `*/ class {}` on the next: its indentation is
+  not layout, so it is neither the expected one nor a proven different one; findings that are provable independently are kept).
 - A single `new #[A] class {` therefore yields two violations (on-new-line and declaration-same-line), both true.
-- Not proven: layout inside a block and its arguments, 12.1 spacing (`#[ A]`), compound attributes (12.3), rules for anonymous classes
-  without attributes, and attributes of closures in the arguments of `new class(...)` (not attributes of the class).
+- Comment sharing: an attribute block that shares its physical line with a comment is reported as `ATTRIBUTE_NOT_OWN_LINE` by `AttributeChecker` (section 12.2), for an anonymous class as for any structure.
+- Not proven here: layout inside a block and its arguments (the `method_argument_space` lane), 12.1 spacing (`#[ A]`, the preset), rules for anonymous classes without attributes, and attributes of closures in the arguments of `new class(...)` (not attributes of the class). Compound attributes (12.3) are covered by section 6 below.
 - Fixtures: anonymous-class-attribute, anonymous-class-multiline-attribute (pass); anonymous-class-attribute-same-line (fail).
 - Donor mechanisms matched by the standard text and now adopted: next-line, indent-once, class-on-a-new-line-with-attribute-indent
   (persistence `checkAnonymousClassAttributes`, slug `verifyAnonymousClassAttributes`). The earlier classification of these as
@@ -122,24 +124,39 @@ does not verify (known false negative).
   whitespace containing a line break), it is a violation. Covers a bracket after a line break, after a line comment, after a block
   comment ended on the previous line, and the `yield\nfrom` token (a break inside the keyword does not make the bracket own-line).
 - Not applicable, nothing reported (a single-line array has no split opening-bracket rule): a single-line array literal anywhere, even
-  on the line after `yield from`; a bracket that shares its line with the end of a block comment (`yield from /* a` newline `b */ [`,
-  the bracket is not on its own line); the section 11 rule that the first value be on the next line (`yield from [1,` newline `2];`)
-  which this check does not examine; every operand that is not an array literal (a call, a variable, a parenthesized array). This is
-  "not examined by this check", not a statement that those layouts are valid.
+  on the line after `yield from`; a bracket that shares its line with the end of a block comment; every operand that is not an array literal.
+  The first-value, one-value-per-line and closing-bracket rules for this array are reported by `ArrayLayoutChecker` (section 6), so a split
+  `yield from` array carries those findings too.
 - Unresolved: `YIELD_FROM_UNSUPPORTED` for a missing operand or unclosed literal (unreachable from a parsed source).
 - Fixtures: array-yield-from-valid, array-yield-from-invalid.
-- Donor: slug "reject yield from array bracket" input; persistence's array-bracket idea. Not adopted: their wider rule for every array
-  operand (assignment, return, argument), which is outside the `yield from` gap.
+- Donor: slug "reject yield from array bracket" input; persistence's array-bracket idea. The wider donor rule for every array operand is now covered by `ArrayLayoutChecker` from the standard text.
 
-## Mutation targets (file, search text)
+## 6. Arrays (11), enum members (9), attributes (12.1 to 12.3)
 
-`PipeChecker.php`: `!$before->is(T_WHITESPACE) ||`, `|| !$after->is(T_WHITESPACE))`, `&& !$beginsLine`,
-`self::hasNewline($tokens, $index + 1, $rightOperand)`, `$actual === $base . self::INDENT_UNIT`, `INDENT_UNIT = '    '`.
-`PipeExpressionStart.php`: the ternary-colon decision (`isTernaryColon` use and its unpaired-`?` test), the `T_DOUBLE_ARROW` entry and the other entries of `isBoundary`, the owner decisions of `isStatementBlock`,
-`T_IF, T_ELSEIF, T_WHILE`, `T_ELSE, T_DO, T_CASE`. Two mutants are equivalent in canonical layout and are expected to survive:
-`return !self::isReturnTypeColon($tokens, $index);` and `$head->is([T_FUNCTION, T_FN, T_USE])` (the closing parenthesis of a closure
-header sits at the indentation of its `function` line, so starting at the return type gives the same base).
-`SourceLines.php`: `isset($this->inside[$line])`.
-`AnonymousClassAttributeChecker.php`: `$first->line === $new->line`, `$first->line > $new->line + 1`, `$lines->indent($group->line) !== $base . self::INDENT_UNIT`,
-`$group->line <= $closer->line`, `substr_count($token->text, "\n") >= 2`, `$token->line <= $closer->line`, `$lines->indent($token->line) !== $expected`.
-`YieldFromChecker.php`: `$closer->line <= $opener->line`, `!str_contains($before->text, "\n")`, `$opener->is(T_ARRAY)`.
+Added in review round R8 from the standard text; each was shown, by probe on the real composed components, to be accepted by all of them.
+- `ArrayLayoutChecker`, for every multi-line short array literal that is an array declaration: `ARRAY_OPENER_OWN_LINE` (the opening bracket
+  begins its line after an operand-binding token: `return`, `echo`, `yield`, a cast, unary `!` or `@`, `...`, an operator, `(`, `,`, `=>` and
+  the like), `ARRAY_FIRST_VALUE_SAME_LINE`, `ARRAY_MULTIPLE_VALUES_ON_LINE`, `ARRAY_CLOSER_NOT_ON_NEXT_LINE`; Unresolved `ARRAY_UNSUPPORTED`.
+  Not examined: a bracket after a variable, name, string, `)`, `]` or `}` (index access, not a declaration); destructuring patterns (after
+  `as`, before `=`, nested) because the donor corpus accepts them and they are not array declarations; indentation inside the array and the
+  long `array(` form (the preset). A scan of the repository's own sources reports arrays with several values per line; running the own
+  sources through these checks is P4-04.
+- `EnumVisibilityChecker`: `ENUM_PROTECTED_MEMBER` for a `protected` member at the top level of an enum body (nested groups are skipped);
+  Unresolved `ENUM_UNSUPPORTED`.
+- `AttributeChecker`, for a run of blocks before a structure (class-like, method, property, constant, function) or a parameter:
+  `ATTRIBUTE_EMPTY_PARENTHESES` (12.1), `ATTRIBUTE_NOT_OWN_LINE`, `ATTRIBUTE_BLANK_LINE`, `ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE` (12.2), the
+  parameter codes (`ATTRIBUTE_PARAMETER_INLINE_SPACING`, `ATTRIBUTE_PARAMETER_NOT_OWN_LINE`, `ATTRIBUTE_PARAMETER_INDENT`), the compound
+  codes (`ATTRIBUTE_COMMA_SPACING`, `ATTRIBUTE_LIST_SPLIT_IN_BLOCK`, `ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE`, 12.3); Unresolved
+  `ATTRIBUTE_INDENT_UNDECIDED` and `ATTRIBUTE_UNSUPPORTED`. Attributes of closures, arrow functions and call arguments are not examined, and
+  a control in the integration script pins that so it cannot be mistaken for coverage.
+
+## Mutation targets
+
+The authoritative list is `scripts/tests/mutation-switch-checker.php` (99 mutants: 34 from P4-02 and 65 for P4-03). Each is a single-site
+change with a search text that must match exactly once, and it counts as killed only when a unit assertion fails; a survivor or an invalid
+search fails the run. A candidate that proved equivalent was removed from the code, not left as an expected survivor (an earlier revision of
+this note listed two expected survivors; there are none now). Targets by file: `PipeChecker.php` (spacing, placement and indent decisions);
+`PipeExpressionStart.php` (the ternary colon, the nullable type mark, the boundary entries, the brace owner decisions); `SourceLines.php`;
+`AnonymousClassAttributeChecker.php` (line, indent, declaration-undecided decisions); `YieldFromChecker.php`; `ArrayLayoutChecker.php`,
+`EnumVisibilityChecker.php`, `AttributeChecker.php` (each rule, the destructuring exclusion and the operand-binding set). The pipe mutants are
+killable only on PHP 8.5 or newer; on PHP 8.4 the runner reports UNQUALIFIED (exit 3).

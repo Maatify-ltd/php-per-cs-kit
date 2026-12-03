@@ -19,7 +19,12 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - pipe continuation indent measured from the statement start (section 6.4), see {@see PipeChecker};
  * - the placement of anonymous class attributes and declaration (sections 8 and 12.2), see
  *   {@see AnonymousClassAttributeChecker};
- * - the opening bracket of a multi-line array after `yield from` is not on its own line (section 11), see {@see YieldFromChecker}.
+ * - the opening bracket of a multi-line array after `yield from` is not on its own line (section 11), see {@see YieldFromChecker};
+ * - the layout of every multi-line short array: opening bracket, first value, one value per line, closing bracket (section 11),
+ *   see {@see ArrayLayoutChecker};
+ * - no `protected` member in an enum (section 9), see {@see EnumVisibilityChecker};
+ * - attribute content and placement: empty parentheses, own line, blank lines, docblock order, parameters and compound blocks
+ *   (sections 12.1, 12.2 and 12.3), see {@see AttributeChecker}.
  *
  * A proven breach is a Violation; a shape that cannot be decided is Unresolved; valid code yields no diagnostic. The pipe
  * operator needs PHP 8.5 to be parsed: on an older host the tokenizer already reports a PARSE_FAILURE error for such a
@@ -60,6 +65,9 @@ final class SupplementalChecker
             ...PipeChecker::check($source),
             ...AnonymousClassAttributeChecker::check($source),
             ...YieldFromChecker::check($source),
+            ...ArrayLayoutChecker::check($source),
+            ...EnumVisibilityChecker::check($source),
+            ...AttributeChecker::check($source),
         ];
     }
 }

@@ -30,5 +30,17 @@ status=0; run "$work/clean" "$work/missing-directory/c.tsv" "$work/s.tsv" "$work
 status=0; run "$work/clean" "$work/c.tsv" "$work/missing-directory/s.tsv" "$work/adjudication.tsv" || status=$?
 [[ "$status" == 2 ]] && ok 'an unwritable structural result file fails the run' || bad "an unwritable structural result exited $status"
 
+# The two result files are the reports of ONE attempt: a refusal after an earlier success leaves neither of them behind.
+status=0; run "$work/clean" "$work/c.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 0 && -s "$work/c.tsv" && -s "$work/s.tsv" ]] || bad "the earlier successful attempt exited $status"
+mkdir -p "$work/no-structural"; printf '[]' > "$work/no-structural/comment-cases.json"
+status=0; run "$work/no-structural" "$work/c.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 2 && ! -e "$work/c.tsv" && ! -e "$work/s.tsv" ]] && ok 'a refusal after a success leaves no stale report of either kind' || bad "a stale report survived a refusal (status $status)"
+status=0; run "$work/clean" "$work/same.tsv" "$work/same.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 2 && ! -e "$work/same.tsv" ]] && grep -q 'same file' "$work/err" && ok 'the two result paths must differ' || bad "identical result paths exited $status"
+printf 'keep\n' > "$work/target.txt"; ln -s "$work/target.txt" "$work/link.tsv"
+status=0; run "$work/clean" "$work/link.tsv" "$work/s.tsv" "$work/adjudication.tsv" || status=$?
+[[ "$status" == 2 && "$(cat "$work/target.txt")" == keep ]] && grep -q 'symbolic link' "$work/err" && ok 'a symbolic result path is refused and its target untouched' || bad "a symbolic result path exited $status"
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence corpus utility controls'

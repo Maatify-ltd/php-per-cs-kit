@@ -226,12 +226,44 @@ $paired = [
     ['blank line between attribute blocks', "\$o = new\n    #[A]\n\n    #[B]\n    class {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE'], true],
     ['declaration indented differently from the attribute', "\$o = new\n    #[A]\nclass {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT'], true],
     ['ordinary comment between attribute blocks', "\$o = new\n    #[A]\n    // note\n    #[B]\n    class {};\n", [], true],
-    ['comment and attribute sharing a line at the indentation of the line', "\$o = new\n    /* note */ #[A]\n    class {};\n", [], 'tool'],
-    ['comment and attribute sharing a line, not indented', "\$o = new\n/* note */ #[A]\nclass {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_INDENT'], 'tool'],
+    ['comment and attribute sharing a line at the indentation of the line', "\$o = new\n    /* note */ #[A]\n    class {};\n", ['ATTRIBUTE_NOT_OWN_LINE'], 'tool'],
+    ['comment and attribute sharing a line, not indented', "\$o = new\n/* note */ #[A]\nclass {};\n", ['ANONYMOUS_CLASS_ATTRIBUTE_INDENT', 'ATTRIBUTE_NOT_OWN_LINE'], 'tool'],
+    ['trailing line comment after an anonymous class attribute', "\$o = new\n    #[A] // note\n    class {};\n", ['ATTRIBUTE_NOT_OWN_LINE'], true],
+    ['declaration indentation undecided (multi-line comment before the keyword)', "\$o = new\n    #[A]\n    /* a\n     */ class {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED'], true],
     ['comment and declaration sharing a line, not indented', "\$o = new\n    #[A]\n/* note */ class {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT'], true],
     ['yield from array, bracket on the yield line', $gen . "    yield from [\n        1,\n        2,\n    ];\n}\n", [], true],
     ['yield from array, bracket on its own line', $gen . "    yield from\n    [\n        1,\n        2,\n    ];\n}\n", ['YIELD_FROM_ARRAY_OPENER_OWN_LINE'], true],
     ['yield from single-line array on a later line (not applicable)', $gen . "    yield from\n        [1, 2];\n}\n", [], true],
+    // Section 11, arrays: the opening bracket stays on the line of what it belongs to (the preset misses these operands).
+    ['conformant return array', "function f(): array\n{\n    return [\n        1,\n        2,\n    ];\n}\n", [], true],
+    ['return array, bracket on its own line', "function f(): array\n{\n    return\n    [\n        1,\n        2,\n    ];\n}\n", ['ARRAY_OPENER_OWN_LINE'], true],
+    ['conformant array cast', "\$x = (array) [\n    1,\n    2,\n];\n", [], true],
+    ['array cast, bracket on its own line', "\$x = (array)\n[\n    1,\n    2,\n];\n", ['ARRAY_OPENER_OWN_LINE'], true],
+    ['unary not, bracket on its own line', "\$x = !\n[\n    1,\n    2,\n];\n", ['ARRAY_OPENER_OWN_LINE'], true],
+    ['error suppression, bracket on its own line', "\$x = @\n[\n    1,\n    2,\n];\n", ['ARRAY_OPENER_OWN_LINE'], true],
+    ['unpacked argument, bracket on its own line', "foo(\n    ...\n    [\n        1,\n        2,\n    ],\n);\n", ['ARRAY_OPENER_OWN_LINE'], true],
+    ['unpacked argument, bracket on the operator line', "foo(\n    ... [\n        1,\n        2,\n    ],\n);\n", [], true],
+    ['yield array, bracket on its own line', $gen . "    yield\n    [\n        1,\n        2,\n    ];\n}\n", ['ARRAY_OPENER_OWN_LINE'], true],
+    ['array as an argument starts its own line', "foo(\n    [\n        1,\n        2,\n    ],\n);\n", [], true],
+    ['first value on the line of the bracket', "\$x = [1,\n    2,\n];\n", ['ARRAY_FIRST_VALUE_SAME_LINE'], true],
+    ['two values on one line', "\$x = [\n    1, 2,\n    3,\n];\n", ['ARRAY_MULTIPLE_VALUES_ON_LINE'], true],
+    ['closing bracket on the line of the last value', "\$x = [\n    1,\n    2];\n", ['ARRAY_CLOSER_NOT_ON_NEXT_LINE'], true],
+    // Section 9: no protected enum member.
+    ['conformant enum', "enum E\n{\n    case A;\n\n    private const X = 1;\n}\n", [], true],
+    ['enum protected constant', "enum E\n{\n    case A;\n\n    protected const X = 1;\n}\n", ['ENUM_PROTECTED_MEMBER'], true],
+    // Section 12: attributes of named structures and parameters.
+    ['conformant attributes', "#[A]\n#[B(1)]\nclass C\n{\n    public int \$p = 1;\n}\n", [], true],
+    ['attribute with empty parentheses', "#[A()]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_EMPTY_PARENTHESES'], true],
+    ['attribute on the line of the class', "#[A] class C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_NOT_OWN_LINE'], true],
+    ['blank line after the attribute', "#[A]\n\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_BLANK_LINE'], true],
+    ['blank line between attribute blocks of a class', "#[A]\n\n#[B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_BLANK_LINE'], true],
+    ['docblock after the attribute', "#[A]\n/** Doc. */\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'], true],
+    ['blank line between docblock and attribute', "/** Doc. */\n\n#[A]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_BLANK_LINE'], true],
+    ['compound attributes without a space after the comma', "#[A,B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_COMMA_SPACING'], true],
+    ['compound attributes with a space before the comma', "#[A , B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_COMMA_SPACING'], true],
+    ['compound attribute list split across lines', "#[A,\n    B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_LIST_SPLIT_IN_BLOCK'], true],
+    ['split arguments beside another attribute', "#[A(\n    1,\n    2,\n), B]\nclass C\n{\n    public int \$p = 1;\n}\n", ['ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE', 'ATTRIBUTE_LIST_SPLIT_IN_BLOCK'], true],
+    ['parameter attribute not on its own line in a split list', "function f(#[A]\n    int \$a): void\n{\n    return;\n}\n", ['ATTRIBUTE_PARAMETER_NOT_OWN_LINE'], true],
 ];
 foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
     $source = $header . $body;
@@ -244,7 +276,7 @@ foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
         // by the lane and, independently, by the supplemental checker where it decides.
         [$r, $laneCodes] = $run(FixerLane::ClassDefinition, [new SourceFile('paired.php', $source)]);
         $check($r->outcome() === Outcome::Violation && $laneCodes === ['STRATEGY_B_UNCLASSIFIED_EDIT'], 'paired input "' . $label . '": the class_definition lane rejects the real rewrite as an unclassified edit');
-    } elseif ($lanesClean) {
+    } elseif ($lanesClean === true) {
         foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $lane) {
             [$r] = $run($lane, [new SourceFile('paired.php', $source)]);
             $check($r->outcome() === Outcome::Accepted, 'paired input "' . $label . '": the ' . $lane->name . ' lane reports nothing (the preset does not verify this obligation)');
@@ -252,16 +284,14 @@ foreach ($paired as [$label, $body, $expectedCodes, $lanesClean]) {
     }
 }
 
-// 6. KNOWN GAPS, pinned so that they cannot be mistaken for coverage. These shapes break a PER-CS 3.1 obligation (section 11
-// opening bracket on its own line; section 9 protected enum constants are not allowed) that neither the preset nor any check of
-// this unit verifies. They are outside the five assigned gaps and are recorded as remaining coverage in the ledger. The control
-// asserts the present behavior (nothing reports them) and fails when a later unit covers one, so that the record is updated.
-$gaps = [
-    ['return with the array bracket on its own line', "function f(): array\n{\n    return\n    [\n        1,\n        2,\n    ];\n}\n"],
-    ['array cast with the bracket on its own line', "\$x = (array)\n[\n    1,\n    2,\n];\n"],
-    ['enum protected constant', "enum E\n{\n    case A;\n\n    protected const X = 1;\n}\n"],
+// 6. NOT EXAMINED, pinned so that it cannot be mistaken for coverage. PER-CS 3.1 section 12.2 names classes, methods, functions,
+// constants and properties; it does not say where the attribute of a closure or arrow function sits in an expression, so no
+// component establishes a breach for this shape and none is claimed. The control asserts the present behavior (nothing reports
+// it) and fails when a later unit covers it, so that the record is updated.
+$notExamined = [
+    ['closure attribute followed by a line break before `function`', "\$f = #[A]\n    function (): void {\n        return;\n    };\n"],
 ];
-foreach ($gaps as [$label, $body]) {
+foreach ($notExamined as [$label, $body]) {
     $source = $header . $body;
     $parsed = SourceTokenizer::parseContents('gap.php', $source);
     $found = $parsed->source === null ? ['PARSE'] : array_map(static fn($d): string => $d->code, SupplementalChecker::check($parsed->source));
@@ -270,7 +300,7 @@ foreach ($gaps as [$label, $body]) {
         [$r] = $run($lane, [new SourceFile('gap.php', $source)]);
         $lanes[] = $r->outcome() === Outcome::Accepted;
     }
-    $check($found === [] && $lanes === [true, true, true], 'KNOWN GAP (not covered, not claimed): ' . $label . ' is reported by no lane and no check');
+    $check($found === [] && $lanes === [true, true, true], 'NOT EXAMINED (not claimed): ' . $label . ' is reported by no lane and no check');
 }
 
 echo $failures === 0 ? "PASS strategy B real-tool integration\n" : "FAIL strategy B real-tool integration: $failures failing check(s)\n";

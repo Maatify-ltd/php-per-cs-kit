@@ -18,6 +18,11 @@ declare(strict_types=1);
 // Usage: php scripts/tests/mutation-switch-checker.php
 $root = dirname(__DIR__, 2);
 
+if (PHP_VERSION_ID < 80500) {
+    fwrite(STDERR, 'mutation controls: UNQUALIFIED on PHP ' . PHP_VERSION . " (the pipe operator does not parse, so the pipe mutants cannot be killed; run them on PHP 8.5 or newer). Not attempted.\n");
+    exit(3);
+}
+
 /** @var list<array{string, string, string, string}> $mutants file, search, replace, why it matters */
 $mutants = [
     ['src/CaseFlow/TerminationAnalyzer.php', "[T_BREAK, T_CONTINUE, T_RETURN, T_GOTO, T_THROW, T_EXIT]) => [self::simpleEnd(\$tokens, \$first, \$end), Termination::Terminates]", "[T_BREAK, T_CONTINUE, T_RETURN, T_GOTO, T_THROW, T_EXIT]) => [self::simpleEnd(\$tokens, \$first, \$end), Termination::FallsThrough]", 'a jump statement stops terminating a case'],
@@ -87,6 +92,26 @@ $mutants = [
     ["src/Supplemental/PipeExpressionStart.php", "\$index = \$question;", "\$index = \$index;", "the walk does not resume at the question mark of the ternary"],
     ["src/Supplemental/PipeExpressionStart.php", "\$index = \$before;\n\n                continue;", "return null;\n\n                continue;", "a parenthesised part of a return type ends the arrow function head search"],
     ["src/Supplemental/PipeExpressionStart.php", "TokenList::isChar(\$token, '?') && !self::isNullableTypeMark(\$tokens, \$index)", "TokenList::isChar(\$token, '?')", "a nullable type mark is counted as the question mark of a ternary"],
+    ["src/Supplemental/AnonymousClassAttributeChecker.php", "if (\$actual === null) {", "if (false) {", "a declaration line that begins inside a comment is judged as a proven indent violation"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "\$previous !== null && self::bindsOperand(\$previous)", "\$previous !== null", "an array that starts its line after a comma, parenthesis or bracket is reported as moved"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$previous !== null && \$previous->is(T_AS)) {\n            return true;", "if (\$previous !== null && \$previous->is(T_AS)) {\n            return false;", "a destructuring pattern after as is examined as an array declaration"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$after !== null && TokenList::isChar(\$tokens->at(\$after), '=')) {\n            return true;", "if (\$after !== null && TokenList::isChar(\$tokens->at(\$after), '=')) {\n            return false;", "a destructuring target of an assignment is examined as an array declaration"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$first !== null && \$first->line === \$open->line) {", "if (false) {", "a first value on the line of the opening bracket is accepted"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$start !== null && \$start->line <= \$end) {", "if (\$start !== null && \$start->line < \$end) {", "two values on one line are accepted"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$closer->line <= \$lastEnd) {", "if (\$closer->line < \$lastEnd) {", "a closing bracket on the line of the last value is accepted"],
+    ["src/Supplemental/EnumVisibilityChecker.php", "if (\$token->is(T_PROTECTED)) {", "if (false) {", "a protected enum member is accepted"],
+    ["src/Supplemental/EnumVisibilityChecker.php", "                    \$member = \$end;", "                    \$member = \$member;", "a protected member of a nested class is read as a member of the enum"],
+    ["src/Supplemental/AttributeChecker.php", "\$tokens->firstCode(\$parenOpen + 1, \$end) === null", "true", "an attribute with arguments is reported as having empty parentheses"],
+    ["src/Supplemental/AttributeChecker.php", "(!\$spaced && !\$lineBreak)", "false", "attributes of one block without a space after the comma are accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (count(array_unique(\$startLines)) > 1) {", "if (false) {", "an attribute list split across lines in one block is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if ((\$tokens->at(\$start)->line ?? 0) !== self::endLine(\$tokens->at(\$end))) {", "if (false) {", "an attribute with split arguments beside another attribute is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (\$shares === 'comment' || (\$shares === 'code' && \$kind === 'structure')) {", "if (\$shares === 'comment') {", "a structure attribute that shares its line with code is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (\$tokens->at(\$index)?->is(T_DOC_COMMENT) === true) {", "if (false) {", "a docblock between the attributes and the structure is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (\$docblock !== null && self::blankBetween(\$tokens, \$docblock + 1, \$firstOpen)) {", "if (false) {", "a blank line between a docblock and its attributes is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (self::blankBetween(\$tokens, \$lastClose + 1, \$limit)) {", "if (false) {", "a blank line between the attributes and the structure is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "            if (\$single) {\n                if (\$after === null", "            if (false) {\n                if (\$after === null", "the single-line parameter list rule is not applied"],
+    ["src/Supplemental/AttributeChecker.php", "} elseif (\$actual !== \$expected && \$parameter->line > (\$tokens->at(\$lastClose)->line ?? 0)) {", "} elseif (false) {", "a parameter indented differently from its attribute is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "            return 'anonymous';", "            return 'structure';", "the attributes of an anonymous class are judged as a structure and reported twice"],
     ["src/Supplemental/YieldFromChecker.php", "if (\$closer->line <= \$opener->line) {", "if (true) {", "a multi-line yield from array opening on a later line is accepted"],
     ["src/Supplemental/YieldFromChecker.php", "!str_contains(\$before->text, \"\\n\")", "false", "yield from placement is never examined"],
     ["src/Supplemental/PipeChecker.php", "if (\$before === null || !\$before->is(T_WHITESPACE) || \$after === null || !\$after->is(T_WHITESPACE)) {", "if (false) {", "a pipe without surrounding whitespace is accepted"],
@@ -96,6 +121,9 @@ $mutants = [
     ["src/Supplemental/SupplementalChecker.php", "...PipeChecker::check(\$source),\n", "", "the pipe checks are not run"],
     ["src/Supplemental/SupplementalChecker.php", "...AnonymousClassAttributeChecker::check(\$source),\n", "", "the anonymous-class attribute check is not run"],
     ["src/Supplemental/SupplementalChecker.php", "...YieldFromChecker::check(\$source),\n", "", "the yield from check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...ArrayLayoutChecker::check(\$source),\n", "", "the array layout check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...EnumVisibilityChecker::check(\$source),\n", "", "the enum visibility check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...AttributeChecker::check(\$source),\n", "", "the attribute check is not run"],
 ];
 
 require $root . '/tests/bootstrap.php';

@@ -107,5 +107,72 @@ mkdir -p "$work/abort-corpus"
 printf '{"link-me":[false,"<?php\\n\\n$x = 1;\\n"],"other":[true,"<?php\\n\\n$x = 2;\\n"]}' > "$work/abort-corpus/cases.json"
 status=0; run "$work/tool.php" corpus "$work/abort-corpus" "$work/abort2.tsv" 2 || status=$?
 [[ "$status" == 2 && ! -s "$work/abort2.tsv" ]] && grep -q 'failed as a whole' "$work/err" && ok 'the comparative corpus mode fails the same way and leaves no apparently valid rows' || { bad "a whole-lane failure in corpus mode exited $status"; cat "$work/err" >&2; }
+
+# --- F9-06: the result file is the report of ONE attempt -------------------------------------------------------------------
+life="$work/life"; mk "$life" a accept
+status=0; run "$work/tool.php" probes "$life" "$work/life.tsv" 1 || status=$?
+[[ "$status" == 0 && -s "$work/life.tsv" ]] && ok 'a first, successful attempt writes its report' || bad "the first attempt exited $status"
+status=0; run "$work/tool.php" probes "$life" "$work/life.tsv" 2 || status=$?
+[[ "$status" == 2 && ! -e "$work/life.tsv" ]] && ok 'an input rejection after a success leaves no stale successful report' || bad "a stale report survived an input rejection (status $status)"
+status=0; run "$work/tool.php" probes "$life" "$work/life.tsv" 1 || status=$?
+mk "$life" link-me reject
+status=0; run "$work/tool.php" probes "$life" "$work/life.tsv" 2 || status=$?
+[[ "$status" == 2 && ! -e "$work/life.tsv" ]] && ok 'a whole-lane abort after a success leaves no stale successful report' || bad "a stale report survived a whole-lane abort (status $status)"
+ls "$work" | grep -q 'life.tsv.partial' && bad 'a temporary partial file was left behind' || ok 'no temporary partial file is left behind'
+
+printf 'keep\n' > "$work/target.txt"; ln -s "$work/target.txt" "$work/link.tsv"
+status=0; run "$work/tool.php" probes "$work/clean" "$work/link.tsv" 1 || status=$?
+[[ "$status" == 2 && "$(cat "$work/target.txt")" == keep && -L "$work/link.tsv" ]] && grep -q 'symbolic link' "$work/err" && ok 'a result path that is a symbolic link is refused and its target is untouched' || bad "a symbolic result path exited $status"
+mkdir -p "$work/dir.tsv"
+status=0; run "$work/tool.php" probes "$work/clean" "$work/dir.tsv" 1 || status=$?
+[[ "$status" == 2 && -d "$work/dir.tsv" ]] && grep -q 'not a regular file' "$work/err" && ok 'a result path that is a directory is refused' || bad "a directory result path exited $status"
+
+# An incomplete write (file size limit, with the signal ignored so the write returns short) is a failure with no report left.
+if ( trap '' XFSZ; ulimit -f 1 2>/dev/null ) ; then
+  mkdir -p "$work/big"
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do mk "$work/big" "case-with-a-fairly-long-name-$i" accept; done
+  status=0; ( trap '' XFSZ; ulimit -f 1; run "$work/tool.php" probes "$work/big" "$work/big.tsv" 30 ) || status=$?
+  [[ "$status" == 2 && ! -e "$work/big.tsv" ]] && ! ls "$work" | grep -q 'big.tsv.partial' && ok 'an incomplete write fails the run and leaves neither a report nor a partial file' || bad "an incomplete write exited $status"
+else
+  echo 'NOTE: the incomplete-write control is not exercised: the file size limit cannot be set here'
+fi
+
+# --- F9-07: input shape, identity and verdict integrity ----------------------------------------------------------------------
+mk "$work/numeric" 123 accept
+status=0; run "$work/tool.php" probes "$work/numeric" "$work/numeric.tsv" 1 || status=$?
+[[ "$status" == 0 ]] && grep -q '^123	' "$work/numeric.tsv" && ok 'a specimen whose name is all digits is a case, not a type error' || { bad "a numeric specimen name exited $status"; cat "$work/err" >&2; }
+mkdir -p "$work/numeric-corpus"
+printf '{"123":[true,"<?php\\n\\n$x = 1;\\n"]}' > "$work/numeric-corpus/cases.json"
+status=0; run "$work/tool.php" corpus "$work/numeric-corpus" "$work/numeric-corpus.tsv" 1 || status=$?
+[[ "$status" == 0 ]] && grep -q '^123	' "$work/numeric-corpus.tsv" && ok 'a corpus key that is all digits is a case, not a type error' || { bad "a numeric corpus key exited $status"; cat "$work/err" >&2; }
+
+corpus_case() { # corpus_case <label> <json> <expected count> <expected status> <stderr pattern>
+  mkdir -p "$work/cc-$1"; printf '%s' "$2" > "$work/cc-$1/cases.json"
+  local status=0
+  run "$work/tool.php" corpus "$work/cc-$1" "$work/cc-$1.tsv" "$3" || status=$?
+  if [[ "$status" == "$4" ]] && { [[ "$5" == - ]] || grep -q -- "$5" "$work/err"; } && { [[ "$4" != 2 ]] || [[ ! -e "$work/cc-$1.tsv" ]]; }; then ok "$1"
+  else bad "$1 (status $status)"; cat "$work/err" >&2; fi
+}
+src='"<?php\\n\\n$x = 1;\\n"'
+corpus_case 'a missing expectation flag is rejected input, not a donor reject' "{\"a\":[$src]}" 1 2 'unexpected case shape'
+corpus_case 'a null expectation flag is rejected input' "{\"a\":[null,$src]}" 1 2 'unexpected case shape'
+corpus_case 'a non-boolean expectation flag is rejected input' "{\"a\":[\"yes\",$src]}" 1 2 'unexpected case shape'
+corpus_case 'a tab in a case name is rejected before it can break a row' "{\"a\\tb\":[true,$src]}" 1 2 'control character'
+corpus_case 'a line break in a case name is rejected' "{\"a\\nb\":[true,$src]}" 1 2 'control character'
+corpus_case 'an empty case name is rejected' "{\"\":[true,$src]}" 1 2 'empty or holds'
+corpus_case 'a key given twice is rejected, not silently collapsed' "{\"a\":[true,$src],\"a\":[false,$src]}" 1 2 'more than once'
+corpus_case 'a key given twice is rejected even when the count is then as expected' "{\"a\":[true,$src],\"b\":[true,$src],\"a\":[false,$src]}" 2 2 'more than once'
+corpus_case 'the same text inside a value is not a duplicate key' "{\"a\":[true,\"<?php\\n\\n\$s = ['a' => 1, 'a' => 2];\\n\"],\"b\":[true,$src]}" 2 0 -
+
+# The corpus contract: comparative differences are reported and do not fail the run; an operational failure does, after a complete report.
+mkdir -p "$work/mix"
+printf '{"fine":[true,%s],"disagrees":[false,%s],"breaks-it":[false,%s]}' "$src" "$src" "$src" > "$work/mix/cases.json"
+status=0; run "$work/tool.php" corpus "$work/mix" "$work/mix.tsv" 3 || status=$?
+[[ "$status" == 1 && "$(grep -c . "$work/mix.tsv")" == 4 ]] && grep -q 'operational failure' "$work/err" && ok 'an operational failure beside a valid case and a legitimate disagreement fails the run after writing every row' || { bad "a mixed corpus exited $status"; cat "$work/err" >&2; }
+grep -q '^disagrees.*DIFFERENT' "$work/mix.tsv" && ok 'the legitimate disagreement is a row, not hidden' || bad 'the disagreement row is missing'
+mkdir -p "$work/diff-only"
+printf '{"fine":[true,%s],"disagrees":[false,%s]}' "$src" "$src" > "$work/diff-only/cases.json"
+status=0; run "$work/tool.php" corpus "$work/diff-only" "$work/diff-only.tsv" 2 || status=$?
+[[ "$status" == 0 && "$(grep -c . "$work/diff-only.tsv")" == 3 ]] && grep -q 'operational failure (error or not-run, not a verdict of any kind): 0' "$work/out" && ok 'comparative disagreement alone is not an operational failure and does not fail the corpus run' || { bad "a disagreement-only corpus exited $status"; cat "$work/err" >&2; }
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence cases utility controls'

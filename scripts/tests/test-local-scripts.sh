@@ -143,6 +143,17 @@ d="$workspace/floor-nogit"; mkdir -p "$d/scripts" "$d/docs"; cp "$root/scripts/c
 status=0; PATH="$nogit:$stubphp:$PATH" STUB_PHP_VERSION=8.5.13 bash "$d/scripts/check-php-floor.sh" 8.5 >"$d.out" 2>&1 || status=$?
 if [[ "$status" != 0 ]] && grep -q 'Cannot establish the identity' "$d.out"; then ok 'an unobtainable policy identity fails instead of passing as unknown'; else bad "unobtainable policy identity passed (status $status)"; cat "$d.out" >&2; fi
 
+# The mutation controls qualify only where the pipe operator parses: PHP 8.4 is explicitly unqualified (exit 3), never a failure of
+# the script and never a success; 8.5 and later run them; unknown input is refused. verify-local.sh honours that as a reduced run.
+mutation_case() { # mutation_case <minor> <expected status>
+  local status=0
+  bash "$root/scripts/check-mutation-host.sh" "$1" >"$workspace/mutation-$1.out" 2>&1 || status=$?
+  if [[ "$status" == "$2" ]]; then ok "mutation host PHP $1 -> exit $2"; else bad "mutation host PHP $1 expected $2 (status $status)"; cat "$workspace/mutation-$1.out" >&2; fi
+}
+mutation_case 8.4 3; mutation_case 8.5 0; mutation_case 8.6 0; mutation_case 8.3 2; mutation_case garbage 2
+grep -q 'UNQUALIFIED' "$workspace/mutation-8.4.out" && ok 'the 8.4 notice says UNQUALIFIED' || bad 'the 8.4 notice is not explicit'
+grep -q 'check-mutation-host.sh' "$root/scripts/verify-local.sh" && grep -q 'mutation == 0' "$root/scripts/verify-local.sh" && ok 'verify-local.sh turns an unqualified mutation host into a reduced run' || bad 'verify-local.sh does not honour the mutation host'
+
 # A missing actionlint fails the full run; a reduced run is never reported as full parity
 farm="$workspace/bin"; mkdir -p "$farm"
 for tool in php composer jq git bash env grep sed tr wc uname dirname cat mktemp rm mkdir cp awk sort head tail cut date; do
