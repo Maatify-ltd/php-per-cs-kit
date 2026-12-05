@@ -509,6 +509,7 @@ final class SupplementalChecksTest extends TestCase
         // (ReflectionClass::getDocComment, with or without a blank line). Section 8 applies section 12.2 to its attributes: no
         // blank line between the docblock and the attributes.
         $blank = ['V:ATTRIBUTE_BLANK_LINE'];
+        $after = ['V:ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE'];
         $class = "new\n    #[A]\n    class {\n    };";
         $this->assertSame([], $this->codes($this->diagnose("/** Attached. */\n\$o = $class")), 'no blank line');
         $this->assertSame($blank, $this->codes($this->diagnose("/** Attached. */\n\n\$o = $class")), 'a blank line');
@@ -522,7 +523,24 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame([], $this->codes($this->diagnose("/** @var object \$o */\n\n\$o = $class")), 'an inline variable annotation');
         $this->assertSame([], $this->codes($this->diagnose("/** Class doc. */\nclass K\n{\n}\n\n\$o = $class")), 'the docblock of another declaration');
         $this->assertSame([], $this->codes($this->diagnose("/** Statement doc. */\n\$x = 1;\n\n\$o = $class")), 'the docblock of an earlier statement');
-        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n// note\n\n\$o = $class")), 'a comment between the docblock and the statement');
+        // An ordinary comment does not detach the docblock: PHP still attaches it, so the blank line is judged.
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Attached. */\n// note\n\n\$o = $class")), 'an ordinary comment between the docblock and the statement');
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Attached. */\n/* note */\n\n\$o = $class")), 'an ordinary block comment between them');
+        $this->assertSame([], $this->codes($this->diagnose("/** Attached. */\n// note\n\$o = $class")), 'the same without a blank line');
+        // A docblock directly before `new` inside the expression is the owner too.
+        $this->assertSame($blank, $this->codes($this->diagnose("\$a = /** Direct. */\n\nnew\n    #[A]\n    class {\n    };")), 'directly before new, blank line');
+        $this->assertSame([], $this->codes($this->diagnose("\$a = /** Direct. */ new\n    #[A]\n    class {\n    };")), 'directly before new, no blank line');
+        // The owner is the nearest docblock, not an earlier one.
+        $this->assertSame([], $this->codes($this->diagnose("/** Far. */\n\n\$a = 1;\n\n/** Near. */\n\$o = $class")), 'a nearer docblock without a blank line');
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Far. */\n\$a = 1;\n\n/** Near. */\n\n\$o = $class")), 'a nearer docblock with a blank line');
+        // One docblock, two anonymous classes in one flat expression: the first class owns it, the second has none.
+        $this->assertSame($blank, $this->codes($this->diagnose("function choose(bool \$flag): object\n{\n    /** Attached to first. */\n\n    return \$flag\n        ? new\n            #[A]\n            class {}\n        : new\n            #[B]\n            class {};\n}")), 'one finding for two classes');
+        $this->assertSame([], $this->codes($this->diagnose("function choose(bool \$flag): object\n{\n    /** Attached to first. */\n    return \$flag\n        ? new\n            #[A]\n            class {}\n        : new\n            #[B]\n            class {};\n}")), 'no blank line, no finding for either class');
+        // A closure or an arrow function takes the docblock for itself.
+        $this->assertSame([], $this->codes($this->diagnose("/** Function doc. */\n\n\$f = fn(): object => new\n    #[A]\n    class {};")), 'an arrow function');
+        $this->assertSame([], $this->codes($this->diagnose("/** Function doc. */\n\n\$f = function (): object {\n    return new\n        #[A]\n        class {};\n};")), 'a closure (its braces also end the attachment)');
+        // A docblock between `new` and the class keyword replaces an earlier one: it is judged by the order rule, the outer one is not.
+        $this->assertSame($after, $this->codes($this->diagnose("/** Outer. */\n\n\$o = new\n    #[A]\n    /** Inner. */\n    class {\n    };")), 'a docblock inside the chain replaces the outer one');
         // Another anonymous class of the same file is judged on its own.
         $this->assertSame($blank, $this->codes($this->diagnose("\$a = $class\n\n/** Attached. */\n\n\$b = $class")));
     }

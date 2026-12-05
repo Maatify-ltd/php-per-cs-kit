@@ -221,7 +221,7 @@ final class AttributeChecker
                 $diagnostics[] = $diagnostic;
             }
             if ($before !== null) {
-                foreach (self::docblockBeforeAnonymousClass($source, $tokens, $before) as $diagnostic) {
+                foreach (self::docblockBeforeAnonymousClass($source, $tokens, $before, $firstOpen, $next) as $diagnostic) {
                     $diagnostics[] = $diagnostic;
                 }
             }
@@ -251,31 +251,54 @@ final class AttributeChecker
 
     /**
      * Judges the blank line between the docblock that PHP attaches to an anonymous class and its attributes (section 8 applies
-     * section 12.2 to them). The docblock is the one that stands directly before the expression that holds `new`: the
-     * expression start is found with the same utility as the pipe check (assignment, `return`, an argument, an element), and only
-     * a docblock with nothing but whitespace between it and that start is attributed. An inline variable annotation (`@var`)
-     * documents the variable, not the class, and a comment that is not a docblock is no docblock: neither is judged. When the
-     * start cannot be established from the structure the result is Unresolved, never a guess.
+     * section 12.2 to them).
+     *
+     * PHP gives the class the last docblock that the lexer saw before the class body, unless a declaration or a closing brace
+     * has consumed it first (checked with `ReflectionClass::getDocComment` for each stop below). The ownership is decided by
+     * walking backward from `new`, token by token, and the docblock found first is the owner, whatever whitespace or ordinary
+     * comment stands between it and `new` (a docblock directly before `new` and one before the statement alike). The walk ends
+     * without an owner at:
+     *
+     * - `}`: the docblock is consumed (this includes the body of an earlier anonymous class in the same expression, which took it);
+     * - `function` and `fn`: a closure or an arrow function takes the docblock for itself;
+     * - a region tag or inline HTML;
+     * - `;`, `{` and the interpolation braces: a deliberate limit. PHP does not reset the docblock there, but a docblock that
+     *   stands before an earlier statement documents that statement, and it is not attributed to a class that comes later.
+     *
+     * A docblock between `new` and the class keyword replaces any earlier one, so it is the owner and is judged by the order rule
+     * instead. An inline variable annotation (`@var`) documents the variable, not the class, and is not judged. The walk is
+     * total: every input has an owner or none, so there is no Unresolved outcome.
      *
      * @return list<Diagnostic>
      */
-    private static function docblockBeforeAnonymousClass(ParsedSource $source, TokenList $tokens, int $new): array
+    private static function docblockBeforeAnonymousClass(ParsedSource $source, TokenList $tokens, int $new, int $firstOpen, ?int $class): array
     {
-        // The search starts after `new`, so that `new` itself can be the first token of the expression (an argument, an element).
-        $start = PipeExpressionStart::find($tokens, $new + 1, 0);
-        if ($start === null) {
-            return [self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_UNSUPPORTED', $source, $tokens->at($new)->line ?? 0, 'The expression that holds this anonymous class cannot be delimited, so the docblock that precedes it cannot be attributed.')];
+        for ($index = $new + 1; $index < ($class ?? $tokens->count()); $index++) {
+            if ($tokens->at($index)?->is(T_DOC_COMMENT) === true) {
+                return [];
+            }
         }
-        $keyword = $tokens->lastCode(0, $start);
-        if ($keyword !== null && $tokens->at($keyword)?->is([T_RETURN, T_THROW, T_YIELD, T_ECHO, T_PRINT]) === true) {
-            $start = $keyword;
+        $docblock = null;
+        for ($index = $new - 1; $index >= 0; $index--) {
+            $token = $tokens->at($index);
+            if ($token === null) {
+                continue;
+            }
+            if ($token->is(T_DOC_COMMENT)) {
+                $docblock = $index;
+
+                break;
+            }
+            if ($token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML, T_FN, T_FUNCTION, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])
+                || TokenList::isChar($token, ';') || TokenList::isChar($token, '{') || TokenList::isChar($token, '}')) {
+                return [];
+            }
         }
-        $docblock = self::previousDocblock($tokens, $start);
         $token = $docblock === null ? null : $tokens->at($docblock);
         if ($docblock === null || $token === null || str_contains($token->text, '@var')) {
             return [];
         }
-        if (!self::blankBetween($tokens, $docblock + 1, $start)) {
+        if (!self::blankBetween($tokens, $docblock + 1, $firstOpen)) {
             return [];
         }
 
