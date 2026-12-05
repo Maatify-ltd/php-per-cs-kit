@@ -536,6 +536,21 @@ final class SupplementalChecksTest extends TestCase
         // One docblock, two anonymous classes in one flat expression: the first class owns it, the second has none.
         $this->assertSame($blank, $this->codes($this->diagnose("function choose(bool \$flag): object\n{\n    /** Attached to first. */\n\n    return \$flag\n        ? new\n            #[A]\n            class {}\n        : new\n            #[B]\n            class {};\n}")), 'one finding for two classes');
         $this->assertSame([], $this->codes($this->diagnose("function choose(bool \$flag): object\n{\n    /** Attached to first. */\n    return \$flag\n        ? new\n            #[A]\n            class {}\n        : new\n            #[B]\n            class {};\n}")), 'no blank line, no finding for either class');
+        // An anonymous class created in the constructor arguments of another reaches its body first and takes the docblock: the
+        // outer class has none (ReflectionClass::getDocComment: the inner class owns it), so there is one finding, for the inner one.
+        $nested = static fn(string $doc): string => $doc . "\$o = new\n    #[A]\n    class(\n        new\n            #[B]\n            class {},\n    ) {\n    };";
+        $this->assertSame($blank, $this->codes($this->diagnose($nested("/** Outer expression. */\n\n"))), 'nested: one finding, not two');
+        $this->assertSame([], $this->codes($this->diagnose($nested("/** Outer expression. */\n"))), 'nested, no blank line: none');
+        $two = "\$o = new\n    #[A]\n    class(\n        new\n            #[B]\n            class {},\n        new\n            #[B]\n            class {},\n    ) {\n    };";
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Outer expression. */\n\n$two")), 'two inner classes: the first one owns the docblock');
+        // What stands between `class` and the body decides whether the outer class still has the pending docblock.
+        $argument = static fn(string $argument): string => "/** Doc. */\n\n\$o = new\n    #[A]\n    class($argument) {\n    };";
+        foreach (['new Plain(1)', '[1, 2]', 'Plain::class', '1'] as $kept) {
+            $this->assertSame($blank, $this->codes($this->diagnose($argument($kept))), $kept . ' leaves the docblock pending');
+        }
+        foreach (['fn(): int => 1', 'static fn(): int => 1', 'function (): int { return 1; }', 'match (1) { default => 2 }', '"{$x}"', '/** Own. */ 1'] as $taken) {
+            $this->assertSame([], $this->codes($this->diagnose($argument($taken))), $taken . ' takes or replaces the docblock before the body');
+        }
         // A closure or an arrow function takes the docblock for itself.
         $this->assertSame([], $this->codes($this->diagnose("/** Function doc. */\n\n\$f = fn(): object => new\n    #[A]\n    class {};")), 'an arrow function');
         $this->assertSame([], $this->codes($this->diagnose("/** Function doc. */\n\n\$f = function (): object {\n    return new\n        #[A]\n        class {};\n};")), 'a closure (its braces also end the attachment)');

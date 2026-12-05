@@ -278,6 +278,9 @@ final class AttributeChecker
                 return [];
             }
         }
+        if ($class !== null && self::consumedBeforeTheClassBody($tokens, $class)) {
+            return [];
+        }
         $docblock = null;
         for ($index = $new - 1; $index >= 0; $index--) {
             $token = $tokens->at($index);
@@ -303,6 +306,38 @@ final class AttributeChecker
         }
 
         return [self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $token->line, 'There must be no blank line between the docblock of an anonymous class and its attributes (PER-CS 3.1 sections 8 and 12.2).')];
+    }
+
+    /**
+     * Tells whether something between the `class` keyword of an anonymous class and its body brace takes the docblock before the
+     * body is reached: a `}` (a nested anonymous class, a `match`, a closure, an interpolation: each closes a brace group), a
+     * `function` or `fn`, or a docblock of its own. PHP hands the class the docblock that is still pending when it reaches the
+     * body, so an inner class in the constructor arguments takes it first (probed with `ReflectionClass::getDocComment`; the
+     * outer class gets `false`, and so does a class whose arguments hold a `match`, a closure, an arrow function or an
+     * interpolation, while `new Plain()`, an array or `Plain::class` leave it pending). The body brace is the first `{` outside
+     * the parentheses of the argument list; every parsed anonymous class has one.
+     */
+    private static function consumedBeforeTheClassBody(TokenList $tokens, int $class): bool
+    {
+        $depth = 0;
+        for ($index = $class + 1; $index < $tokens->count(); $index++) {
+            $token = $tokens->at($index);
+            if ($token === null) {
+                continue;
+            }
+            if (TokenList::isChar($token, '(')) {
+                $depth++;
+            } elseif (TokenList::isChar($token, ')')) {
+                $depth--;
+            } elseif ($depth === 0 && TokenList::isChar($token, '{')) {
+                return false;
+            }
+            if ($token->is([T_DOC_COMMENT, T_FN, T_FUNCTION]) || TokenList::isChar($token, '}')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

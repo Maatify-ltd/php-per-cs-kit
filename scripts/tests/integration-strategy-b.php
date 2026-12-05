@@ -239,6 +239,8 @@ $paired = [
     ['blank line between a docblock directly before new and the attributes of an anonymous class', "\$o = /** Doc. */\n\nnew\n    #[A]\n    class {};\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
     ['ordinary comment between the docblock and the statement of an anonymous class, with a blank line', "/** Doc. */\n// note\n\n\$o = new\n    #[A]\n    class {};\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
     ['one docblock, two anonymous classes in one expression: the first owns it', "function choose(bool \$flag): object\n{\n    /** Doc. */\n\n    return \$flag\n        ? new\n            #[A]\n            class {}\n        : new\n            #[B]\n            class {};\n}\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
+    ['nested anonymous class in the constructor arguments, blank line after the docblock: one finding, for the inner class', "/** Doc. */\n\n\$o = new\n    #[A]\n    class(\n        new\n            #[B]\n            class {},\n    ) {};\n", ['ATTRIBUTE_BLANK_LINE'], 'any'],
+    ['nested anonymous class in the constructor arguments, no blank line after the docblock', "/** Doc. */\n\$o = new\n    #[A]\n    class(\n        new\n            #[B]\n            class {},\n    ) {};\n", [], 'any'],
     ['trailing line comment after an anonymous class attribute', "\$o = new\n    #[A] // note\n    class {};\n", ['ATTRIBUTE_NOT_OWN_LINE'], true],
     ['declaration indentation undecided (multi-line comment before the keyword)', "\$o = new\n    #[A]\n    /* a\n     */ class {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED'], true],
     ['comment and declaration sharing a line, not indented', "\$o = new\n    #[A]\n/* note */ class {};\n", ['ANONYMOUS_CLASS_DECLARATION_INDENT'], true],
