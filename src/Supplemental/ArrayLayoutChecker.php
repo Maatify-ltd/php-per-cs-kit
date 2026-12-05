@@ -181,17 +181,17 @@ final class ArrayLayoutChecker
     {
         $elements = [];
         $first = null;
-        $last = null;
+        $last = 0;
         for ($index = $open + 1; $index < $close; $index++) {
             if ($tokens->isTrivia($index)) {
                 continue;
             }
             if (TokenList::isChar($tokens->at($index), ',')) {
-                if ($first !== null && $last !== null) {
+                if ($first !== null) {
                     $elements[] = [$first, $last, $index];
                 }
                 $first = null;
-                $last = null;
+                $last = 0;
 
                 continue;
             }
@@ -206,7 +206,7 @@ final class ArrayLayoutChecker
                 $index = $end;
             }
         }
-        if ($first !== null && $last !== null) {
+        if ($first !== null) {
             $elements[] = [$first, $last, $last];
         }
 

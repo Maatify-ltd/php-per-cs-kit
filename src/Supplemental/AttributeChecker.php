@@ -112,17 +112,17 @@ final class AttributeChecker
         // Attributes of the block: first token, last token and the comma that follows each.
         $attributes = [];
         $first = null;
-        $last = null;
+        $last = 0;
         for ($index = $open + 1; $index < $close; $index++) {
             if ($tokens->isTrivia($index)) {
                 continue;
             }
             if (TokenList::isChar($tokens->at($index), ',')) {
-                if ($first !== null && $last !== null) {
+                if ($first !== null) {
                     $attributes[] = [$first, $last, $index];
                 }
                 $first = null;
-                $last = null;
+                $last = 0;
 
                 continue;
             }
@@ -137,7 +137,7 @@ final class AttributeChecker
                 $index = $end;
             }
         }
-        if ($first !== null && $last !== null) {
+        if ($first !== null) {
             $attributes[] = [$first, $last, null];
         }
         foreach ($attributes as [$start, $end, $comma]) {
