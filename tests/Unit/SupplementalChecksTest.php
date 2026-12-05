@@ -503,6 +503,30 @@ final class SupplementalChecksTest extends TestCase
         $this->assertSame($after, $this->codes($this->diagnose("\$o = new\n    #[A]\n    /** Doc. */\n    readonly class {\n    };")), 'a readonly anonymous class');
     }
 
+    public function testABlankLineBetweenTheDocblockOfAnAnonymousClassAndItsAttributesIsAViolation(): void
+    {
+        // PHP attaches the docblock that stands directly before the expression holding `new` to the anonymous class
+        // (ReflectionClass::getDocComment, with or without a blank line). Section 8 applies section 12.2 to its attributes: no
+        // blank line between the docblock and the attributes.
+        $blank = ['V:ATTRIBUTE_BLANK_LINE'];
+        $class = "new\n    #[A]\n    class {\n    };";
+        $this->assertSame([], $this->codes($this->diagnose("/** Attached. */\n\$o = $class")), 'no blank line');
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Attached. */\n\n\$o = $class")), 'a blank line');
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Attached. */\n\n\$o = new\n    #[A]\n    #[B]\n    class {\n    };")), 'two blocks');
+        $this->assertSame($blank, $this->codes($this->diagnose("/** Attached. */\n\n\$o = new\n    #[A]\n    readonly class {\n    };")), 'a readonly anonymous class');
+        $this->assertSame($blank, $this->codes($this->diagnose("function f(): object\n{\n    /** Attached. */\n\n    return new\n        #[A]\n        class {};\n}")), 'after return');
+        $this->assertSame($blank, $this->codes($this->diagnose("foo(\n    /** Attached. */\n\n    new\n        #[A]\n        class {},\n);")), 'an argument');
+        // Not attributed: an ordinary comment, an inline variable annotation, a docblock of another declaration or statement.
+        $this->assertSame([], $this->codes($this->diagnose("/* Not a docblock. */\n\n\$o = $class")), 'an ordinary block comment');
+        $this->assertSame([], $this->codes($this->diagnose("// Not a docblock.\n\n\$o = $class")), 'a line comment');
+        $this->assertSame([], $this->codes($this->diagnose("/** @var object \$o */\n\n\$o = $class")), 'an inline variable annotation');
+        $this->assertSame([], $this->codes($this->diagnose("/** Class doc. */\nclass K\n{\n}\n\n\$o = $class")), 'the docblock of another declaration');
+        $this->assertSame([], $this->codes($this->diagnose("/** Statement doc. */\n\$x = 1;\n\n\$o = $class")), 'the docblock of an earlier statement');
+        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n// note\n\n\$o = $class")), 'a comment between the docblock and the statement');
+        // Another anonymous class of the same file is judged on its own.
+        $this->assertSame($blank, $this->codes($this->diagnose("\$a = $class\n\n/** Attached. */\n\n\$b = $class")));
+    }
+
     public function testAnAttributeOfAClosureOrArrowFunctionIsPlacedLikeThatOfAnyFunctionInEveryContext(): void
     {
         // PER-CS 3.1 section 12.2 names "functions": a closure and an arrow function are functions, so their attribute block is on

@@ -220,6 +220,11 @@ final class AttributeChecker
             foreach (self::docblocksAfterTheFirstBlock($source, $tokens, $blocks, $limit) as $diagnostic) {
                 $diagnostics[] = $diagnostic;
             }
+            if ($before !== null) {
+                foreach (self::docblockBeforeAnonymousClass($source, $tokens, $before) as $diagnostic) {
+                    $diagnostics[] = $diagnostic;
+                }
+            }
 
             return $diagnostics;
         }
@@ -242,6 +247,39 @@ final class AttributeChecker
         }
 
         return $diagnostics;
+    }
+
+    /**
+     * Judges the blank line between the docblock that PHP attaches to an anonymous class and its attributes (section 8 applies
+     * section 12.2 to them). The docblock is the one that stands directly before the expression that holds `new`: the
+     * expression start is found with the same utility as the pipe check (assignment, `return`, an argument, an element), and only
+     * a docblock with nothing but whitespace between it and that start is attributed. An inline variable annotation (`@var`)
+     * documents the variable, not the class, and a comment that is not a docblock is no docblock: neither is judged. When the
+     * start cannot be established from the structure the result is Unresolved, never a guess.
+     *
+     * @return list<Diagnostic>
+     */
+    private static function docblockBeforeAnonymousClass(ParsedSource $source, TokenList $tokens, int $new): array
+    {
+        // The search starts after `new`, so that `new` itself can be the first token of the expression (an argument, an element).
+        $start = PipeExpressionStart::find($tokens, $new + 1, 0);
+        if ($start === null) {
+            return [self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_UNSUPPORTED', $source, $tokens->at($new)->line ?? 0, 'The expression that holds this anonymous class cannot be delimited, so the docblock that precedes it cannot be attributed.')];
+        }
+        $keyword = $tokens->lastCode(0, $start);
+        if ($keyword !== null && $tokens->at($keyword)?->is([T_RETURN, T_THROW, T_YIELD, T_ECHO, T_PRINT]) === true) {
+            $start = $keyword;
+        }
+        $docblock = self::previousDocblock($tokens, $start);
+        $token = $docblock === null ? null : $tokens->at($docblock);
+        if ($docblock === null || $token === null || str_contains($token->text, '@var')) {
+            return [];
+        }
+        if (!self::blankBetween($tokens, $docblock + 1, $start)) {
+            return [];
+        }
+
+        return [self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $token->line, 'There must be no blank line between the docblock of an anonymous class and its attributes (PER-CS 3.1 sections 8 and 12.2).')];
     }
 
     /**
