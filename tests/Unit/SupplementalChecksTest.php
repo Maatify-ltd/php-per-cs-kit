@@ -548,9 +548,24 @@ final class SupplementalChecksTest extends TestCase
         foreach (['new Plain(1)', '[1, 2]', 'Plain::class', '1'] as $kept) {
             $this->assertSame($blank, $this->codes($this->diagnose($argument($kept))), $kept . ' leaves the docblock pending');
         }
-        foreach (['fn(): int => 1', 'static fn(): int => 1', 'function (): int { return 1; }', 'match (1) { default => 2 }', '"{$x}"', '/** Own. */ 1'] as $taken) {
+        foreach (['fn(): int => 1', 'static fn(): int => 1', 'function (): int { return 1; }', 'match (1) { default => 2 }', '"{$x}"'] as $taken) {
             $this->assertSame([], $this->codes($this->diagnose($argument($taken))), $taken . ' takes or replaces the docblock before the body');
         }
+        // A docblock in the constructor arguments replaces the pending one and is the one PHP attaches to the class
+        // (ReflectionClass::getDocComment returns it), but it is not necessarily the class's documentation: Unresolved, and the
+        // replaced docblock before the class is not judged (it is discarded).
+        $this->assertSame(['U:ATTRIBUTE_UNSUPPORTED'], $this->codes($this->diagnose($argument('/** Own. */ 1'))), 'a docblock in the arguments');
+        $this->assertSame([], $this->codes($this->diagnose($argument('/** @var int $x */ 1'))), 'an inline variable annotation in the arguments');
+        $this->assertSame($blank, $this->codes($this->diagnose($argument('/* note */ 1'))), 'an ordinary comment in the arguments leaves the docblock pending');
+        // A docblock in the chain of an outer class that an inner class takes belongs to the inner class: not an order violation of
+        // the outer one (ReflectionClass::getDocComment: the outer class has none, the inner class has it).
+        $this->assertSame([], $this->codes($this->diagnose("/** A. */\n\n\$o = new\n    #[A]\n    /** B. */\n    class(new\n        #[B]\n        class {}) {\n    };")), 'a docblock of the outer chain taken by the inner class');
+        // (The blank line before `class` is also reported by the anonymous-class check, once; the finding of this rule is one.)
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE', ...$blank], $this->codes($this->diagnose("\$o = new\n    #[A]\n    /** B. */\n\n    class(new\n        #[B]\n        class {}) {\n    };")), 'the inner class owns it and a blank line follows it');
+        // Two docblocks pending for one class: each one in the chain is an order violation, only the last one is the owner.
+        $this->assertSame([...$after, ...$after], $this->codes($this->diagnose("/** Far. */\n\n\$o = new\n    #[A]\n    /** One. */\n    #[B]\n    /** Two. */\n    class {\n    };")), 'a replaced docblock is not judged for adjacency');
+        // A deliberate limit: the walk starts after a `;` or a `{`, so a docblock before an enclosing statement is not attributed.
+        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n\nif (\$x) {\n    \$o = new\n        #[A]\n        class {};\n}")), 'a docblock before the enclosing statement');
         // A closure or an arrow function takes the docblock for itself.
         $this->assertSame([], $this->codes($this->diagnose("/** Function doc. */\n\n\$f = fn(): object => new\n    #[A]\n    class {};")), 'an arrow function');
         $this->assertSame([], $this->codes($this->diagnose("/** Function doc. */\n\n\$f = function (): object {\n    return new\n        #[A]\n        class {};\n};")), 'a closure (its braces also end the attachment)');

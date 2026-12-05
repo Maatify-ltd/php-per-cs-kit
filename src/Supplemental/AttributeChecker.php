@@ -213,15 +213,10 @@ final class AttributeChecker
             }
         }
         if ($kind !== 'structure') {
-            // An anonymous class: PHP attaches a docblock found between its attribute blocks, or after the last one, to the class
-            // (ReflectionClass::getDocComment), so the order rule of section 12.2 applies to it as to any structure. The blank-line
-            // rules are not extended to it here.
-            $limit = $next ?? $tokens->count();
-            foreach (self::docblocksAfterTheFirstBlock($source, $tokens, $blocks, $limit) as $diagnostic) {
-                $diagnostics[] = $diagnostic;
-            }
+            // An anonymous class: the docblock that PHP attaches to it is decided once (anonymousDocblocks), and the order and
+            // adjacency rules of section 12.2 are applied to that docblock only.
             if ($before !== null) {
-                foreach (self::docblockBeforeAnonymousClass($source, $tokens, $before, $firstOpen, $next) as $diagnostic) {
+                foreach (self::anonymousDocblocks($source, $tokens, $blocks, $before, $firstOpen, $next) as $diagnostic) {
                     $diagnostics[] = $diagnostic;
                 }
             }
@@ -250,74 +245,95 @@ final class AttributeChecker
     }
 
     /**
-     * Judges the blank line between the docblock that PHP attaches to an anonymous class and its attributes (section 8 applies
-     * section 12.2 to them).
+     * Judges the docblock that PHP attaches to an anonymous class against sections 8 and 12.2: it comes before the attributes
+     * and no blank line separates it from them.
      *
-     * PHP gives the class the last docblock that the lexer saw before the class body, unless a declaration or a closing brace
-     * has consumed it first (checked with `ReflectionClass::getDocComment` for each stop below). The ownership is decided by
-     * walking backward from `new`, token by token, and the docblock found first is the owner, whatever whitespace or ordinary
-     * comment stands between it and `new` (a docblock directly before `new` and one before the statement alike). The walk ends
-     * without an owner at:
+     * The attachment is decided once, by following the single pending docblock of the lexer from the start of the statement to
+     * the body of the class (pendingDocblocks): a docblock replaces the pending one and a `}`, `function` or `fn` takes it. The
+     * docblocks pending when the body of this class is reached are the run; the last one is the owner, the others were replaced.
+     * `ReflectionClass::getDocComment` returns the owner (probed on synthetic sources). Then:
      *
-     * - `}`: the docblock is consumed (this includes the body of an earlier anonymous class in the same expression, which took it);
-     * - `function` and `fn`: a closure or an arrow function takes the docblock for itself;
-     * - a region tag or inline HTML;
-     * - `;`, `{` and the interpolation braces: a deliberate limit. PHP does not reset the docblock there, but a docblock that
-     *   stands before an earlier statement documents that statement, and it is not attributed to a class that comes later.
+     * - every docblock of the run that stands between the attribute blocks, or between the last block and the class keyword, is
+     *   an order violation (`ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE`), also a replaced one; a docblock that is not in the run belongs
+     *   to another class or was taken, and is not judged here;
+     * - an owner before `new` with a blank line between it and the first block is `ATTRIBUTE_BLANK_LINE` (an owner between `new`
+     *   and the first block is an order-correct layout that the anonymous-class check judges);
+     * - an owner in the constructor arguments, after the class keyword, is attached by PHP but is not necessarily the
+     *   documentation of the class: it is Unresolved (`ATTRIBUTE_UNSUPPORTED`), never a guessed violation;
+     * - an inline variable annotation (`@var`) as the owner documents the variable and is not judged.
      *
-     * A docblock between `new` and the class keyword replaces any earlier one, so it is the owner and is judged by the order rule
-     * instead. An inline variable annotation (`@var`) documents the variable, not the class, and is not judged. The walk is
-     * total: every input has an owner or none, so there is no Unresolved outcome.
+     * @param list<array{int, int}> $blocks
      *
      * @return list<Diagnostic>
      */
-    private static function docblockBeforeAnonymousClass(ParsedSource $source, TokenList $tokens, int $new, int $firstOpen, ?int $class): array
+    private static function anonymousDocblocks(ParsedSource $source, TokenList $tokens, array $blocks, int $new, int $firstOpen, ?int $class): array
     {
-        for ($index = $new + 1; $index < ($class ?? $tokens->count()); $index++) {
-            if ($tokens->at($index)?->is(T_DOC_COMMENT) === true) {
-                return [];
-            }
-        }
-        if ($class !== null && self::consumedBeforeTheClassBody($tokens, $class)) {
+        $body = $class === null ? null : self::classBody($tokens, $class);
+        if ($class === null || $body === null) {
             return [];
         }
-        $docblock = null;
+        $run = self::pendingDocblocks($tokens, $new, $body);
+        $diagnostics = self::docblocksAfterTheFirstBlock($source, $tokens, $blocks, $class, $run);
+        $owner = $run === [] ? null : $run[count($run) - 1];
+        $token = $owner === null ? null : $tokens->at($owner);
+        if ($owner === null || $token === null || str_contains($token->text, '@var')) {
+            return $diagnostics;
+        }
+        if ($owner > $class) {
+            $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_UNSUPPORTED', $source, $token->line, 'A docblock in the constructor arguments is attached by PHP to this anonymous class, but it is not necessarily the documentation of the class, so its order against the attributes is not decided.');
+        } elseif ($owner < $new && self::blankBetween($tokens, $owner + 1, $firstOpen)) {
+            $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $token->line, 'There must be no blank line between the docblock of an anonymous class and its attributes (PER-CS 3.1 sections 8 and 12.2).');
+        }
+
+        return $diagnostics;
+    }
+
+    /**
+     * Returns the docblocks that are still pending when the body of the anonymous class created at `$new` is reached, in order.
+     *
+     * The start is the first token after the nearest `;`, `{`, region tag or inline HTML before `new`. The `;` and `{` are a
+     * deliberate limit: PHP does not reset the docblock there, but a docblock before an earlier statement documents that
+     * statement and is not attributed to a later class. From the start, a docblock is added to the list and a `}`, a `function`
+     * or an `fn` empties it. A `}` also covers the body of an inner anonymous class in the constructor arguments, a `match`, a
+     * closure body and an interpolation, each of which closes a brace group before the body of this class is reached.
+     *
+     * @return list<int>
+     */
+    private static function pendingDocblocks(TokenList $tokens, int $new, int $body): array
+    {
+        $start = 0;
         for ($index = $new - 1; $index >= 0; $index--) {
             $token = $tokens->at($index);
             if ($token === null) {
                 continue;
             }
-            if ($token->is(T_DOC_COMMENT)) {
-                $docblock = $index;
+            if ($token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML]) || TokenList::isChar($token, ';') || TokenList::isChar($token, '{')) {
+                $start = $index + 1;
 
                 break;
             }
-            if ($token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML, T_FN, T_FUNCTION, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])
-                || TokenList::isChar($token, ';') || TokenList::isChar($token, '{') || TokenList::isChar($token, '}')) {
-                return [];
+        }
+        $run = [];
+        for ($index = $start; $index < $body; $index++) {
+            $token = $tokens->at($index);
+            if ($token === null) {
+                continue;
+            }
+            if ($token->is(T_DOC_COMMENT)) {
+                $run[] = $index;
+            } elseif ($token->is([T_FN, T_FUNCTION]) || TokenList::isChar($token, '}')) {
+                $run = [];
             }
         }
-        $token = $docblock === null ? null : $tokens->at($docblock);
-        if ($docblock === null || $token === null || str_contains($token->text, '@var')) {
-            return [];
-        }
-        if (!self::blankBetween($tokens, $docblock + 1, $firstOpen)) {
-            return [];
-        }
 
-        return [self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $token->line, 'There must be no blank line between the docblock of an anonymous class and its attributes (PER-CS 3.1 sections 8 and 12.2).')];
+        return $run;
     }
 
     /**
-     * Tells whether something between the `class` keyword of an anonymous class and its body brace takes the docblock before the
-     * body is reached: a `}` (a nested anonymous class, a `match`, a closure, an interpolation: each closes a brace group), a
-     * `function` or `fn`, or a docblock of its own. PHP hands the class the docblock that is still pending when it reaches the
-     * body, so an inner class in the constructor arguments takes it first (probed with `ReflectionClass::getDocComment`; the
-     * outer class gets `false`, and so does a class whose arguments hold a `match`, a closure, an arrow function or an
-     * interpolation, while `new Plain()`, an array or `Plain::class` leave it pending). The body brace is the first `{` outside
-     * the parentheses of the argument list; every parsed anonymous class has one.
+     * Returns the index of the body brace of the anonymous class whose `class` keyword (or the `readonly` before it) is at an
+     * index: the first `{` outside the parentheses of the constructor arguments, or null when there is none.
      */
-    private static function consumedBeforeTheClassBody(TokenList $tokens, int $class): bool
+    private static function classBody(TokenList $tokens, int $class): ?int
     {
         $depth = 0;
         for ($index = $class + 1; $index < $tokens->count(); $index++) {
@@ -330,14 +346,11 @@ final class AttributeChecker
             } elseif (TokenList::isChar($token, ')')) {
                 $depth--;
             } elseif ($depth === 0 && TokenList::isChar($token, '{')) {
-                return false;
-            }
-            if ($token->is([T_DOC_COMMENT, T_FN, T_FUNCTION]) || TokenList::isChar($token, '}')) {
-                return true;
+                return $index;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -345,10 +358,11 @@ final class AttributeChecker
      * block and the structure (a docblock comes first, section 12.2). A docblock before the first block is not examined here.
      *
      * @param list<array{int, int}> $blocks
+     * @param list<int>|null $only When given, only the docblocks at these token indexes are reported.
      *
      * @return list<Diagnostic>
      */
-    private static function docblocksAfterTheFirstBlock(ParsedSource $source, TokenList $tokens, array $blocks, int $limit): array
+    private static function docblocksAfterTheFirstBlock(ParsedSource $source, TokenList $tokens, array $blocks, int $limit, ?array $only = null): array
     {
         $gaps = [[$blocks[count($blocks) - 1][1] + 1, $limit]];
         for ($position = 1; $position < count($blocks); $position++) {
@@ -357,7 +371,7 @@ final class AttributeChecker
         $diagnostics = [];
         foreach ($gaps as [$from, $to]) {
             for ($index = $from; $index < $to; $index++) {
-                if ($tokens->at($index)?->is(T_DOC_COMMENT) === true) {
+                if ($tokens->at($index)?->is(T_DOC_COMMENT) === true && ($only === null || in_array($index, $only, true))) {
                     $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE', $source, $tokens->at($index)->line ?? 0, 'A docblock must come before the attributes, not between two attribute blocks or between them and the structure (PER-CS 3.1 section 12.2).');
                 }
             }
