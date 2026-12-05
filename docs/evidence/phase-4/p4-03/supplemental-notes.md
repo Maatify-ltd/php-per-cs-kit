@@ -144,7 +144,7 @@ Added in review round R8 from the standard text; each was shown, by probe on the
 - `EnumVisibilityChecker`: `ENUM_PROTECTED_MEMBER` for a `protected` member at the top level of an enum body (nested groups are skipped);
   Unresolved `ENUM_UNSUPPORTED`.
 - `AttributeChecker`, for a run of blocks before a structure (class-like, method, property, constant, function) or a parameter:
-  `ATTRIBUTE_EMPTY_PARENTHESES` (12.1), `ATTRIBUTE_NOT_OWN_LINE`, `ATTRIBUTE_BLANK_LINE`, `ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE` (12.2: a docblock anywhere after the first block of the chain, between two blocks or after the last one), the
+  `ATTRIBUTE_EMPTY_PARENTHESES` (12.1), `ATTRIBUTE_NOT_OWN_LINE`, `ATTRIBUTE_BLANK_LINE`, `ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE` (12.2: a docblock anywhere after the first block of the chain, between two blocks or after the last one; also for an anonymous class, whose docblock PHP attaches by `ReflectionClass::getDocComment` when it stands between or after its blocks. A docblock between `new` and the first block is an order-correct but §8 layout finding, `ANONYMOUS_CLASS_ATTRIBUTE_NOT_NEXT_LINE`), the
   parameter codes (`ATTRIBUTE_PARAMETER_INLINE_SPACING`, `ATTRIBUTE_PARAMETER_NOT_OWN_LINE`, `ATTRIBUTE_PARAMETER_INDENT`), the compound
   codes (`ATTRIBUTE_COMMA_SPACING`, `ATTRIBUTE_LIST_SPLIT_IN_BLOCK`, `ATTRIBUTE_SPLIT_ARGUMENTS_NOT_ALONE`, 12.3); Unresolved
   `ATTRIBUTE_INDENT_UNDECIDED` and `ATTRIBUTE_UNSUPPORTED`. The parameter rules judge every block of the parameter (blank lines between blocks and
@@ -157,7 +157,7 @@ Added in review round R8 from the standard text; each was shown, by probe on the
 
 ## Mutation targets
 
-The authoritative list is `scripts/tests/mutation-switch-checker.php` (109 mutants: 34 from P4-02 and 75 for P4-03). Each is a single-site
+The authoritative list is `scripts/tests/mutation-switch-checker.php` (110 mutants: 34 from P4-02 and 76 for P4-03). Each is a single-site
 change with a search text that must match exactly once, and it counts as killed only when a unit assertion fails; a survivor or an invalid
 search fails the run. A candidate that proved equivalent was removed from the code, not left as an expected survivor (an earlier revision of
 this note listed two expected survivors; there are none now). Targets by file: `PipeChecker.php` (spacing, placement and indent decisions);

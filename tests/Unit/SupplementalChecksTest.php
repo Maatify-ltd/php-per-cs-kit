@@ -485,11 +485,22 @@ final class SupplementalChecksTest extends TestCase
         // A closure is a function: the same rule, in the parenthesized layout that conforms.
         $this->assertSame($after, $this->codes($this->diagnose("\$f = (\n    #[A]\n    /** Doc. */\n    #[B]\n    function (): void {\n    }\n);")));
         $this->assertSame([], $this->codes($this->diagnose("\$f = (\n    /** Doc. */\n    #[A]\n    #[B]\n    function (): void {\n    }\n);")));
-        // The blocks of an anonymous class follow `new`: a docblock there is not the declaration's docblock, so this rule does not apply.
-        $this->assertSame([], array_values(array_filter(
-            $this->codes($this->diagnose("\$o = new\n    #[A]\n    /** Doc. */\n    #[B]\n    class {\n    };")),
-            static fn(string $code): bool => str_contains($code, 'DOCBLOCK'),
-        )));
+        // An anonymous class owns the docblock that PHP attaches to it (ReflectionClass::getDocComment returns a docblock found
+        // before the first block, between two blocks or after the last one). Section 8 applies section 12 to its attributes, and
+        // section 12.2 puts the docblock first: a docblock after the first block is a violation here as for any structure.
+        $anonymous = static fn(string $chain): string => "\$o = new\n$chain    class {\n    };";
+        $this->assertSame($after, $this->codes($this->diagnose($anonymous("    #[A]\n    /** Doc. */\n    #[B]\n"))), 'between two blocks');
+        $this->assertSame($after, $this->codes($this->diagnose($anonymous("    #[A]\n    /** Doc. */\n"))), 'after the only block');
+        $this->assertSame($after, $this->codes($this->diagnose($anonymous("    #[A]\n    #[B]\n    /** Doc. */\n"))), 'after the last block');
+        $this->assertSame([...$after, ...$after], $this->codes($this->diagnose($anonymous("    #[A]\n    /** One. */\n    #[B]\n    /** Two. */\n"))));
+        // Before the first block and after `new`: the order is right (section 12.2), but section 8 wants the first block on the
+        // line after `new`, which the docblock occupies, so the anonymous-class check reports that, and not an order violation.
+        $this->assertSame(['V:ANONYMOUS_CLASS_ATTRIBUTE_NOT_NEXT_LINE'], $this->codes($this->diagnose($anonymous("    /** Doc. */\n    #[A]\n    #[B]\n"))), 'before the first block');
+        $this->assertSame([], $this->codes($this->diagnose($anonymous("    #[A]\n    // note\n    #[B]\n"))), 'an ordinary comment');
+        $this->assertSame([], $this->codes($this->diagnose($anonymous("    #[A]\n    /* note */\n    #[B]\n"))), 'an ordinary block comment');
+        $this->assertSame([], $this->codes($this->diagnose("/** Doc. */\n\$o = new\n    #[A]\n    #[B]\n    class {\n    };")), 'before the assignment');
+        $this->assertSame([], $this->codes($this->diagnose("\$o = /** Doc. */ new\n    #[A]\n    class {\n    };")), 'before `new`');
+        $this->assertSame($after, $this->codes($this->diagnose("\$o = new\n    #[A]\n    /** Doc. */\n    readonly class {\n    };")), 'a readonly anonymous class');
     }
 
     public function testAnAttributeOfAClosureOrArrowFunctionIsPlacedLikeThatOfAnyFunctionInEveryContext(): void

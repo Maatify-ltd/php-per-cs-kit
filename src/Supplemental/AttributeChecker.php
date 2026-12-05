@@ -213,6 +213,14 @@ final class AttributeChecker
             }
         }
         if ($kind !== 'structure') {
+            // An anonymous class: PHP attaches a docblock found between its attribute blocks, or after the last one, to the class
+            // (ReflectionClass::getDocComment), so the order rule of section 12.2 applies to it as to any structure. The blank-line
+            // rules are not extended to it here.
+            $limit = $next ?? $tokens->count();
+            foreach (self::docblocksAfterTheFirstBlock($source, $tokens, $blocks, $limit) as $diagnostic) {
+                $diagnostics[] = $diagnostic;
+            }
+
             return $diagnostics;
         }
         $docblock = self::previousDocblock($tokens, $firstOpen);
@@ -229,11 +237,28 @@ final class AttributeChecker
         if (self::blankBetween($tokens, $lastClose + 1, $limit)) {
             $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', $source, $tokens->at($lastClose)->line ?? 0, 'There must be no blank line between the attributes and the structure (PER-CS 3.1 section 12.2).');
         }
-        // The docblock comes before the first block: none between two blocks of the chain and none after the last one.
-        $gaps = [[$lastClose + 1, $limit]];
+        foreach (self::docblocksAfterTheFirstBlock($source, $tokens, $blocks, $limit) as $diagnostic) {
+            $diagnostics[] = $diagnostic;
+        }
+
+        return $diagnostics;
+    }
+
+    /**
+     * Reports every docblock that stands after the first attribute block of a chain: between two blocks or between the last
+     * block and the structure (a docblock comes first, section 12.2). A docblock before the first block is not examined here.
+     *
+     * @param list<array{int, int}> $blocks
+     *
+     * @return list<Diagnostic>
+     */
+    private static function docblocksAfterTheFirstBlock(ParsedSource $source, TokenList $tokens, array $blocks, int $limit): array
+    {
+        $gaps = [[$blocks[count($blocks) - 1][1] + 1, $limit]];
         for ($position = 1; $position < count($blocks); $position++) {
             $gaps[] = [$blocks[$position - 1][1] + 1, $blocks[$position][0]];
         }
+        $diagnostics = [];
         foreach ($gaps as [$from, $to]) {
             for ($index = $from; $index < $to; $index++) {
                 if ($tokens->at($index)?->is(T_DOC_COMMENT) === true) {

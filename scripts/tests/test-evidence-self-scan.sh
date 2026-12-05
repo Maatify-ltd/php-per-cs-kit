@@ -40,5 +40,14 @@ printf '<?php\n\n$x = 1;\n' > "$work/mixed/docs/evidence/phase-3/a.php"; printf 
 status=0; run "$work/mixed" || status=$?
 [[ "$status" == 0 ]] && grep -q '^files scanned: 1$' "$work/out" && ok 'the Phase 3 exclusion is kept while another file is scanned' || bad "a mixed scope exited $status"
 
+# Partial output with a failing exit status: a stand-in `git` prints a valid-looking file name and exits 7. The scan must not read
+# the partial list as an inventory.
+mkdir -p "$work/stub"
+printf '#!/bin/sh\nprintf "a.php\\0"\nexit 7\n' > "$work/stub/git"; chmod +x "$work/stub/git"
+status=0; PATH="$work/stub:$PATH" run "$work/normal" || status=$?
+[[ "$status" == 2 ]] && grep -q 'git ls-files exited with status 7' "$work/err" && ! grep -q '^files scanned' "$work/out" \
+  && ok 'partial git output with a nonzero exit status fails (exit 2) before anything is scanned' \
+  || { bad "partial git output exited $status"; cat "$work/out" "$work/err" >&2; }
+
 [[ "$failed" == 0 ]] || exit 1
 echo 'PASS: evidence self-scan controls'
