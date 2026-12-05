@@ -23,33 +23,86 @@ final class FallThroughWordingTest extends TestCase
 
     public function testClearIsExactlyTheNormativePattern(): void
     {
-        foreach (['no break', 'No break', 'NO BREAK.', 'Deliberate fall-through', 'deliberate fallthrough!', 'Intentional fall through',
-            'intentionally falls through', 'Falling through.', 'Falls through intentionally.', 'fall-through on purpose', 'fallthrough'] as $text) {
+        foreach ([
+            'no break',
+            'No break',
+            'NO BREAK.',
+            'Deliberate fall-through',
+            'deliberate fallthrough!',
+            'Intentional fall through',
+            'intentionally falls through',
+            'Falling through.',
+            'Falls through intentionally.',
+            'fall-through on purpose',
+            'fallthrough',
+        ] as $text) {
             $this->assertTrue(FallThroughWording::isClear($text), $text);
         }
-        foreach (['No break: continue to the next case.', 'no break here', 'we fall through', 'falls through to default', 'Deliberate fall-through of the first case',
-            'break', 'no  break', 'nobreak', 'fall-through?', ''] as $text) {
+        foreach ([
+            'No break: continue to the next case.',
+            'no break here',
+            'we fall through',
+            'falls through to default',
+            'Deliberate fall-through of the first case',
+            'break',
+            'no  break',
+            'nobreak',
+            'fall-through?',
+            '',
+        ] as $text) {
             $this->assertTrue(!FallThroughWording::isClear($text), $text);
         }
     }
 
     public function testUncertaintyIsAQuestionOutsideQuotesALeadingQuoteOrAClosedMarker(): void
     {
-        foreach (['no break?', 'No break maybe', 'perhaps fall-through', 'fall through, todo', 'FIXME fall-through', 'fall through؟', 'fall through？',
-            '"Does this case continue?"', "'no break'", '“no break”', 'do not fall through', "don't fall through", 'never falls through',
-            'unintentional fall-through', 'ربما نتجاوز break', 'غير متأكد'] as $text) {
+        foreach ([
+            'no break?',
+            'No break maybe',
+            'perhaps fall-through',
+            'fall through, todo',
+            'FIXME fall-through',
+            'fall through؟',
+            'fall through？',
+            '"Does this case continue?"',
+            "'no break'",
+            '“no break”',
+            'do not fall through',
+            "don't fall through",
+            'never falls through',
+            'unintentional fall-through',
+            'ربما نتجاوز break',
+            'غير متأكد',
+        ] as $text) {
             $this->assertTrue(FallThroughWording::isUncertain($text), $text);
         }
-        foreach (['no break', 'Deliberate fall-through.', 'The break is left out on purpose so the next case handles the “?” token.',
-            'نتعمّد تجاوز break حتى تكمل الحالة التالية.', 'The value is "a?b" here, fall through'] as $text) {
+        foreach ([
+            'no break',
+            'Deliberate fall-through.',
+            'The break is left out on purpose so the next case handles the “?” token.',
+            'نتعمّد تجاوز break حتى تكمل الحالة التالية.',
+            'The value is "a?b" here, fall through',
+        ] as $text) {
             $this->assertTrue(!FallThroughWording::isUncertain($text), $text);
         }
     }
 
     public function testOppositionIsTheClosedVocabularyAndTheNoBreakIdiomIsNotOpposition(): void
     {
-        foreach (['We intentionally omit the break so the next case is skipped.', 'stop here', 'return early', 'exit now', 'do not enter', "don't enter",
-            'prevent the next case', 'this will not run', 'no fall-through', 'not a fall-through', 'but stop', 'without falling through'] as $text) {
+        foreach ([
+            'We intentionally omit the break so the next case is skipped.',
+            'stop here',
+            'return early',
+            'exit now',
+            'do not enter',
+            "don't enter",
+            'prevent the next case',
+            'this will not run',
+            'no fall-through',
+            'not a fall-through',
+            'but stop',
+            'without falling through',
+        ] as $text) {
             $this->assertTrue(FallThroughWording::opposes($text), $text);
         }
         foreach (['no break', 'No break: the next case handles the result.', 'Deliberate fall-through.', 'The break is left out on purpose so the next case handles it.'] as $text) {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Mutation controls for the switch checker (P4-02): each mutant changes one real decision of the checker in a
+// Mutation controls for the switch checker (P4-02), strategy B lanes and supplemental checks (P4-03): each mutant changes one real decision of the checker in a
 // temporary copy of src/ and the unit suite must then FAIL, so that a decision nobody tests cannot silently regress.
 // The mutants sit at the boundaries the contract depends on, not at arbitrary lines. A mutant that survives, or a
 // replacement that no longer matches exactly once, fails this script (exit 1). The checkout is never modified.
@@ -14,8 +14,14 @@ declare(strict_types=1);
 // failed with no ERROR line beside it (tests/MutationVerdict.php, unit-tested). A mutant that breaks the program
 // instead (parse error, type error, crash, truncated run) is INVALID even when an assertion also failed, and fails
 // this script, because it proves nothing about the decision it was meant to test.
+// The pipe mutants are killable only on PHP 8.5 or newer, where the pipe operator parses; run this on such a host.
 // Usage: php scripts/tests/mutation-switch-checker.php
 $root = dirname(__DIR__, 2);
+
+if (PHP_VERSION_ID < 80500) {
+    fwrite(STDERR, 'mutation controls: UNQUALIFIED on PHP ' . PHP_VERSION . " (the pipe operator does not parse, so the pipe mutants cannot be killed; run them on PHP 8.5 or newer). Not attempted.\n");
+    exit(3);
+}
 
 /** @var list<array{string, string, string, string}> $mutants file, search, replace, why it matters */
 $mutants = [
@@ -53,6 +59,90 @@ $mutants = [
     ['src/CaseFlow/SwitchLocator.php', "return new CaseLabel(\$keyword, \$colon, \$next, \$isDefault, \$text, \$line);", "return new CaseLabel(\$keyword, \$colon, \$next, \$isDefault, (string) preg_replace('/\\s+/', ' ', \$text), \$line);", 'whitespace inside a literal of a label is normalized (F8-02)'],
     ['src/CaseFlow/SwitchChecker.php', "\$token->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT]) && str_contains(\$token->text, \"\\n\")", "\$token->is([T_WHITESPACE]) && str_contains(\$token->text, \"\\n\")", 'a line break inside a comment of a case condition is not seen (F8-03d)'],
     ['src/CaseFlow/SwitchChecker.php', "if (TokenList::isChar(\$tokens->at(\$first), '(') && \$tokens->closer(\$first) === \$last) {", "if (TokenList::isChar(\$tokens->at(\$first), '(')) {", 'a condition that only starts with a group counts as wrapped (F8-03d)'],
+    ["src/StrategyB/ParameterAttributeBlankLine.php", "if (\$structure->isKind(\$previous - 1, T_FUNCTION)) {\n            return true;\n        }", "if (false) {\n            return true;\n        }", "a named function's parameter list is no longer recognized"],
+    ["src/StrategyB/ParameterAttributeBlankLine.php", "!\$original->isChar(\$edit->index, ',') || ", "", "the deleted line is accepted after a token that is not a comma"],
+    ["src/StrategyB/ParameterAttributeBlankLine.php", "if (\$parameterList === null || !\$this->isParameterList(\$original, \$parameterList)) {", "if (\$parameterList === null) {", "a blank line deleted in a call or array is accepted as a parameter edit"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "!str_contains(\$edit->before, \"\\n\") || ", "", "a gap without a line break is accepted as a join"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", " || (\$edit->after !== '' && \$edit->after !== ' ')", "", "a join that leaves other whitespace is accepted"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "return \$structure->isKind(\$before, T_NEW) && \$structure->isKind(\$after, T_CLASS);", "return \$structure->isKind(\$after, T_CLASS);", "an attribute not after `new` counts as the anonymous-class chain"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "if (\$original->isKind(\$group, T_ATTRIBUTE) && \$this->isAnonymousClassChain(\$original, \$group)) {", "if (\$original->isKind(\$group, T_ATTRIBUTE)) {", "a join in the attribute of a named class is accepted"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$expected !== \$actual) {", "if (false) {", "a file added or removed by the tool is accepted"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$comparison->status !== ComparisonStatus::Equal) {", "if (false) {", "a change to a token other than whitespace is accounted as whitespace"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$lane === FixerLane::OtherRules) {", "if (false) {", "the base component permits a pattern"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$rewritten === \$file->contents) {\n                continue;", "if (false) {\n                continue;", "an unchanged file is accounted as a change"],
+    ["src/StrategyB/StrategyBLane.php", "if (isset(\$claimed[\$position])) {", "if (true) {", "every edit is attributed to the permitted pattern"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "if (\$index < \$close && str_contains(\$rewritten->gap(\$index) ?? \"\\n\", \"\\n\")) {", "if (false) {", "a partial join or a nested edit in a group that stays multi-line is accepted as the whole join"],
+    ["src/StrategyB/StrategyBLane.php", "if (\$files === []) {", "if (false) {", "an empty input is accepted"],
+    ["src/StrategyB/EditExtractor.php", "if (\$old !== \$new) {", "if (true) {", "unchanged gaps are listed as edits"],
+    ["src/Supplemental/AnonymousClassAttributeChecker.php", "if (\$first !== null && \$first->line === \$new->line) {", "if (false) {", "an anonymous-class attribute on the `new` line is accepted"],
+    ["src/StrategyB/AnonymousClassAttributeJoin.php", "if (str_contains(\$rewritten->token(\$index)->text ?? \"\\n\", \"\\n\")) {", "if (false) {", "a group with a line break inside a token is accepted as the whole join"],
+    ["src/Supplemental/AnonymousClassAttributeChecker.php", "\$ownLine = \$anchor !== null && \$group->line > \$anchor->line;", "\$ownLine = false;", "the indentation of an attribute that shares its line with a comment is not examined"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$question === null) {\n                    return \$tokens->firstCode(\$index + 1, \$pipeIndex);", "if (true) {\n                    return \$tokens->firstCode(\$index + 1, \$pipeIndex);", "a ternary colon starts a new indentation reference"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$pending === 0) {\n                    return \$index;", "if (true) {\n                    return \$index;", "a colon that follows an unpaired ternary question mark is not recognised"],
+    ["src/Supplemental/PipeExpressionStart.php", "            T_DOUBLE_ARROW,\n", "", "a double arrow does not begin a new reference"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO, T_CLOSE_TAG, T_INLINE_HTML])) {", "if (false) {", "the tag of a PHP region is skipped as trivia instead of beginning the first statement"],
+    ["src/Supplemental/PipeExpressionStart.php", "|| TokenList::isChar(\$head, '$')) {\n            return false;", "|| false) {\n            return false;", "a variable-variable brace is read as a statement block"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$token->is(T_MATCH)) {\n                return false;", "if (false) {\n                return false;", "a match body is read as a statement block"],
+    ["src/Supplemental/PipeExpressionStart.php", "return !self::followsNew(\$tokens, \$index);", "return true;", "an anonymous class body is read as a statement block"],
+    ["src/Supplemental/PipeExpressionStart.php", "return \$after === null ? null : !TokenList::isChar(\$after, '(');", "return true;", "a closure body is read as a statement block"],
+    ["src/Supplemental/PipeExpressionStart.php", "T_SWITCH, T_DECLARE, T_CATCH, T_NAMESPACE, T_INTERFACE, T_TRAIT, T_ENUM])) {", "T_SWITCH, T_DECLARE, T_CATCH])) {", "the block of a namespace, interface, trait or enum is not a statement block"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$tokens->opensGroup(\$index) || TokenList::isChar(\$token, ';')) {\n                return null;", "if (false) {\n                return null;", "an owner that cannot be established is guessed instead of undecided"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$head === null) {\n                    return null;\n                }", "if (true) {\n                    return null;\n                }", "an arrow function in the true branch ends the ternary search"],
+    ["src/Supplemental/PipeExpressionStart.php", "if (\$owner !== null && \$owner->is(T_FN)) {\n                    return \$before;", "if (false) {\n                    return \$before;", "the head of an arrow function is not recognised"],
+    ["src/Supplemental/PipeExpressionStart.php", "\$index = \$question;", "\$index = \$index;", "the walk does not resume at the question mark of the ternary"],
+    ["src/Supplemental/PipeExpressionStart.php", "\$index = \$before;\n\n                continue;", "return null;\n\n                continue;", "a parenthesised part of a return type ends the arrow function head search"],
+    ["src/Supplemental/PipeExpressionStart.php", "TokenList::isChar(\$token, '?') && !self::isNullableTypeMark(\$tokens, \$index)", "TokenList::isChar(\$token, '?')", "a nullable type mark is counted as the question mark of a ternary"],
+    ["src/Supplemental/AnonymousClassAttributeChecker.php", "if (\$actual === null) {", "if (false) {", "a declaration line that begins inside a comment is judged as a proven indent violation"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "\$previous !== null && self::bindsOperand(\$previous)", "\$previous !== null", "an array that starts its line after a comma, parenthesis or bracket is reported as moved"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$previous !== null && \$previous->is(T_AS)) {\n            return true;", "if (\$previous !== null && \$previous->is(T_AS)) {\n            return false;", "a destructuring pattern after as is examined as an array declaration"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$after !== null && TokenList::isChar(\$tokens->at(\$after), '=')) {\n            return true;", "if (\$after !== null && TokenList::isChar(\$tokens->at(\$after), '=')) {\n            return false;", "a destructuring target of an assignment is examined as an array declaration"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$first !== null && \$first->line === \$open->line) {", "if (false) {", "a first value on the line of the opening bracket is accepted"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$start !== null && \$start->line <= \$end) {", "if (\$start !== null && \$start->line < \$end) {", "two values on one line are accepted"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$closer->line <= \$lastEnd) {", "if (\$closer->line < \$lastEnd) {", "a closing bracket on the line of the last value is accepted"],
+    ["src/Supplemental/EnumVisibilityChecker.php", "if (\$token->is(T_PROTECTED)) {", "if (false) {", "a protected enum member is accepted"],
+    ["src/Supplemental/EnumVisibilityChecker.php", "                    \$member = \$end;", "                    \$member = \$member;", "a protected member of a nested class is read as a member of the enum"],
+    ["src/Supplemental/AttributeChecker.php", "\$tokens->firstCode(\$parenOpen + 1, \$end) === null", "true", "an attribute with arguments is reported as having empty parentheses"],
+    ["src/Supplemental/AttributeChecker.php", "(!\$spaced && !\$lineBreak)", "false", "attributes of one block without a space after the comma are accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (count(array_unique(\$startLines)) > 1) {", "if (false) {", "an attribute list split across lines in one block is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if ((\$tokens->at(\$start)->line ?? 0) !== self::endLine(\$tokens->at(\$end))) {", "if (false) {", "an attribute with split arguments beside another attribute is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (\$shares === 'comment' || (\$shares === 'code' && \$kind === 'structure')) {", "if (\$shares === 'comment') {", "a structure attribute that shares its line with code is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "                if (\$tokens->at(\$index)?->is(T_DOC_COMMENT) === true && (", "                if (false && (", "a docblock between the attributes and the structure is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (\$docblock !== null && self::blankBetween(\$tokens, \$docblock + 1, \$firstOpen)) {", "if (false) {", "a blank line between a docblock and its attributes is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "if (self::blankBetween(\$tokens, \$lastClose + 1, \$limit)) {", "if (false) {", "a blank line between the attributes and the structure is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "            if (\$single) {\n                if (\$after === null", "            if (false) {\n                if (\$after === null", "the single-line parameter list rule is not applied"],
+    ["src/Supplemental/AttributeChecker.php", "} elseif (\$indent !== \$parameterIndent && \$parameter->line > (\$tokens->at(\$close)->line ?? 0)) {", "} elseif (false) {", "a parameter attribute indented differently from its parameter is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "            return 'anonymous';", "            return 'structure';", "the attributes of an anonymous class are judged as a structure and reported twice"],
+    ["src/Supplemental/YieldFromChecker.php", "if (\$closer->line <= \$opener->line) {", "if (true) {", "a multi-line yield from array opening on a later line is accepted"],
+    ["src/Supplemental/YieldFromChecker.php", "!str_contains(\$before->text, \"\\n\")", "false", "yield from placement is never examined"],
+    ["src/Supplemental/PipeChecker.php", "if (\$before === null || !\$before->is(T_WHITESPACE) || \$after === null || !\$after->is(T_WHITESPACE)) {", "if (false) {", "a pipe without surrounding whitespace is accepted"],
+    ["src/Supplemental/PipeChecker.php", "if (self::hasNewline(\$tokens, \$index + 1, \$rightOperand)) {", "if (false) {", "a pipe that ends its line is accepted"],
+    ["src/Supplemental/PipeChecker.php", "if (self::hasNewline(\$tokens, \$leftOperand + 1, \$index) && !\$beginsLine) {", "if (false) {", "a line break inside a comment before a pipe is accepted"],
+    ["src/Supplemental/PipeChecker.php", "if (\$actual === \$base . self::INDENT_UNIT) {", "if (true) {", "an over-indented continuation pipe is accepted"],
+    ["src/Supplemental/SupplementalChecker.php", "...PipeChecker::check(\$source),\n", "", "the pipe checks are not run"],
+    ["src/Supplemental/AttributeChecker.php", "if (self::beginsClosure(\$tokens, \$next)) {", "if (false) {", "the attribute of a closure that begins an argument is not examined"],
+    ["src/Supplemental/AttributeChecker.php", "return \$token->is([T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG]) || TokenList::isChar(\$token, '&');", "return TokenList::isChar(\$token, '&');", "the engine's own return-by-reference token is not recognised before a parameter list"],
+    ["src/Supplemental/AttributeChecker.php", "if (self::blankBetween(\$tokens, \$lastClose + 1, \$next)) {", "if (false) {", "a blank line between the attributes of a parameter and the parameter is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "            if (self::blankBetween(\$tokens, \$blocks[\$position - 1][1] + 1, \$blocks[\$position][0])) {\n                \$diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', \$source, \$tokens->at(\$blocks[\$position][0])->line ?? 0, 'There must be no blank line between two attribute blocks of a parameter", "            if (false) {\n                \$diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_BLANK_LINE', \$source, \$tokens->at(\$blocks[\$position][0])->line ?? 0, 'There must be no blank line between two attribute blocks of a parameter", "a blank line between two attribute blocks of a parameter is accepted"],
+    ["src/Supplemental/AttributeChecker.php", "            \$gaps[] = [\$blocks[\$position - 1][1] + 1, \$blocks[\$position][0]];", "            \$gaps[] = [0, 0];", "a docblock between two attribute blocks is not judged"],
+    ["src/Supplemental/AttributeChecker.php", "        \$diagnostics = self::docblocksAfterTheFirstBlock(\$source, \$tokens, \$blocks, \$class, \$run);", "        \$diagnostics = [];", "the order of a docblock in the attributes of an anonymous class is not judged"],
+    ["src/Supplemental/AttributeChecker.php", "        } elseif (\$owner < \$new && self::blankBetween(\$tokens, \$owner + 1, \$firstOpen)) {", "        } elseif (false) {", "the blank line between the docblock of an anonymous class and its attributes is not judged"],
+    ["src/Supplemental/AttributeChecker.php", "} elseif (\$token->is([T_FN, T_FUNCTION]) || TokenList::isChar(\$token, '}')) {", "} elseif (\$token->is([T_FN, T_FUNCTION])) {", "a closed brace group no longer takes the pending docblock"],
+    ["src/Supplemental/AttributeChecker.php", "} elseif (\$token->is([T_FN, T_FUNCTION]) ||", "} elseif (", "a closure or an arrow function no longer takes the pending docblock"],
+    ["src/Supplemental/AttributeChecker.php", "            } elseif (\$depth === 0 && TokenList::isChar(\$token, '{')) {", "            } elseif (TokenList::isChar(\$token, '{')) {", "a brace inside the constructor arguments is read as the class body"],
+    ["src/Supplemental/AttributeChecker.php", "        if (\$owner > \$class) {", "        if (false) {", "a docblock in the constructor arguments is no longer Unresolved"],
+    ["src/Supplemental/AttributeChecker.php", "(\$only === null || in_array(\$index, \$only, true))", "true", "a docblock that another class takes is judged as an order violation of this one"],
+    ["src/Supplemental/AttributeChecker.php", "        if (\$owner === null || \$token === null || str_contains(\$token->text, '@var')) {", "        if (\$owner === null || \$token === null) {", "an inline variable annotation as the owner is judged"],
+    ["src/Supplemental/AttributeChecker.php", " || TokenList::isChar(\$token, '{')) {\n                \$start = \$index + 1;", ") {\n                \$start = \$index + 1;", "an opening brace no longer ends the walk back to the start of the statement"],
+    ["src/Supplemental/AttributeChecker.php", "            if (\$token === null || self::sharesLine(\$tokens, \$open, \$close) !== null) {\n                continue;", "            if (\$token === null || self::sharesLine(\$tokens, \$open, \$close) === null) {\n                continue;", "the indentation of every block of a parameter is not judged"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "return \$ends === null ? null : !\$ends;", "return \$ends === null ? null : \$ends;", "a bracket after a statement block is read as an index access (and the reverse)"],
+    ["src/Supplemental/ArrayLayoutChecker.php", " || TokenList::isChar(\$token, '\"')", "", "a bracket after the closing quote of an interpolated string is examined as an array declaration"],
+    ["src/Supplemental/ArrayLayoutChecker.php", "if (\$operand === null) {", "if (false) {", "a brace whose owner is not established is decided as an array declaration"],
+    ["src/Supplemental/PipeExpressionStart.php", "return \$open === null ? null : self::endsExpression(\$tokens, \$close, \$open);", "return false;", "a closing group is never read as the end of a statement"],
+    ["src/Supplemental/SupplementalChecker.php", "...AnonymousClassAttributeChecker::check(\$source),\n", "", "the anonymous-class attribute check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...YieldFromChecker::check(\$source),\n", "", "the yield from check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...ArrayLayoutChecker::check(\$source),\n", "", "the array layout check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...EnumVisibilityChecker::check(\$source),\n", "", "the enum visibility check is not run"],
+    ["src/Supplemental/SupplementalChecker.php", "...AttributeChecker::check(\$source),\n", "", "the attribute check is not run"],
 ];
 
 require $root . '/tests/bootstrap.php';

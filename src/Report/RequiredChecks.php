@@ -26,18 +26,33 @@ final class RequiredChecks
      */
     public const string SWITCH_CASE_VERIFICATION = 'switch-case-verification';
 
-    /** Strategy B lane for `class_definition` with exact structural edits and complete accounting (planned P4-03). */
+    /**
+     * Strategy B lane for `class_definition` with exact structural edits and complete accounting (implemented in P4-03 as
+     * `StrategyBLane` over `FixerLane::ClassDefinition`; the composed command that wires it to the verdict is P4-04).
+     */
     public const string CLASS_DEFINITION_LANE = 'class-definition-lane';
 
-    /** Strategy B lane for `method_argument_space` with exact structural edits and complete accounting (planned P4-03). */
+    /**
+     * Strategy B lane for `method_argument_space` with exact structural edits and complete accounting (implemented in P4-03
+     * as `StrategyBLane` over `FixerLane::MethodArgumentSpace`; the composed command is P4-04).
+     */
     public const string METHOD_ARGUMENT_SPACE_LANE = 'method-argument-space-lane';
 
-    /** Supplemental checks for the baseline false negatives: pipes, attributes, `yield from` (planned P4-03). */
+    /**
+     * Supplemental checks for the baseline false negatives: pipe spacing, placement and indent, the anonymous-class
+     * attribute (PER-CS 3.1 sections 8 and 12.2), the multi-line `yield from` array and the layout of multi-line short arrays
+     * (section 11), protected enum members (section 9) and attributes (sections 12.1 to 12.3), implemented in P4-03
+     * in `src/Supplemental/` for the stated obligations only. It is not verification of those sections as a whole;
+     * remaining coverage is listed in the Phase 4 ledger. Undecidable shapes are Unresolved, never accepted; see
+     * docs/evidence/phase-4/p4-03/.
+     */
     public const string SUPPLEMENTAL_BASELINE_GAPS = 'supplemental-baseline-gaps';
 
     /**
      * Every remaining rule of the unmodified `@PER-CS3x0` base preset, run through the composed command so that the
-     * rules this kit does not override still count toward the verdict (planned P4-03 and P4-04).
+     * rules this kit does not override still count toward the verdict. P4-03 delivers the internal component
+     * (`FixerLane::OtherRules`: the preset without the three displaced rules must make no change); this check stays open
+     * until the composed command wires it (planned P4-04).
      */
     public const string BASE_PRESET_LANE = 'base-preset-lane';
 
@@ -74,6 +89,13 @@ final class RequiredChecks
      */
     public static function implemented(): array
     {
-        return [self::SOURCE_INVENTORY, self::TOKEN_COMPARISON, self::SWITCH_CASE_VERIFICATION];
+        return [
+            self::SOURCE_INVENTORY,
+            self::TOKEN_COMPARISON,
+            self::SWITCH_CASE_VERIFICATION,
+            self::CLASS_DEFINITION_LANE,
+            self::METHOD_ARGUMENT_SPACE_LANE,
+            self::SUPPLEMENTAL_BASELINE_GAPS,
+        ];
     }
 }

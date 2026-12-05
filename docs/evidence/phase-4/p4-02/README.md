@@ -35,7 +35,7 @@ Per-case rows: [results-slug-comment-corpus.tsv](results-slug-comment-corpus.tsv
 | Donor | Kit verdict | Cases | Adjudication |
 |---|---|---:|---|
 | accepts (61) | accept | 49 | agree |
-| accepts | unresolved | 10 | non-success burden: the neighbor names `case`/`switch` and either uses an avoidance verb (`stop`, `return`...) with no negation (needs a context record) or negates (a contradiction). The prototype left 44 unresolved here; 10 remain |
+| accepts | unresolved | 10 | non-success burden: the neighbor names `case`/`switch` and either uses only an exit verb (`return`, `exit`, `instead`...), with no negation, avoidance verb or question about entering the case (unresolved until an exact context record attests the pair), or negates, avoids (`skip`, `stop`, `bypass`...) or asks whether control enters the case (a mechanical contradiction that no record can override). The counts are the recorded results of the run at the head named below; the wording of the rule is the current one after F8-01. The prototype left 44 unresolved here; 10 remain |
 | accepts | violation | 2 | unusual wording without a record (`No break: continue to the next case.`, `We intentionally omit the break so the following case executes.`): not the closed pattern and no record, so a violation under the contract |
 | rejects (108) | violation | 12 | agree |
 | rejects | unresolved | 43 | agree (non-success, never accepted) |

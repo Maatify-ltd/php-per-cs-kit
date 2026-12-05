@@ -35,8 +35,17 @@ final class RecordLedgerTest extends TestCase
 
     public function testMalformedAndDuplicateRecordsAreErrors(): void
     {
-        foreach (["a.php\t6\tcase 1:\n", "a.php\t6\tcase 1:\tx\ty\tz\n", "a.php\tsix\tcase 1:\tx\n", "a.php\t0\tcase 1:\tx\n", "\t6\tcase 1:\tx\n", "a.php\t6\t\tx\n",
-            "/abs/a.php\t6\tcase 1:\tx\n", "../a.php\t6\tcase 1:\tx\n", "a.php\t6\tcase 1:\tx\t\n"] as $contents) {
+        foreach ([
+            "a.php\t6\tcase 1:\n",
+            "a.php\t6\tcase 1:\tx\ty\tz\n",
+            "a.php\tsix\tcase 1:\tx\n",
+            "a.php\t0\tcase 1:\tx\n",
+            "\t6\tcase 1:\tx\n",
+            "a.php\t6\t\tx\n",
+            "/abs/a.php\t6\tcase 1:\tx\n",
+            "../a.php\t6\tcase 1:\tx\n",
+            "a.php\t6\tcase 1:\tx\t\n",
+        ] as $contents) {
             [, $errors] = RecordLedger::parse($contents);
             $this->assertSame(['RECORD_MALFORMED'], array_map(static fn($d): string => $d->code, $errors), json_encode($contents) ?: '');
             $this->assertSame(Outcome::Error, $errors[0]->outcome);

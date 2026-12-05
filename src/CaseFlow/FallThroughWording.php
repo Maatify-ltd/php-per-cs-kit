@@ -27,8 +27,10 @@ namespace Maatify\PerCsKit\CaseFlow;
  *   neighbor that opposes it, is a known contradiction that no record can override.
  * - {@see FallThroughWording::namesBreak()} and {@see FallThroughWording::namesCaseOrSwitch()}: the comment names the
  *   construct itself. A neighbor that names `break` or a fall-through form is judged in full; a neighbor that names
- *   only `case` or `switch` is judged for negation (never overridable) and for avoidance verbs (needs an exact
- *   context record), so an unrelated question about "the next case" stays ordinary; a comment that names none of
+ *   only `case` or `switch` is judged mechanically: a negation, an avoidance verb ({@see FallThroughWording::avoids()}) or
+ *   a question about entering the case is a contradiction that no record can override, and only an exit verb such as
+ *   `return` or `instead` leaves the neighbor unresolved until an exact context record attests it. An unrelated question
+ *   about "the next case" stays ordinary; a comment that names none of
  *   them is not flagged and needs no record, whatever other control-flow words it contains; that is the absence of a
  *   finding, not a judgement that the prose is unrelated.
  * - {@see FallThroughWording::negates()}: the explicit negators, a subset of the opposition vocabulary.

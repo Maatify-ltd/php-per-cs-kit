@@ -5,9 +5,12 @@ set -euo pipefail
 #
 #   verify-local.sh [--lowest] [--without-lint]
 #
-# Full parity requires: PHP 8.4, 8.5 or 8.6 at or above the canonical security floor, with mbstring/json/tokenizer/ctype, Composer 2.10+, jq, git,
-# bash, and actionlint 1.7.12 (https://github.com/rhysd/actionlint/releases/tag/v1.7.12). A missing prerequisite
-# fails the run. `--without-lint` runs everything except the workflow lint and ends with exit status 3 and an
+# Full parity requires: PHP 8.5 (the host of every CI gate, the mutation controls and the raw own-source check together) at or
+# above the canonical security floor, with mbstring/json/tokenizer/ctype, Composer 2.10+, jq, git, bash, and actionlint 1.7.12
+# (https://github.com/rhysd/actionlint/releases/tag/v1.7.12). A missing prerequisite fails the run. On PHP 8.4 every gate
+# that applies there runs, including the raw own-source check, but the mutation controls cannot qualify (the pipe operator does
+# not parse, so the pipe mutants cannot be killed): they are not attempted and the run ends as an explicit REDUCED RUN. On PHP 8.6
+# the raw own-source check cannot qualify (DEC-005) and the run ends as a REDUCED RUN too. `--without-lint` runs everything except the workflow lint and ends with exit status 3 and an
 # explicit "REDUCED RUN" notice, so it can never be mistaken for the full gate. Exit status 0 means every CI gate
 # passed.
 #
@@ -60,8 +63,18 @@ step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
 step 'PHP lint (source and tests)'; find src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
+step 'Evidence corpus utility controls'; bash scripts/tests/test-evidence-corpus.sh
+step 'Evidence cases utility controls'; bash scripts/tests/test-evidence-cases.sh
+step 'Evidence self-scan controls'; bash scripts/tests/test-evidence-self-scan.sh
 step 'Runner integrity (inherited overrides are ignored)'; php scripts/tests/verify-runner-ignores-overrides.php
-step 'Mutation controls (switch checker)'; php scripts/tests/mutation-switch-checker.php
+step 'Mutation controls (switch checker)'
+mutation=1 mutation_status=0
+bash scripts/check-mutation-host.sh "$minor" || mutation_status=$?
+case "$mutation_status" in
+  0) php scripts/tests/mutation-switch-checker.php ;;
+  3) mutation=0 ;;
+  *) exit "$mutation_status" ;;
+esac
 step 'Composer validate --strict'; composer validate --strict
 step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-policy.sh policy
 step 'Dependency lane (resolve, platform requirements, audit, PHPStan max, unit tests)'
@@ -76,8 +89,10 @@ case "$host_status" in
   *) exit "$host_status" ;;
 esac
 
-if ((own_source == 0)); then
-  printf '\nREDUCED RUN: every other gate passed on PHP %s, but the own-source raw base-tool check is UNQUALIFIED on this PHP (the pinned base tool is not supported natively here; DEC-005 release gate). Run it on PHP 8.4 or 8.5 for full parity; CI does the same. This is NOT full CI parity.\n' "$minor"
+if ((own_source == 0 || mutation == 0)); then
+  ((own_source == 0)) && printf '\nREDUCED RUN: the own-source raw base-tool check is UNQUALIFIED on PHP %s (the pinned base tool is not supported natively here; DEC-005 release gate). Run it on PHP 8.4 or 8.5; CI does the same.\n' "$minor"
+  ((mutation == 0)) && printf '\nREDUCED RUN: the mutation controls are UNQUALIFIED on PHP %s (the pipe operator does not parse here, so the pipe mutants cannot be killed). Run them on PHP 8.5 or newer; CI does the same.\n' "$minor"
+  printf 'Every other gate that applies on PHP %s passed. This is NOT full CI parity.\n' "$minor"
   exit 3
 fi
 if ((lint)); then

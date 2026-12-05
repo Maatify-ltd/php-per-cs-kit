@@ -9,6 +9,12 @@ set -euo pipefail
 # (PHP 8.6 and later; DEC-005 release gate), so the raw check is UNQUALIFIED here: it is not attempted, no unsupported
 # version flag is used, and the caller must not report success for it. Exit 2: unrecognised input.
 # CI runs the raw check on 8.4 and 8.5 only; the PHP 8.6 core lane is paired with it, never replaced by it.
+# An inherited PHP_CS_FIXER_IGNORE_ENV (set, even empty) lets the tool skip its own environment checks, which is the unsupported
+# mode that DEC-005 forbids as a way to run on an unqualified PHP: it is refused, never honoured and never silently scrubbed.
+if [[ -n "${PHP_CS_FIXER_IGNORE_ENV+set}" ]]; then
+  echo 'own-source raw check: refused, PHP_CS_FIXER_IGNORE_ENV is set (unsupported-mode override; DEC-005)' >&2
+  exit 2
+fi
 minor="${1:-$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')}"
 case "$minor" in
   8.4 | 8.5) echo "own-source raw check: supported host PHP $minor" ;;
