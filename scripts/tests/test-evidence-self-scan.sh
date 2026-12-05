@@ -40,6 +40,38 @@ printf '<?php\n\n$x = 1;\n' > "$work/mixed/docs/evidence/phase-3/a.php"; printf 
 status=0; run "$work/mixed" || status=$?
 [[ "$status" == 0 ]] && grep -q '^files scanned: 1$' "$work/out" && ok 'the Phase 3 exclusion is kept while another file is scanned' || bad "a mixed scope exited $status"
 
+# A tracked path whose working-tree entry is no longer a regular file (F9-12-R20): a directory reads as an empty string and
+# would parse as an empty file, so it must be refused before reading and counted as not scanned (exit 2). A genuinely empty regular
+# file is a valid source and stays scanned. A symlink and a named pipe follow the source inventory's policy (refused, never read).
+repo "$work/directory"
+printf '<?php\n\n$x = 1;\n' > "$work/directory/ok.php"; printf '<?php\n\n$x = 1;\n' > "$work/directory/a.php"; git -C "$work/directory" add -A
+rm "$work/directory/a.php"; mkdir "$work/directory/a.php"
+status=0; run "$work/directory" || status=$?
+[[ "$status" == 2 ]] && grep -q '^files scanned: 1$' "$work/out" && grep -q '^files not scanned: 1$' "$work/out" && grep -q 'a.php is not a regular file' "$work/err" \
+  && ok 'a tracked path replaced by a directory is not scanned and fails (exit 2)' \
+  || { bad "a directory in place of a file exited $status"; cat "$work/out" "$work/err" >&2; }
+
+repo "$work/emptyfile"
+: > "$work/emptyfile/a.php"; git -C "$work/emptyfile" add -A
+status=0; run "$work/emptyfile" || status=$?
+[[ "$status" == 0 ]] && grep -q '^files scanned: 1$' "$work/out" && grep -q '^files not scanned: 0$' "$work/out" \
+  && ok 'a genuinely empty regular file is scanned and passes' || { bad "an empty regular file exited $status"; cat "$work/out" "$work/err" >&2; }
+
+repo "$work/symlink"
+printf '<?php\n\n$x = 1;\n' > "$work/symlink/real.php"; git -C "$work/symlink" add -A
+rm "$work/symlink/real.php"; printf '<?php\n\n$x = 1;\n' > "$work/symlink/target.txt"; ln -s target.txt "$work/symlink/real.php"
+printf '<?php\n\n$y = 1;\n' > "$work/symlink/b.php"; git -C "$work/symlink" add b.php
+status=0; run "$work/symlink" || status=$?
+[[ "$status" == 2 ]] && grep -q '^files not scanned: 1$' "$work/out" && ok 'a tracked path replaced by a symbolic link is refused and fails (exit 2)' \
+  || { bad "a symbolic link in place of a file exited $status"; cat "$work/out" "$work/err" >&2; }
+
+repo "$work/pipe"
+printf '<?php\n\n$x = 1;\n' > "$work/pipe/a.php"; git -C "$work/pipe" add -A
+rm "$work/pipe/a.php"; mkfifo "$work/pipe/a.php"
+status=0; run "$work/pipe" || status=$?
+[[ "$status" == 2 ]] && grep -q 'a.php is not a regular file' "$work/err" && ok 'a tracked path replaced by a named pipe is refused without being read (exit 2)' \
+  || { bad "a named pipe in place of a file exited $status"; cat "$work/out" "$work/err" >&2; }
+
 # Partial output with a failing exit status: a stand-in `git` prints a valid-looking file name and exits 7. The scan must not read
 # the partial list as an inventory.
 mkdir -p "$work/stub"

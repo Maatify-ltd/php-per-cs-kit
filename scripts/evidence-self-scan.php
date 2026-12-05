@@ -11,7 +11,7 @@ declare(strict_types=1);
 // run here: the raw preset runs over the same sources in the own-source lane of the repository's CI.
 //
 // Exit status: 0 no finding; 1 at least one finding (the list is printed); 2 the scan could not be completed (the file list could
-// not be produced or git did not exit 0, no file is in scope after the exclusion, a file that cannot be read or does not parse): a
+// not be produced or git did not exit 0, no file is in scope after the exclusion, a tracked entry that is not a regular file (a directory, a symbolic link, a special file), a file that cannot be read or does not parse): a
 // scan that did not cover every file in scope, or covered none, is never a pass.
 //
 // Usage: php scripts/evidence-self-scan.php [repository root]   (the root defaults to this repository; the argument exists so that
@@ -47,7 +47,15 @@ foreach (explode("\0", $listing) as $path) {
     if ($path === '' || str_starts_with($path, 'docs/evidence/phase-3/')) {
         continue;
     }
-    $contents = @file_get_contents($root . '/' . $path);
+    // Before reading: the entry must still be a regular file (the source inventory's policy: a symbolic link or any other entry is
+    // refused, never followed or read). A directory reads as an empty string, which would parse as an empty source.
+    $full = $root . '/' . $path;
+    if (is_link($full) || !is_file($full)) {
+        fwrite(STDERR, "FAIL: $path is not a regular file\n");
+        $incomplete++;
+        continue;
+    }
+    $contents = @file_get_contents($full);
     if ($contents === false) {
         fwrite(STDERR, "FAIL: cannot read $path\n");
         $incomplete++;
