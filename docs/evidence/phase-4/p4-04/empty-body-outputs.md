@@ -1119,4 +1119,3 @@ class_definition: accepted (changed files 1, accepted edits 1)
 method_argument_space: accepted (changed files 0, accepted edits 0)
 other_rules: STRATEGY_B_TOKEN_DIFFERENCE (changed files 1, accepted edits 0)
 ```
-
