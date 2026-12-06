@@ -344,4 +344,49 @@ final class StrategyBLaneTest extends TestCase
         $this->assertSame(RequiredChecks::METHOD_ARGUMENT_SPACE_LANE, FixerLane::MethodArgumentSpace->requiredCheck());
         $this->assertSame(null, FixerLane::OtherRules->requiredCheck(), 'the internal base component is not the public base-preset lane');
     }
+
+    /**
+     * @return list<string>
+     */
+    private function braceCodes(string $source, string $search, string $replace, FixerLane $lane = FixerLane::ClassDefinition): array
+    {
+        return $this->codes($this->lane($lane, ['a.php' => $source], ['a.php' => [$search, $replace]]));
+    }
+
+    public function testTheBraceOfANamedClassLikeWithAnEmptyBodyMayMoveToItsOwnLine(): void
+    {
+        // The isolated rule moves the brace; the unmodified preset keeps `{}` on the declaration line (single_line_empty_body,
+        // verified by the base-preset lane), so this edit is accepted and counted.
+        foreach (['class A {}', 'final class A extends \\RuntimeException {}', 'abstract class A implements \\Countable, \\Stringable {}', 'interface I extends \\Countable {}', 'trait T {}', 'enum E: string implements \\JsonSerializable {}', 'readonly class R {}', "#[\\Attribute]\nclass A {}"] as $declaration) {
+            $source = "<?php\n\n" . $declaration . "\n";
+            $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [' {}', "\n{}"]]);
+            $this->assertSame([], $this->codes($result), $declaration);
+            $this->assertSame([1, 1, 1], [$result->examined, $result->changedFiles, $result->acceptedEdits], $declaration);
+        }
+    }
+
+    public function testTheEmptyBodyPatternIsExactAndClaimsNothingElse(): void
+    {
+        $unclaimed = ['V:STRATEGY_B_UNCLASSIFIED_EDIT'];
+        // Anonymous classes are not named: never claimed, with or without attributes and `readonly`.
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new class {};\n", ' {}', "\n{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new #[A] class {};\n", ' {}', "\n{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new readonly class {};\n", ' {}', "\n{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new class extends \\Exception {};\n", ' {}', "\n{}"));
+        // A body that holds a member or a comment is not empty.
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A { public int \$x = 1; }\n", ' {', "\n{"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A { /* c */ }\n", ' {', "\n{"));
+        // The rewrite must be exactly one line break and spaces; the original gap must hold no line break.
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A {}\n", ' {}', "\n\n{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A {}\n", ' {}', "\n\t{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A {}\n", ' {}', " \n{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A\n{}\n", "\n{}", "\n\n{}"));
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A\n  {}\n", "\n  {}", "\n{}"));
+        // Another gap of the header is not the brace: with the brace edit only the brace is claimed.
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A extends B {}\n", 'A extends B {}', "A\n    extends B\n{}"));
+        // A function or a method with an empty body is not a class-like declaration.
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nfunction f() {}\n", ' {}', "\n{}"));
+        // The pattern belongs to the class_definition lane only.
+        $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A {}\n", ' {}', "\n{}", FixerLane::MethodArgumentSpace));
+    }
 }

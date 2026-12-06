@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Mutation controls for the switch checker (P4-02), strategy B lanes and supplemental checks (P4-03): each mutant changes one real decision of the checker in a
+// Mutation controls for the switch checker (P4-02), strategy B lanes and supplemental checks (P4-03), the composed command (P4-04): each mutant changes one real decision of the checker in a
 // temporary copy of src/ and the unit suite must then FAIL, so that a decision nobody tests cannot silently regress.
 // The mutants sit at the boundaries the contract depends on, not at arbitrary lines. A mutant that survives, or a
 // replacement that no longer matches exactly once, fails this script (exit 1). The checkout is never modified.
@@ -143,6 +143,30 @@ $mutants = [
     ["src/Supplemental/SupplementalChecker.php", "...ArrayLayoutChecker::check(\$source),\n", "", "the array layout check is not run"],
     ["src/Supplemental/SupplementalChecker.php", "...EnumVisibilityChecker::check(\$source),\n", "", "the enum visibility check is not run"],
     ["src/Supplemental/SupplementalChecker.php", "...AttributeChecker::check(\$source),\n", "", "the attribute check is not run"],
+    ["src/Cli/ComposedVerification.php", "if (\$syntax->completed) {", "if (true) {", "a validation that could not judge is counted as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$classDefinition->completed) {", "if (true) {", "a class_definition lane that did not run is counted as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$basePreset->completed) {", "if (true) {", "a base-preset lane that did not run is counted as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$this->allCompleted([\$classDefinition, \$methodArguments, \$basePreset])) {", "if (true) {", "the token comparison is counted as executed although a lane did not run"],
+    ["src/Cli/ComposedVerification.php", "if (\$unparsable) {", "if (false) {", "the passes that need tokens run on a tree with an unparsable source"],
+    ["src/Cli/ComposedVerification.php", "\$one === \$two || ", "", "a repeated root is not refused"],
+    ["src/Cli/ComposedVerification.php", "\$one === '' || ", "", "the current directory as the first root does not overlap the others"],
+    ["src/Cli/ComposedVerification.php", "\$two === '' || ", "", "the current directory as a later root does not overlap the others"],
+    ["src/Cli/ComposedVerification.php", "str_starts_with(\$two, \$one . '/')", "false", "a root inside an earlier root is not refused"],
+    ["src/Cli/ComposedVerification.php", "str_starts_with(\$one, \$two . '/')", "false", "a root that contains a later root is not refused"],
+    ["src/Cli/ComposedVerification.php", "strtolower(pathinfo(\$path, PATHINFO_EXTENSION))", "pathinfo(\$path, PATHINFO_EXTENSION)", "an upper-case PHP-associated suffix is dropped silently"],
+    ["src/Cli/ComposedVerification.php", "\$diagnostic->code !== 'PHP_SUFFIX_NOT_SELECTED' && ", "", "a PHP-associated suffix stops the run instead of being reported beside it"],
+    ["src/Cli/ComposedVerification.php", " && !str_starts_with(\$diagnostic->code, 'RECORD_')", "", "a finding about the review records stops the run"],
+    ["src/Cli/ComposedVerification.php", "if (\$files === [] && \$diagnostics === []) {", "if (false) {", "no root at all is not reported as an empty inventory"],
+    ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output[1], self::OK)) {", "if (str_contains(\$output[1], self::OK)) {", "the words of success are accepted with a failing exit status"],
+    ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output[1], self::OK)) {", "if (\$status === 0) {", "a zero exit status is accepted without PHP's own words"],
+    ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 255 && preg_match(", "if (preg_match(", "a rejection is read from output with any exit status"],
+    ["src/Cli/Application.php", "return \$arguments === [] ? 2 : 0;", "return 0;", "a missing command exits successfully"],
+    ["src/Cli/Application.php", "if (str_starts_with(\$root, '/') || preg_match(", "if (preg_match(", "an absolute root is accepted"],
+    ["src/StrategyB/StrategyBLane.php", "return new LaneResult(\$lane, [\$run->failure], count(\$files), 0, 0, false);", "return new LaneResult(\$lane, [\$run->failure], count(\$files), 0, 0);", "a lane whose tool failed is reported as completed"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "str_contains(\$edit->before, \"\\n\") || ", "", "a brace edit that starts from a line break is claimed"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "|| \$original->closerOf(\$brace) !== \$brace + 1", "", "a brace edit before a non-empty body is claimed"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "return !\$original->isKind(\$before, T_NEW);", "return true;", "an anonymous class is claimed as a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$before, T_READONLY)) {", "if (false) {", "a readonly anonymous class is claimed as a named declaration"],
 ];
 
 require $root . '/tests/bootstrap.php';

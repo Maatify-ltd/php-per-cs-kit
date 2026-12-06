@@ -8,9 +8,8 @@ namespace Maatify\PerCsKit\Report;
  * Immutable, deterministic compliance verdict of a verification run.
  *
  * The set of required checks is the canonical {@see RequiredChecks::all()} and cannot be replaced by the caller. A
- * run is compliant only when it holds no diagnostic and every required check has been executed. A check that is
- * required but not yet implemented can never be reported as executed, so while any required check is missing the
- * verdict is {@see Outcome::Unresolved} with an explicit `INCOMPLETE_VERIFICATION` diagnostic. Partial aggregation
+ * run is compliant only when it holds no diagnostic and every required check has been executed. While any required
+ * check is missing the verdict is {@see Outcome::Unresolved} with an explicit `INCOMPLETE_VERIFICATION` diagnostic. Partial aggregation
  * without a verdict is {@see DiagnosticList}.
  */
 final readonly class VerificationReport
@@ -27,16 +26,16 @@ final readonly class VerificationReport
 
     /**
      * @param list<Diagnostic> $diagnostics Findings of the executed checks, in any order.
-     * @param list<string> $executedChecks Identifiers of the checks that ran to completion; each must be implemented.
+     * @param list<string> $executedChecks Identifiers of the checks that ran to completion; each must be a required check.
      *
-     * @throws \InvalidArgumentException When an identifier is unknown or names a required check that is not implemented.
+     * @throws \InvalidArgumentException When an identifier is unknown that is not a required check.
      */
     public function __construct(array $diagnostics, array $executedChecks)
     {
-        $implemented = RequiredChecks::implemented();
+        $required = RequiredChecks::all();
         foreach ($executedChecks as $check) {
-            if (!in_array($check, $implemented, true)) {
-                throw new \InvalidArgumentException(sprintf('"%s" is not an implemented required check and cannot be reported as executed.', $check));
+            if (!in_array($check, $required, true)) {
+                throw new \InvalidArgumentException(sprintf('"%s" is not a required check and cannot be reported as executed.', $check));
             }
         }
 

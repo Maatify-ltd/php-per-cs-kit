@@ -78,7 +78,7 @@ jobs:
       - name: PHP lint of the repository-owned source and tests
         run: |
           set -euo pipefail
-          find src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
+          find bin src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 
   compat:
     name: Compat PHP ${{ matrix.php }} (${{ matrix.dependencies }})
@@ -114,7 +114,7 @@ jobs:
         run: bash scripts/verify-dependency-lane.sh "$DEPENDENCIES"
 
   own-source:
-    name: Own-source raw check PHP ${{ matrix.php }}
+    name: Own-source composed verification PHP ${{ matrix.php }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -138,8 +138,10 @@ jobs:
         run: composer test:evidence-cases
       - name: Evidence self-scan controls (a scan of no file is never a success)
         run: composer test:evidence-self-scan
-      - name: Raw @PER-CS3x0 check of this repository's own PHP (not full PER-CS 3.1 conformance; isolated tool root, exact policy and audit)
+      - name: Composed per-cs-kit verification of this repository's own PHP, its real-tool integration and the Phase 3 specimens (isolated tool root, exact policy and audit; not a Phase 5 qualification)
         run: bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
+      - name: Route B distribution of the command (isolated tool root installed at the lowest and the highest resolution, run on a scratch project)
+        run: bash scripts/tests/test-distribution-route-b.sh
 
   ci-gate:
     name: CI gate

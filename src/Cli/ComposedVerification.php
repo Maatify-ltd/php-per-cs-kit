@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\PerCsKit\Cli;
+
+use Maatify\PerCsKit\CaseFlow\RecordLedger;
+use Maatify\PerCsKit\CaseFlow\SwitchChecker;
+use Maatify\PerCsKit\Report\Diagnostic;
+use Maatify\PerCsKit\Report\Outcome;
+use Maatify\PerCsKit\Report\RequiredChecks;
+use Maatify\PerCsKit\Report\VerificationReport;
+use Maatify\PerCsKit\Source\SourceFile;
+use Maatify\PerCsKit\Source\SourceInventory;
+use Maatify\PerCsKit\StrategyB\FixerLane;
+use Maatify\PerCsKit\StrategyB\FixerRunner;
+use Maatify\PerCsKit\StrategyB\LaneResult;
+use Maatify\PerCsKit\StrategyB\StrategyBLane;
+use Maatify\PerCsKit\Supplemental\SupplementalChecker;
+use Maatify\PerCsKit\Token\ParsedSource;
+use Maatify\PerCsKit\Token\SourceTokenizer;
+
+/**
+ * The composed PER-CS 3.1 verification: one run over one snapshot of the sources, one verdict.
+ *
+ * The roots are captured once (exact bytes, bytewise path order). Every required check then judges those same bytes:
+ * the real PHP syntax validation, the switch check with its review records, the supplemental checks, and the three
+ * isolated tool lanes (`class_definition`, `method_argument_space` and the unmodified preset without the three displaced
+ * rules, the base-preset lane). The report lists a check as executed only when it ran to completion over every captured
+ * file. A failure that stops a check (an unusable tool, a source that does not parse) is an Error diagnostic and leaves the
+ * checks it prevented missing, so the verdict is never Accepted for a partial run, an empty inventory or a lane that did
+ * not run. The caller's files are only read.
+ *
+ * Selection (the decision of this unit): a regular file is PHP source when its name ends in `.php`, compared without
+ * regard to case, which is also the only suffix that the base tool's lanes examine. A file with another suffix that is
+ * conventionally PHP (see {@see self::PHP_ASSOCIATED_SUFFIXES}) is never dropped silently: it is reported as Unresolved
+ * `PHP_SUFFIX_NOT_SELECTED`, so the run cannot be accepted until the owner decides how such files are verified or
+ * excluded. A PHP file that has no PHP-associated suffix is not detected (a stated limit).
+ */
+final class ComposedVerification
+{
+    /** Suffixes, other than `.php`, that name PHP source by convention: found below a root they are reported, not examined. */
+    public const array PHP_ASSOCIATED_SUFFIXES = ['phtml', 'inc', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phps'];
+
+    public function __construct(private readonly FixerRunner $runner, private readonly PhpSyntaxValidator $syntax) {}
+
+    /**
+     * Runs every required check over the PHP files below the roots.
+     *
+     * @param list<string> $roots Relative directories, none inside another and none repeated.
+     * @param RecordLedger $ledger Review records of the run.
+     * @param list<Diagnostic> $recordDiagnostics Findings about the records themselves.
+     */
+    public function run(array $roots, RecordLedger $ledger, array $recordDiagnostics = []): CheckRun
+    {
+        $prefixes = [];
+        foreach ($roots as $root) {
+            $prefixes[] = self::normalize($root);
+        }
+        $overlap = self::overlap($prefixes);
+        if ($overlap !== null) {
+            return new CheckRun(new VerificationReport([$overlap], [RequiredChecks::SOURCE_INVENTORY]), 0, 0);
+        }
+
+        $files = [];
+        $ignored = [];
+        $diagnostics = $recordDiagnostics;
+        foreach ($prefixes as $prefix) {
+            $inventory = SourceInventory::collect($prefix === '' ? '.' : $prefix);
+            foreach ($inventory->files as $file) {
+                $files[] = new SourceFile(self::join($prefix, $file->path), $file->contents);
+            }
+            foreach ($inventory->ignored as $path) {
+                $ignored[] = self::join($prefix, $path);
+            }
+            foreach ($inventory->diagnostics as $diagnostic) {
+                $diagnostics[] = new Diagnostic($diagnostic->outcome, $diagnostic->code, self::join($prefix, $diagnostic->path), $diagnostic->line, $diagnostic->message);
+            }
+        }
+        usort($files, static fn(SourceFile $left, SourceFile $right): int => strcmp($left->path, $right->path));
+        sort($ignored, SORT_STRING);
+        $executed = [RequiredChecks::SOURCE_INVENTORY];
+        foreach ($ignored as $path) {
+            if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::PHP_ASSOCIATED_SUFFIXES, true)) {
+                $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SUFFIX_NOT_SELECTED', $path, 0, 'The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.');
+            }
+        }
+        if ($files === [] || $this->inventoryFailed($diagnostics)) {
+            if ($files === [] && $diagnostics === []) {
+                $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'EMPTY_INVENTORY', '', 0, 'The roots contain no PHP source file, so nothing was examined.');
+            }
+
+            return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored));
+        }
+
+        $syntax = $this->syntax->validate($files);
+        array_push($diagnostics, ...$syntax->diagnostics);
+        if ($syntax->completed) {
+            $executed[] = RequiredChecks::PHP_SYNTAX_VALIDATION;
+        }
+
+        $parsed = [];
+        $unparsable = false;
+        foreach ($files as $file) {
+            $outcome = SourceTokenizer::parse($file);
+            if ($outcome->source instanceof ParsedSource) {
+                $parsed[] = $outcome->source;
+                continue;
+            }
+            $unparsable = true;
+            if ($outcome->diagnostic instanceof Diagnostic) {
+                $diagnostics[] = $outcome->diagnostic;
+            }
+        }
+        if ($unparsable) {
+            return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored));
+        }
+
+        array_push($diagnostics, ...SwitchChecker::verify($parsed, $ledger));
+        $executed[] = RequiredChecks::SWITCH_CASE_VERIFICATION;
+        array_push($diagnostics, ...SupplementalChecker::verify($parsed));
+        $executed[] = RequiredChecks::SUPPLEMENTAL_BASELINE_GAPS;
+
+        $lane = new StrategyBLane($this->runner);
+        $results = [];
+        foreach ([FixerLane::ClassDefinition, FixerLane::MethodArgumentSpace, FixerLane::OtherRules] as $fixerLane) {
+            $results[$fixerLane->value] = $lane->verify($fixerLane, $files);
+            array_push($diagnostics, ...$results[$fixerLane->value]->diagnostics);
+        }
+        $classDefinition = $results[FixerLane::ClassDefinition->value];
+        $methodArguments = $results[FixerLane::MethodArgumentSpace->value];
+        $basePreset = $results[FixerLane::OtherRules->value];
+        if ($classDefinition->completed) {
+            $executed[] = RequiredChecks::CLASS_DEFINITION_LANE;
+        }
+        if ($methodArguments->completed) {
+            $executed[] = RequiredChecks::METHOD_ARGUMENT_SPACE_LANE;
+        }
+        if ($basePreset->completed) {
+            $executed[] = RequiredChecks::BASE_PRESET_LANE;
+        }
+        // The exact token comparison is the instrument of all three lanes: it ran only if every lane did.
+        if ($this->allCompleted([$classDefinition, $methodArguments, $basePreset])) {
+            $executed[] = RequiredChecks::TOKEN_COMPARISON;
+        }
+
+        return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored));
+    }
+
+    /**
+     * @param list<LaneResult> $results
+     */
+    private function allCompleted(array $results): bool
+    {
+        foreach ($results as $result) {
+            if (!$result->completed) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param list<Diagnostic> $diagnostics
+     */
+    private function inventoryFailed(array $diagnostics): bool
+    {
+        foreach ($diagnostics as $diagnostic) {
+            if ($diagnostic->code !== 'PHP_SUFFIX_NOT_SELECTED' && !str_starts_with($diagnostic->code, 'RECORD_')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function normalize(string $root): string
+    {
+        $segments = array_filter(explode('/', $root), static fn(string $segment): bool => $segment !== '' && $segment !== '.');
+
+        return implode('/', $segments);
+    }
+
+    private static function join(string $prefix, string $path): string
+    {
+        if ($path === '') {
+            return $prefix;
+        }
+
+        return $prefix === '' ? $path : $prefix . '/' . $path;
+    }
+
+    /**
+     * @param list<string> $prefixes
+     */
+    private static function overlap(array $prefixes): ?Diagnostic
+    {
+        foreach ($prefixes as $index => $one) {
+            foreach ($prefixes as $other => $two) {
+                if ($index < $other && ($one === $two || $one === '' || $two === '' || str_starts_with($two, $one . '/') || str_starts_with($one, $two . '/'))) {
+                    return new Diagnostic(Outcome::Error, 'ROOT_OVERLAP', '', 0, 'The roots "' . $one . '" and "' . $two . '" overlap, so one file could be examined twice or under two names.');
+                }
+            }
+        }
+
+        return null;
+    }
+}

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\Report;
 
 /**
- * Identifiers of the checks a complete PER-CS 3.1 verification must run, and which of them exist yet.
+ * Identifiers of the checks a complete PER-CS 3.1 verification must run.
  *
- * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A check that is required
- * but not implemented keeps every report incomplete, so no run can end as compliant before the check set is whole.
+ * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A check that did not
+ * run to completion keeps the report incomplete, so no run can end as compliant while any identifier is missing.
  * See docs/implementation/PHASE4_OBLIGATION_LEDGER.md for the obligation behind each identifier.
  */
 final class RequiredChecks
@@ -79,23 +79,6 @@ final class RequiredChecks
             self::SUPPLEMENTAL_BASELINE_GAPS,
             self::BASE_PRESET_LANE,
             self::PHP_SYNTAX_VALIDATION,
-        ];
-    }
-
-    /**
-     * Returns the identifiers that are implemented in this revision, in the same fixed order.
-     *
-     * @return list<string>
-     */
-    public static function implemented(): array
-    {
-        return [
-            self::SOURCE_INVENTORY,
-            self::TOKEN_COMPARISON,
-            self::SWITCH_CASE_VERIFICATION,
-            self::CLASS_DEFINITION_LANE,
-            self::METHOD_ARGUMENT_SPACE_LANE,
-            self::SUPPLEMENTAL_BASELINE_GAPS,
         ];
     }
 }

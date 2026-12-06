@@ -1,0 +1,75 @@
+# `per-cs-kit check` reference
+
+Status: development command. It is not released, not qualified on the host matrix and not a claim of full PER Coding Style 3.1 compliance for any consumer: Phase 5 qualifies the complete command ([ledger](../implementation/PHASE4_OBLIGATION_LEDGER.md)). Every statement below is checked by a test or a script named beside it.
+
+## Invocation
+
+```bash
+per-cs-kit check [--tool=<php-cs-fixer executable>] [--records=<file>] <directory>...
+per-cs-kit --help
+```
+
+`per-cs-kit` is the Composer binary `vendor/bin/per-cs-kit` (a launcher that runs [`bin/per-cs-kit.php`](../../bin/per-cs-kit.php) with the `php` found on `PATH`). From a source checkout without `vendor/`, run `php bin/per-cs-kit.php check ...`; the entry point loads the package classes from `src/`.
+
+| Part | Meaning |
+|---|---|
+| `<directory>...` | One or more directories, relative to the current directory, without `..`. None may repeat or contain another (`ROOT_OVERLAP`, Error). The paths in the report are the directories as given joined with the file's path below them. |
+| `--tool` | The php-cs-fixer executable. Default: the copy installed beside this package (`vendor/friendsofphp/php-cs-fixer/php-cs-fixer`), found by path. No environment variable chooses it and `PHP_CS_FIXER_IGNORE_ENV` is never passed to the tool. |
+| `--records` | The review records of fall-through claims (the `DEC-008` exact records, one per line). Records are evidence for one occurrence and never override a mechanical finding. |
+
+The command only reads. The base tool works on disposable copies of the captured bytes, and the verified tree is never written (control: `scripts/tests/integration-composed-command.sh` fingerprints the tree around every case).
+
+## What one run does
+
+The roots are captured once (exact bytes, bytewise path order). Every required check then judges those same bytes, and the report lists a check as executed only when it ran to completion over every captured file.
+
+| Required check | What runs |
+|---|---|
+| `source-inventory` | `SourceInventory` over each root: bounded exact reads, refusal of symbolic links and special files. |
+| `php-syntax-validation` | `php -l` of the exact bytes of every source, through standard input, with the host PHP (see below). A rejection is an Error `PHP_SYNTAX_INVALID`; a validation that could not judge is an Error `SYNTAX_TOOL_FAILURE`. |
+| `switch-case-verification` | Strategy A: switch and label ownership, termination and the fall-through wording, with the review records. |
+| `supplemental-baseline-gaps` | The supplemental checks for the baseline gaps (pipe, anonymous-class attributes, `yield from`, arrays, enum visibility, attribute placement). |
+| `class-definition-lane`, `method-argument-space-lane` | Strategy B: the rule alone on a disposable copy, exact token equality, complete accounting of every changed whitespace gap. |
+| `base-preset-lane` | The unmodified `@PER-CS3x0` preset without the three displaced rules, on the same snapshot: it must make no change. |
+| `token-comparison` | The exact non-whitespace token comparison that the three lanes rely on; executed only when all three lanes completed. |
+
+If the inventory fails or finds nothing, nothing further runs. If a source cannot be parsed, the passes that need tokens are not executed. A lane whose tool failed is not executed. In each case the verdict says so (`INCOMPLETE_VERIFICATION`) and is never better than Unresolved.
+
+## Output and exit status
+
+The output is deterministic (no time, no temporary path): four summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line.
+
+```text
+per-cs-kit check
+roots: src
+php files examined: 1
+other files not examined: 0
+required checks executed: 8 of 8
+RESULT ACCEPTED exit=0 diagnostics=0
+```
+
+| Exit | Outcome | Meaning |
+|---|---|---|
+| 0 | Accepted | All eight required checks ran over every selected file and found nothing. |
+| 8 | Violation | At least one proven violation (and no Error). |
+| 3 | Unresolved | Nothing proven wrong, but something is undecided or a required check did not run (an empty inventory, a PHP-associated suffix, a switch claim the mechanical check cannot decide, an unused review record). |
+| 2 | Error | An input, a tool, a root, a source that cannot be parsed or compiled, or a usage mistake. An Error outranks a Violation. |
+
+The worst outcome wins. Nothing collapses an Error or an Unresolved result into a pass, and a partial run is never Accepted.
+
+## Source selection (decided in P4-04)
+
+The normative contract applies to every repository-owned PHP source file and names no suffix. The command selects a regular file as PHP source when its name ends in `.php`, compared without regard to case: this is also the only suffix the base tool's lanes examine. Nothing is dropped silently:
+
+- Every other regular file is counted in `other files not examined`.
+- A file with a conventionally PHP suffix (`.phtml`, `.inc`, `.php3`, `.php4`, `.php5`, `.php7`, `.php8`, `.pht`, `.phps`) is reported as Unresolved `PHP_SUFFIX_NOT_SELECTED`, so the run is not Accepted until the owner decides how such files are verified. The command has no option to exclude or to include them: no exemption is invented.
+- **Limit:** a PHP file whose name has no PHP-associated suffix is not detected. Mixed files (PHP and HTML) with the `.php` suffix are examined as a whole.
+- Directories such as `vendor/` and generated code are outside the verified set by the choice of roots, not by an implicit rule: the caller names what is maintained. This repository's own verification lists `bin src tests scripts` and fails when a tracked PHP file is outside them (the Phase 3 specimens excepted).
+
+## Host and syntax
+
+The PHP that runs the command is the host that judges syntax: the engine parser (`TOKEN_PARSE`) and `php -l` both run on it, so a source that uses syntax newer than the host PHP is an Error, never accepted. `php -l` compiles and never executes the checked code. The base tool runs natively on PHP 8.4 and 8.5 only; on 8.6 and later it refuses, the lanes report an Error and the run is not a pass (no unsupported-version flag exists; native 8.6 qualification is a release blocker, `DEC-005`). The `php-syntax-validation` check proves PHP accepts the bytes; it does not prove style.
+
+## Limits
+
+The command proves what its mechanical checks prove (`DEC-008`): it does not judge the meaning of a comment, and an Unresolved result is not a defect finding. Not examined and not claimed: the layout inside an attribute's own arguments, spacing inside `#[` and before `]`, array indentation and the long `array(` form (those are the preset's), and the semantic contradictions that no closed test names. A green run is not a PER-CS 3.1 compliance claim until Phase 5 qualifies the command against the suite and external consumers.

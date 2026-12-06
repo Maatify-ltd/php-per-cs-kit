@@ -33,17 +33,19 @@ Exit status `0` means every CI gate passed. The script never modifies your check
 | Regression controls of the local scripts | `composer test:local-scripts` |
 | Dependency lane controls with a disposable specimen | `composer test:lanes` |
 | Unit tests of the verification core (dependency-free, no `vendor/` needed; a skipped test fails with `PER_CS_KIT_REQUIRE_NO_SKIPS=1`) | `composer test:unit` |
-| PHPStan level max over `src/` and `tests/` and the unit suite, against the resolved dependencies of each lane (disposable workspace) | `composer verify:lane -- highest` and `composer verify:lane -- lowest` |
+| PHPStan level max over `bin/`, `src/` and `tests/` and the unit suite, against the resolved dependencies of each lane (disposable workspace) | `composer verify:lane -- highest` and `composer verify:lane -- lowest` |
 | Own-source report controls | `composer test:own-source-report` |
 | The real test runner ignores inherited source and test selection overrides | `composer test:runner-integrity` |
 | Mutation controls for the switch checker (each mutant must fail the full suite of a disposable copy by an assertion) | `composer test:mutation` |
-| Raw base-tool check of this repository's own PHP in an isolated tool root (not full PER-CS conformance; PHP 8.4 and 8.5 only, on 8.6 it is unqualified and `verify-local` ends as a reduced run, DEC-005) | `composer verify:lane -- highest tools/php-cs-fixer` |
-| Same raw check followed by the explicit incompleteness verdict (exits `3` by design while coverage is incomplete, see the [obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md)) | `composer verify:own-style` |
+| The composed `per-cs-kit check` over this repository's own PHP in an isolated tool root, with its real-tool integration (all eight required checks; PHP 8.4 and 8.5 only, on 8.6 it is unqualified and `verify-local` ends as a reduced run, DEC-005; not a Phase 5 qualification) | `composer verify:lane -- highest tools/php-cs-fixer` |
+| The same verification with its host check (exits `0` when accepted, `3` only where the tool is not attempted; see the [obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md)) | `composer verify:own-source` (alias `composer verify:own-style`) |
+| Route B: the kit installed into an isolated tool root at the lowest and the highest resolution and run on a scratch project (needs network) | `bash scripts/tests/test-distribution-route-b.sh` |
+| The composed command against the real tool over scratch trees | `composer test:composed-command -- <php-cs-fixer executable>` |
 | Manifest validity | `composer validate --strict` |
 | Dependency policy before resolution | `composer verify:policy` |
 | Dependency lanes: resolve, real platform requirements and audit, in a disposable workspace | `composer verify:lane -- highest` (latest compatible on the actual PHP platform) and `composer verify:lane -- lowest` (lowest bounds on the declared minimum platform 8.4.0) |
 
-The repository has a dependency-free unit suite and static analysis for its own PHP (`composer test:unit`, PHPStan level max in the dependency lanes, the raw base-tool check and the mutation controls `composer test:mutation`). There are no integration or end-to-end suites yet because no composed command exists. New PHP carries its tests together with the standards that govern them, and every mutation control must keep killing its mutant.
+The repository has a dependency-free unit suite and static analysis for its own PHP (`composer test:unit`, PHPStan level max in the dependency lanes, the composed own-source verification and the mutation controls `composer test:mutation`). Integration suites run the composed command against the real tool and install it as Route B; the external consumer harness and the full suite are Phase 5. New PHP carries its tests together with the standards that govern them, and every mutation control must keep killing its mutant.
 
 ## Pull request expectations
 

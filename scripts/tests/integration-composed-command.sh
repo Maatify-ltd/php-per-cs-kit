@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Real-tool integration of the composed command (P4-04): bin/per-cs-kit.php against the installed base tool, over scratch trees.
+# Every case asserts the exit status and a finding, and that the verified tree is byte-identical afterwards (the command only reads).
+#   integration-composed-command.sh <php-cs-fixer executable>
+tool="${1:?php-cs-fixer executable}"
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/per-cs-kit-composed.XXXXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+failed=0
+ok() { echo "PASS: $1"; }
+bad() { echo "FAIL: $1" >&2; failed=1; }
+fingerprint() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256); }
+GOOD='<?php
+
+declare(strict_types=1);
+
+$value = 1;
+'
+# check <name> <expected exit> <expected output pattern> <tree> -- <arguments...>
+check() {
+  local name="$1" expected="$2" pattern="$3" tree="$work/$4"; shift 5
+  local before after status=0
+  before="$(fingerprint "$tree")"
+  (cd "$tree" && php "$root/bin/per-cs-kit.php" check "$@") >"$work/out" 2>"$work/err" || status=$?
+  after="$(fingerprint "$tree")"
+  if [[ "$status" == "$expected" ]] && grep -Eq -- "$pattern" "$work/out" "$work/err" && [[ "$before" == "$after" ]]; then
+    ok "$name (exit $expected, tree unchanged)"
+  else
+    bad "$name: exit $status (wanted $expected), tree $([[ "$before" == "$after" ]] && echo unchanged || echo CHANGED)"; cat "$work/out" "$work/err" >&2
+  fi
+}
+
+mkdir -p "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
+printf '%s' "$GOOD" > "$work/good/src/a.php"
+printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Empty_ extends \\RuntimeException {}\n' > "$work/good/src/Empty.php"
+printf '<?php\n$a=1;\n' > "$work/bad/src/a.php"
+printf '<?php\n\nbreak;\n' > "$work/compile/src/a.php"
+printf '%s' "$GOOD" > "$work/mixed/src/a.php"; printf '<?php\n$a=1;\n' > "$work/mixed/src/b.php"; printf '<?php\n\nbreak;\n' > "$work/mixed/src/c.php"
+printf 'nothing\n' > "$work/empty/src/readme.txt"
+printf '%s' "$GOOD" > "$work/suffix/src/a.php"; printf '<?php echo 1; ?>\n' > "$work/suffix/src/view.phtml"
+printf '%s' "$GOOD" > "$work/syntaxerror/src/a.php"; printf '<?php\n$x = (;\n' > "$work/syntaxerror/src/b.php"
+
+check 'a conforming tree, with an empty-bodied class, is accepted by all eight checks' 0 'required checks executed: 8 of 8' good -- --tool="$tool" src
+check 'a base-preset difference is a violation' 8 'VIOLATION STRATEGY_B_BASE_RULE_DIFFERENCE src/a.php' bad -- --tool="$tool" src
+check 'a source that parses but does not compile is an error' 2 'ERROR PHP_SYNTAX_INVALID src/a.php:3' compile -- --tool="$tool" src
+check 'a source that does not parse is an error' 2 'ERROR PARSE_FAILURE src/b.php' syntaxerror -- --tool="$tool" src
+check 'a mixed tree reports every file and exits with the worst outcome' 2 'VIOLATION STRATEGY_B_BASE_RULE_DIFFERENCE src/b.php' mixed -- --tool="$tool" src
+grep -q 'ERROR PHP_SYNTAX_INVALID src/c.php:3' "$work/out" && ok 'the mixed tree also names the compile failure' || bad 'the mixed tree lost a finding'
+check 'a tree without PHP is not a success' 3 'EMPTY_INVENTORY src' empty -- --tool="$tool" src
+check 'a PHP-associated suffix is reported, never dropped silently' 3 'UNRESOLVED PHP_SUFFIX_NOT_SELECTED src/view.phtml' suffix -- --tool="$tool" src
+printf '#!/bin/sh\nexit 1\n' > "$work/failing-tool"; chmod +x "$work/failing-tool"
+check 'a tool that fails is an error and no lane is counted' 2 'required checks executed: 4 of 8' good -- --tool="$work/failing-tool" src
+check 'a missing tool is an error' 2 'php-cs-fixer executable was not found' good -- --tool="$work/no-such-tool" src
+
+# The launcher found through a symbolic link, the way Composer links vendor/bin/per-cs-kit.
+mkdir -p "$work/link/vendor/bin"; ln -s "$root/bin/per-cs-kit" "$work/link/vendor/bin/per-cs-kit"
+status=0; (cd "$work/good" && "$work/link/vendor/bin/per-cs-kit" check --tool="$tool" src) >"$work/out" 2>"$work/err" || status=$?
+[[ "$status" == 0 ]] && grep -q 'RESULT ACCEPTED exit=0' "$work/out" && ok 'the launcher runs through a symbolic link' || { bad "the launcher exited $status"; cat "$work/out" "$work/err" >&2; }
+
+# Output is deterministic.
+(cd "$work/mixed" && php "$root/bin/per-cs-kit.php" check --tool="$tool" src) >"$work/first" 2>&1 || true
+(cd "$work/mixed" && php "$root/bin/per-cs-kit.php" check --tool="$tool" src) >"$work/second" 2>&1 || true
+cmp -s "$work/first" "$work/second" && ok 'two runs print identical output' || bad 'the output differs between runs'
+
+[[ "$failed" == 0 ]] || exit 1
+echo 'PASS: composed command integration'

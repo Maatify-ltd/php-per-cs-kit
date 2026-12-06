@@ -35,7 +35,7 @@ final class StrategyBLane
     public function verify(FixerLane $lane, array $files): LaneResult
     {
         if ($files === []) {
-            return new LaneResult($lane, [new Diagnostic(Outcome::Unresolved, 'STRATEGY_B_NO_SOURCE', '', 0, 'No source file was given to the ' . $lane->value . ' lane; nothing was verified.')], 0, 0, 0);
+            return new LaneResult($lane, [new Diagnostic(Outcome::Unresolved, 'STRATEGY_B_NO_SOURCE', '', 0, 'No source file was given to the ' . $lane->value . ' lane; nothing was verified.')], 0, 0, 0, false);
         }
         $parsed = [];
         $errors = [];
@@ -48,18 +48,18 @@ final class StrategyBLane
             $parsed[$file->path] = $outcome->source;
         }
         if ($errors !== []) {
-            return new LaneResult($lane, $errors, count($files), 0, 0);
+            return new LaneResult($lane, $errors, count($files), 0, 0, false);
         }
         $run = $this->runner->run($lane, $files);
         if ($run->failure !== null) {
-            return new LaneResult($lane, [$run->failure], count($files), 0, 0);
+            return new LaneResult($lane, [$run->failure], count($files), 0, 0, false);
         }
         $expected = array_map(static fn(SourceFile $file): string => $file->path, $files);
         $actual = array_keys($run->files);
         sort($expected, SORT_STRING);
         sort($actual, SORT_STRING);
         if ($expected !== $actual) {
-            return new LaneResult($lane, [new Diagnostic(Outcome::Error, 'STRATEGY_B_TREE_CHANGED', '', 0, 'The tool result does not hold exactly the given files.')], count($files), 0, 0);
+            return new LaneResult($lane, [new Diagnostic(Outcome::Error, 'STRATEGY_B_TREE_CHANGED', '', 0, 'The tool result does not hold exactly the given files.')], count($files), 0, 0, false);
         }
 
         $diagnostics = [];
@@ -108,14 +108,22 @@ final class StrategyBLane
         if (!$beforeStructure->isBalanced()) {
             return [[new Diagnostic(Outcome::Error, 'STRATEGY_B_STRUCTURE_UNREADABLE', $path, $edits[0]->line, 'The groups of the original are not balanced, so no edit can be attributed to a structural context.')], 0];
         }
-        $pattern = $lane === FixerLane::ClassDefinition ? new AnonymousClassAttributeJoin() : new ParameterAttributeBlankLine();
-        $claimed = array_flip($pattern->claim($beforeStructure, new SourceStructure($after), $edits));
+        $patterns = $lane === FixerLane::ClassDefinition ? [new AnonymousClassAttributeJoin(), new EmptyClassBodyBrace()] : [new ParameterAttributeBlankLine()];
+        $afterStructure = new SourceStructure($after);
+        $claimed = [];
+        $names = [];
+        foreach ($patterns as $pattern) {
+            $names[] = $pattern->name();
+            foreach ($pattern->claim($beforeStructure, $afterStructure, $edits) as $position) {
+                $claimed[$position] = true;
+            }
+        }
         $diagnostics = [];
         foreach ($edits as $position => $edit) {
             if (isset($claimed[$position])) {
                 continue;
             }
-            $diagnostics[] = new Diagnostic(Outcome::Violation, 'STRATEGY_B_UNCLASSIFIED_EDIT', $path, $edit->line, sprintf('The %s rule changes whitespace here, which is not part of a complete %s: %s became %s.', $lane->value, $pattern->name(), json_encode($edit->before), json_encode($edit->after)));
+            $diagnostics[] = new Diagnostic(Outcome::Violation, 'STRATEGY_B_UNCLASSIFIED_EDIT', $path, $edit->line, sprintf('The %s rule changes whitespace here, which is not part of a complete %s: %s became %s.', $lane->value, implode(' or ', $names), json_encode($edit->before), json_encode($edit->after)));
         }
         $accepted = count($claimed);
 
