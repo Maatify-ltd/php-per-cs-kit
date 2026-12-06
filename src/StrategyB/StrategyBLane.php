@@ -18,7 +18,9 @@ use Maatify\PerCsKit\Token\TokenComparison;
  *
  * Accounting, per file: the rewritten bytes are tokenized; the non-whitespace tokens must equal the original's (kind
  * and exact bytes); every whitespace gap that differs is one edit, and each edit must be attributed to exactly one
- * permitted pattern of the lane by its structural context. The two displaced rules have one pattern each. The internal
+ * permitted pattern of the lane by its structural context. The method_argument_space lane has one permitted pattern (the parameter-attribute blank line). The class_definition lane has
+ * the anonymous-class attribute join of DEC-008 and, as a PROPOSED adjustment that awaits an explicit Owner decision (DEC-008
+ * is unchanged and enumerates only the first), the empty class body brace. The internal
  * base component permits none: any change is a violation. A change that is not a whitespace gap, an edit with no
  * pattern, a pattern that cannot read a balanced structure, an unparsable rewrite, or any tool, tree or coverage
  * problem is never an accept. The original bytes are never written: the runner receives bytes only.
