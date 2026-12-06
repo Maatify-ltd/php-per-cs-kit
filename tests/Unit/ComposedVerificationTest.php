@@ -56,6 +56,40 @@ final class ComposedVerificationTest extends TestCase
         return [$run, $before, $this->fingerprint($directory)];
     }
 
+    /**
+     * The tool's answer when it changes nothing: every file as it was given, optionally transformed.
+     *
+     * @param array<mixed> $files The files the tool was given.
+     * @param (\Closure(string): string)|null $transform
+     */
+    private static function answer(array $files, ?\Closure $transform = null): FixerRunResult
+    {
+        $result = [];
+        foreach (self::sources($files) as $file) {
+            $result[$file->path] = $transform === null ? $file->contents : $transform($file->contents);
+        }
+
+        return FixerRunResult::completed($result);
+    }
+
+    /**
+     * @param array<mixed> $files
+     *
+     * @return list<SourceFile>
+     */
+    private static function sources(array $files): array
+    {
+        $sources = [];
+        foreach ($files as $file) {
+            if (!$file instanceof SourceFile) {
+                throw new \InvalidArgumentException('The tool was given something that is not a source file.');
+            }
+            $sources[] = $file;
+        }
+
+        return $sources;
+    }
+
     private function fingerprint(string $directory): string
     {
         $parts = [];
@@ -93,9 +127,9 @@ final class ComposedVerificationTest extends TestCase
     {
         $seen = [];
         $tool = static function (FixerLane $lane, array $files) use (&$seen): FixerRunResult {
-            $seen[$lane->value] = array_map(static fn(SourceFile $f): string => $f->path, $files);
+            $seen[$lane->value] = array_map(static fn(SourceFile $file): string => $file->path, self::sources($files));
 
-            return FixerRunResult::completed(array_combine(array_map(static fn(SourceFile $f): string => $f->path, $files), array_map(static fn(SourceFile $f): string => $f->contents, $files)));
+            return self::answer($files);
         };
         $this->run(['z/b.php' => self::GOOD, 'a/c.php' => self::GOOD, 'a/Z.php' => self::GOOD], ['z', 'a'], $tool);
         $expected = ['a/Z.php', 'a/c.php', 'z/b.php'];
@@ -104,10 +138,7 @@ final class ComposedVerificationTest extends TestCase
 
     public function testAViolationOfALaneIsEightAndNothingElseIsSkipped(): void
     {
-        $tool = static fn(FixerLane $lane, array $files): FixerRunResult => FixerRunResult::completed(array_combine(
-            array_map(static fn(SourceFile $f): string => $f->path, $files),
-            array_map(static fn(SourceFile $f): string => $lane === FixerLane::ClassDefinition ? str_replace('= 1', '= 2', $f->contents) : $f->contents, $files),
-        ));
+        $tool = static fn(FixerLane $lane, array $files): FixerRunResult => self::answer($files, $lane === FixerLane::ClassDefinition ? static fn(string $contents): string => str_replace('= 1', '= 2', $contents) : null);
         [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], $tool);
         $this->assertSame(['V:STRATEGY_B_TOKEN_DIFFERENCE@src/a.php'], $this->codes($run));
         $this->assertSame(8, $run->report->exitCode());
@@ -171,7 +202,7 @@ final class ComposedVerificationTest extends TestCase
                     return FixerRunResult::failed(new Diagnostic(Outcome::Error, 'STRATEGY_B_TOOL_FAILED', '', 0, 'The tool failed.'));
                 }
 
-                return FixerRunResult::completed(array_combine(array_map(static fn(SourceFile $f): string => $f->path, $files), array_map(static fn(SourceFile $f): string => $f->contents, $files)));
+                return self::answer($files);
             };
             [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], $tool);
             $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:STRATEGY_B_TOOL_FAILED@'], $this->codes($run), $failing);
@@ -197,8 +228,7 @@ final class ComposedVerificationTest extends TestCase
 
     public function testFindingsAboutTheReviewRecordsCountTowardTheVerdict(): void
     {
-        [$ledger, $diagnostics] = RecordLedger::parse("not a record\n");
-        $this->assertTrue($ledger instanceof RecordLedger);
+        [, $diagnostics] = RecordLedger::parse("not a record\n");
         [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], null, $diagnostics);
         $this->assertSame(['E:RECORD_MALFORMED@'], $this->codes($run));
         $this->assertSame(2, $run->report->exitCode());

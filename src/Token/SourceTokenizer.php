@@ -56,6 +56,11 @@ final class SourceTokenizer
             ));
         }
 
-        return ParseOutcome::parsed(new ParsedSource($path, array_values($tokens)));
+        $list = [];
+        foreach ($tokens as $token) {
+            $list[] = $token;
+        }
+
+        return ParseOutcome::parsed(new ParsedSource($path, $list));
     }
 }

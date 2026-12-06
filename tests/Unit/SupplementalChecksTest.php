@@ -1175,7 +1175,12 @@ final class SupplementalChecksTest extends TestCase
      */
     private function unparsed(string $contents): ParsedSource
     {
-        return new ParsedSource('u.php', array_values(\PhpToken::tokenize($contents)));
+        $tokens = [];
+        foreach (\PhpToken::tokenize($contents) as $token) {
+            $tokens[] = $token;
+        }
+
+        return new ParsedSource('u.php', $tokens);
     }
 
     /**

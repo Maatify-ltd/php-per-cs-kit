@@ -107,7 +107,7 @@ final class Application
             [$ledger, $recordDiagnostics] = RecordLedger::parse($contents);
         }
 
-        $run = (new ComposedVerification(($this->runnerFor)($tool), $this->syntax))->run(array_values($roots), $ledger, $recordDiagnostics);
+        $run = (new ComposedVerification(($this->runnerFor)($tool), $this->syntax))->run($roots, $ledger, $recordDiagnostics);
         $report = $run->report;
         ($this->out)(sprintf(
             "per-cs-kit check\nroots: %s\nphp files examined: %d\nother files not examined: %d\nrequired checks executed: %d of %d\n%s",

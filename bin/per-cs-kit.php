@@ -24,7 +24,10 @@ if (!class_exists(Application::class)) {
     });
 }
 
-$arguments = array_slice($argv, 1);
+$arguments = [];
+foreach (array_slice(array_values((array) ($_SERVER['argv'] ?? [])), 1) as $argument) {
+    $arguments[] = is_string($argument) ? $argument : '';
+}
 exit(Application::native(
     static function (string $text): void {
         fwrite(STDOUT, $text);

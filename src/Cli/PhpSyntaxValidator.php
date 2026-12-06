@@ -13,8 +13,8 @@ use Maatify\PerCsKit\Source\SourceFile;
  *
  * The engine tokenizer used elsewhere only parses the grammar, so it accepts sources that fail compilation (`break;` outside
  * a loop, a duplicate parameter name). Each source is handed to a separate `php -l` process through standard input, so the
- * bytes that the other checks examined are the bytes that PHP judges, no file is written and no source is executed (the
- * lint compiles only). The PHP that judges is the host PHP running this command, with its own ini settings; a source that
+ * bytes that the other checks examined are the bytes that PHP judges (they are written only to a private, disposable file
+ * that PHP reads as its standard input, and the caller's tree is never touched) and no source is executed (the lint compiles only). The PHP that judges is the host PHP running this command, with its own ini settings; a source that
  * uses syntax newer than that PHP is rejected, never accepted.
  *
  * A rejected source is an Error (`PHP_SYNTAX_INVALID`), like an unparsable one: it is not a style violation and it is never
@@ -38,75 +38,68 @@ final class PhpSyntaxValidator
      */
     public function validate(array $files): SyntaxResult
     {
+        $workdir = sys_get_temp_dir() . '/per-cs-kit-lint-' . bin2hex(random_bytes(8));
+        if (!@mkdir($workdir, 0700)) {
+            $failure = array_map(fn(SourceFile $file): Diagnostic => $this->failure($file->path, 'The disposable directory of the syntax validation cannot be created.'), $files);
+
+            return new SyntaxResult($failure, false);
+        }
         $diagnostics = [];
         $completed = true;
-        foreach ($files as $file) {
-            $verdict = $this->lint($file);
-            if ($verdict instanceof Diagnostic) {
-                $diagnostics[] = $verdict;
-                $completed = $completed && $verdict->code !== 'SYNTAX_TOOL_FAILURE';
+        try {
+            foreach ($files as $file) {
+                $verdict = $this->lint($workdir, $file);
+                if ($verdict instanceof Diagnostic) {
+                    $diagnostics[] = $verdict;
+                    $completed = $completed && $verdict->code !== 'SYNTAX_TOOL_FAILURE';
+                }
             }
+        } finally {
+            foreach (['in', 'out', 'err'] as $name) {
+                @unlink($workdir . '/' . $name);
+            }
+            @rmdir($workdir);
         }
 
         return new SyntaxResult($diagnostics, $completed);
     }
 
-    private function lint(SourceFile $file): ?Diagnostic
+    private function lint(string $workdir, SourceFile $file): ?Diagnostic
     {
-        $command = [$this->phpBinary, '-d', 'display_errors=1', '-d', 'log_errors=0', '-d', 'html_errors=0', '-d', 'error_reporting=-1', '-l'];
-        $process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (file_put_contents($workdir . '/in', $file->contents) !== strlen($file->contents)) {
+            return $this->failure($file->path, 'The source cannot be handed to PHP for the syntax validation.');
+        }
+        $process = @proc_open(
+            [$this->phpBinary, '-d', 'display_errors=1', '-d', 'log_errors=0', '-d', 'html_errors=0', '-d', 'error_reporting=-1', '-l'],
+            [0 => ['file', $workdir . '/in', 'r'], 1 => ['file', $workdir . '/out', 'w'], 2 => ['file', $workdir . '/err', 'w']],
+            $pipes,
+        );
         if (!is_resource($process)) {
             return $this->failure($file->path, 'PHP could not be started for the syntax validation.');
         }
-        $written = 0;
-        $length = strlen($file->contents);
-        while ($written < $length) {
-            $chunk = @fwrite($pipes[0], substr($file->contents, $written, 65536));
-            if ($chunk === false || $chunk === 0) {
+        $deadline = time() + $this->timeoutSeconds;
+        $status = -1;
+        while (true) {
+            $state = proc_get_status($process);
+            if (!$state['running']) {
+                $status = $state['exitcode'];
                 break;
             }
-            $written += $chunk;
-        }
-        fclose($pipes[0]);
-        $deadline = microtime(true) + $this->timeoutSeconds;
-        $output = [1 => '', 2 => ''];
-        $open = [1 => $pipes[1], 2 => $pipes[2]];
-        foreach ($open as $stream) {
-            stream_set_blocking($stream, false);
-        }
-        while ($open !== []) {
-            $read = array_values($open);
-            $write = null;
-            $except = null;
-            if (microtime(true) >= $deadline) {
+            if (time() > $deadline) {
                 proc_terminate($process, 9);
-                foreach ($pipes as $index => $pipe) {
-                    if ($index > 0) {
-                        fclose($pipe);
-                    }
-                }
                 proc_close($process);
 
                 return $this->failure($file->path, 'PHP did not finish the syntax validation in ' . $this->timeoutSeconds . ' seconds.');
             }
-            if (@stream_select($read, $write, $except, 1) === false) {
-                break;
-            }
-            foreach ($open as $index => $stream) {
-                $data = (string) fread($stream, 65536);
-                $output[$index] .= $data;
-                if (feof($stream)) {
-                    fclose($stream);
-                    unset($open[$index]);
-                }
-            }
+            usleep(5000);
         }
-        $status = proc_close($process);
+        proc_close($process);
+        $output = (string) file_get_contents($workdir . '/out');
 
-        if ($status === 0 && str_contains($output[1], self::OK)) {
+        if ($status === 0 && str_contains($output, self::OK)) {
             return null;
         }
-        if ($status === 255 && preg_match('/^(?:PHP )?(Parse|Fatal) error:\s+(.+?) in Standard input code on line (\d+)/m', $output[1], $found) === 1) {
+        if ($status === 255 && preg_match('/^(?:PHP )?(Parse|Fatal) error:\s+(.+?) in Standard input code on line (\d+)/m', $output, $found) === 1) {
             return new Diagnostic(Outcome::Error, 'PHP_SYNTAX_INVALID', $file->path, (int) $found[3], 'PHP rejects this source (' . $found[1] . ' error): ' . trim($found[2]) . '.');
         }
 
