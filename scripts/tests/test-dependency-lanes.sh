@@ -22,7 +22,7 @@ specimen() { # specimen <name> <abandoned for 2.0.0: true|false>
   jq -n '{name: "vendor/probe", version: "1.0.0", require: {php: ">=8.4"}}' > "$dir/pkgs/a/composer.json"
   jq -n --argjson abandoned "$2" '{name: "vendor/probe", version: "2.0.0", require: {php: ">=8.5"}, abandoned: $abandoned}' > "$dir/pkgs/b/composer.json"
   jq '.repositories = [{"type": "path", "url": "pkgs/*", "options": {"symlink": false}}, {"packagist.org": false}]
-      | del(.["require-dev"], .autoload) | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
+      | del(.["require-dev"], .autoload, .bin, .require["friendsofphp/php-cs-fixer"]) | .require["vendor/probe"] = "^1.0 || ^2.0"' "$root/composer.json" > "$dir/composer.json"
   # The lane has no opt-out: a specimen owns an explicit no-op hook, which the hook controls below replace or remove.
   mkdir -p "$dir/scripts/lane-checks"
   printf '#!/usr/bin/env bash\n# Specimen-owned no-op hook: the specimen has no repository checks.\ntrue\n' > "$dir/scripts/lane-checks/root.sh"

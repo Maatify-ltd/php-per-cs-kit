@@ -21,8 +21,9 @@ n=0
 fresh() { # fresh <name>: a clean isolated copy with an offline empty resolution
   local dir="$workspace/$1"
   mkdir -p "$dir/scripts"
-  # The fixtures resolve offline, so the repository's development dependency and autoload map are dropped.
-  jq 'del(.["require-dev"], .autoload)' "$root/composer.json" > "$dir/composer.json"
+  # The fixtures resolve offline, so the repository's development dependency, its package dependency on the base tool, its
+  # autoload map and its binary are dropped.
+  jq 'del(.["require-dev"], .autoload, .bin, .require["friendsofphp/php-cs-fixer"])' "$root/composer.json" > "$dir/composer.json"
   cp "$root/scripts/verify-dependency-policy.sh" "$dir/scripts/"
   echo "$dir"
 }
