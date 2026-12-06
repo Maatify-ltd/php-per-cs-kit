@@ -154,7 +154,7 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "str_starts_with(\$two, \$one . '/')", "false", "a root inside an earlier root is not refused"],
     ["src/Cli/ComposedVerification.php", "str_starts_with(\$one, \$two . '/')", "false", "a root that contains a later root is not refused"],
     ["src/Cli/ComposedVerification.php", "strtolower(pathinfo(\$path, PATHINFO_EXTENSION))", "pathinfo(\$path, PATHINFO_EXTENSION)", "an upper-case PHP-associated suffix is dropped silently"],
-    ["src/Cli/ComposedVerification.php", "\$diagnostic->code !== 'PHP_SUFFIX_NOT_SELECTED' && ", "", "a PHP-associated suffix stops the run instead of being reported beside it"],
+    ["src/Cli/ComposedVerification.php", "!in_array(\$diagnostic->code, ['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true) && ", "", "a PHP-associated suffix stops the run instead of being reported beside it"],
     ["src/Cli/ComposedVerification.php", " && !str_starts_with(\$diagnostic->code, 'RECORD_')", "", "a finding about the review records stops the run"],
     ["src/Cli/ComposedVerification.php", "if (\$files === [] && \$diagnostics === []) {", "if (false) {", "no root at all is not reported as an empty inventory"],
     ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output, self::OK)) {", "if (str_contains(\$output, self::OK)) {", "the words of success are accepted with a failing exit status"],
@@ -167,6 +167,19 @@ $mutants = [
     ["src/StrategyB/EmptyClassBodyBrace.php", "|| \$original->closerOf(\$brace) !== \$brace + 1", "", "a brace edit before a non-empty body is claimed"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "return !\$original->isKind(\$before, T_NEW);", "return true;", "an anonymous class is claimed as a named declaration"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$before, T_READONLY)) {", "if (false) {", "a readonly anonymous class is claimed as a named declaration"],
+    ["src/Source/SourceInventory.php", "if (self::identifiesPhp(\$contents)) {", "if (false) {", "an identifiable PHP file outside the selected names is not listed for the caller"],
+    ["src/Source/SourceInventory.php", "(?:env[ \\t]+(?:-\\S+[ \\t]+)*)?php", "php", "a PHP interpreter named through env is not recognised"],
+    ["src/Source/SourceInventory.php", "php[0-9.]*(?:[ \\t]", "php(?:[ \\t]", "a versioned PHP interpreter is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:[ \\t][^\\r\\n]*)?(?:\\r?\\n|\\z)/'", "(?:[ \\t][^\\r\\n]*)?/'", "a different interpreter whose name starts with php is taken for PHP"],
+    ["src/Source/SourceInventory.php", "(?:[ \\t][^\\r\\n]*)?(?:\\r?\\n|\\z)/'", "(?:\\r?\\n|\\z)/'", "a PHP interpreter with options is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:\\xEF\\xBB\\xBF)?[ \\t\\r\\n]*<", "[ \\t\\r\\n]*<", "an opening tag after a byte order mark is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:\\xEF\\xBB\\xBF)?[ \\t\\r\\n]*<", "(?:\\xEF\\xBB\\xBF)?<", "an opening tag after leading whitespace is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:php(?=\\s|\\z)|=)/i'", "(?:php|=)/i'", "an opening-tag lookalike such as <?phpx is taken for PHP"],
+    ["src/Source/SourceInventory.php", "(?:php(?=\\s|\\z)|=)/i'", "php(?=\\s|\\z)/i'", "the short echo tag is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:php(?=\\s|\\z)|=)/i'", "(?:php(?=\\s|\\z)|=)/'", "an upper-case opening tag is not recognised"],
+    ["src/Cli/ComposedVerification.php", "} elseif (isset(\$unselected[\$path])) {", "} elseif (false) {", "an identifiable PHP file outside the selected names is not reported"],
+    ["src/Cli/ComposedVerification.php", "\$unselected[self::join(\$prefix, \$path)] = true;", "\$unselected[\$path] = true;", "the root prefix is lost when the unselected PHP is matched to the reported path"],
+    ["src/Cli/ComposedVerification.php", "['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true)", "['PHP_SUFFIX_NOT_SELECTED'], true)", "an unselected PHP file stops the run instead of being reported beside the checks"],
 ];
 
 require $root . '/tests/bootstrap.php';

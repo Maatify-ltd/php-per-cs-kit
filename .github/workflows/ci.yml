@@ -132,6 +132,8 @@ jobs:
           php-version: ${{ matrix.php }}
       - name: Own-source construct report controls
         run: composer test:own-source-report
+      - name: Own-source completeness guard controls (PHP outside the verified roots is never ignored)
+        run: composer test:unverified-php-guard
       - name: Evidence corpus utility controls
         run: composer test:evidence-corpus
       - name: Evidence cases utility controls (an error or unresolved result is never an expected violation)

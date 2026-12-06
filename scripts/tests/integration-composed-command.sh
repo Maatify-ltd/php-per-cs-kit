@@ -32,7 +32,7 @@ check() {
   fi
 }
 
-mkdir -p "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
+mkdir -p "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
 printf '%s' "$GOOD" > "$work/good/src/a.php"
 printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Empty_ extends \\RuntimeException {}\n' > "$work/good/src/Empty.php"
 printf '<?php\n$a=1;\n' > "$work/bad/src/a.php"
@@ -40,6 +40,9 @@ printf '<?php\n\nbreak;\n' > "$work/compile/src/a.php"
 printf '%s' "$GOOD" > "$work/mixed/src/a.php"; printf '<?php\n$a=1;\n' > "$work/mixed/src/b.php"; printf '<?php\n\nbreak;\n' > "$work/mixed/src/c.php"
 printf 'nothing\n' > "$work/empty/src/readme.txt"
 printf '%s' "$GOOD" > "$work/suffix/src/a.php"; printf '<?php echo 1; ?>\n' > "$work/suffix/src/view.phtml"
+printf '%s' "$GOOD" > "$work/extless/src/a.php"; printf '#!/usr/bin/env php\n<?php\n\nbreak;\n' > "$work/extless/src/console"
+printf '%s' "$GOOD" > "$work/extless-ok/src/a.php"; printf '#!/usr/bin/env php\n<?php\n\ndeclare(strict_types=1);\n' > "$work/extless-ok/src/tool"
+printf '%s' "$GOOD" > "$work/ordinary/src/a.php"; printf '#!/bin/sh\nexec php a.php\n' > "$work/ordinary/src/run"; printf '# Notes\n\n```php\n<?php\n```\n' > "$work/ordinary/src/notes.md"; printf '{}\n' > "$work/ordinary/src/data.json"
 printf '%s' "$GOOD" > "$work/syntaxerror/src/a.php"; printf '<?php\n$x = (;\n' > "$work/syntaxerror/src/b.php"
 
 check 'a conforming tree, with an empty-bodied class, is accepted by all eight checks' 0 'required checks executed: 8 of 8' good -- --tool="$tool" src
@@ -50,6 +53,9 @@ check 'a mixed tree reports every file and exits with the worst outcome' 2 'VIOL
 grep -q 'ERROR PHP_SYNTAX_INVALID src/c.php:3' "$work/out" && ok 'the mixed tree also names the compile failure' || bad 'the mixed tree lost a finding'
 check 'a tree without PHP is not a success' 3 'EMPTY_INVENTORY src' empty -- --tool="$tool" src
 check 'a PHP-associated suffix is reported, never dropped silently' 3 'UNRESOLVED PHP_SUFFIX_NOT_SELECTED src/view.phtml' suffix -- --tool="$tool" src
+check 'a compliant file beside a malformed extensionless PHP script is not a success' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/console' extless -- --tool="$tool" src
+check 'a conforming extensionless PHP script is reported too: it was not examined' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/tool' extless-ok -- --tool="$tool" src
+check 'ordinary files and prose that mention PHP are data, not a finding' 0 'required checks executed: 8 of 8' ordinary -- --tool="$tool" src
 printf '#!/bin/sh\nexit 1\n' > "$work/failing-tool"; chmod +x "$work/failing-tool"
 check 'a tool that fails is an error and no lane is counted' 2 'required checks executed: 4 of 8' good -- --tool="$work/failing-tool" src
 check 'a missing tool is an error' 2 'php-cs-fixer executable was not found' good -- --tool="$work/no-such-tool" src

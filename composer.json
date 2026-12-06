@@ -53,6 +53,7 @@
     "verify:lane": "bash scripts/verify-dependency-lane.sh",
     "test:lanes": "bash scripts/tests/test-dependency-lanes.sh",
     "test:own-source-report": "bash scripts/tests/test-own-source-report.sh",
+    "test:unverified-php-guard": "bash scripts/tests/test-unverified-php-guard.sh",
     "test:evidence-corpus": "bash scripts/tests/test-evidence-corpus.sh",
     "test:evidence-cases": "bash scripts/tests/test-evidence-cases.sh",
     "test:evidence-self-scan": "bash scripts/tests/test-evidence-self-scan.sh",

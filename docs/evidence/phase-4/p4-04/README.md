@@ -15,7 +15,7 @@ Scope of this unit (Roadmap [#1](https://github.com/Maatify-ltd/php-per-cs-kit/i
 
 ## 2. Results (local, PHP 8.5.13)
 
-- Unit suite: 241 tests, 0 skipped. Mutation controls: 142 mutants (34 P4-02, 84 P4-03, 24 P4-04), 142 killed; the first run of the new rows left one survivor (an absolute-root refusal hidden behind another usage error), the test now names its own cause and the mutant is killed.
+- Unit suite: 245 tests, 0 skipped. Mutation controls: 155 mutants (34 P4-02, 84 P4-03, 24 P4-04, 13 F10-02), 155 killed; the first run of the new rows left one survivor (an absolute-root refusal hidden behind another usage error), the test now names its own cause and the mutant is killed.
 - The composed command over `bin src tests scripts` of this repository: 89 PHP files examined, 8 of 8 required checks executed, `RESULT ACCEPTED exit=0` (tool 3.95.32, the pinned own-source tool root, and the same result with 3.95.33). The first run of the command on this source reported three findings, none exempted: two real class-definition findings (the empty-bodied classes of the test runner, see section 3) and one trailing blank line in a new test.
 - Real-tool integration of the command (`scripts/tests/integration-composed-command.sh`): a conforming tree with an empty-bodied class (0), a base-preset difference (8), a source that parses but does not compile (2, `PHP_SYNTAX_INVALID`), an unparsable source (2), a mixed tree (2, with the violation and the compile failure both named), no PHP (3), a PHP-associated suffix (3), a failing tool (2, four of eight checks executed), a missing tool (2), the launcher through a link, deterministic output. Every case fingerprints the tree before and after: unchanged.
 - Route B (`scripts/tests/test-distribution-route-b.sh`, the example manifest with its repository entry replaced by a copy of the working tree): `composer update` under the fail-closed policy and `composer check-platform-reqs` pass at the lowest and at the highest resolution (no `--ignore-platform-reqs`); the lowest resolves php-cs-fixer 3.95.32, the highest resolved 3.95.33 on the day of the run; the installed command, run after the checkout copy and the installed tests, scripts and docs were deleted, accepts the scratch project with eight of eight checks and returns 8 for a violating file; the project's manifest, lock and sources are byte-identical.
@@ -29,9 +29,29 @@ Running the command on this repository's own source showed that no layout of a n
 
 ## 4. Decisions and limits
 
-- **Source selection (the open ledger obligation):** `.php` only, compared without regard to case; other conventionally PHP suffixes are Unresolved `PHP_SUFFIX_NOT_SELECTED`; a PHP file without such a suffix is not detected. The owner decides whether such files are ever verified or excluded; the command has no option that invents either.
+- **Source selection (the open ledger obligation):** `.php` only, compared without regard to case; other conventionally PHP suffixes are Unresolved `PHP_SUFFIX_NOT_SELECTED`; a file whose first bytes identify PHP (a PHP `#!` line or an opening tag) is Unresolved `PHP_SOURCE_NOT_SELECTED` (section 5); a PHP file identifiable neither by name nor by start is not detected. The owner decides whether such files are ever verified or excluded; the command has no option that invents either.
 - **Compilation failures are Errors**, like parse failures: they are not style findings and never a pass.
 - **Roots** are explicit relative directories; the own-source hook fails when a tracked PHP file lies outside `bin src tests scripts` (the Phase 3 specimens excepted).
 - **Host:** the host PHP judges syntax; the tool runs on PHP 8.4 and 8.5; on 8.6 the lanes report an Error and the own-source script exits 3 without attempting. No unsupported-version flag exists and native PHP 8.6 remains a release blocker.
 - **Not examined, not claimed:** the layout inside an attribute's own arguments, spacing inside `#[` and before `]`, array indentation and the long `array(` form (the preset's), and semantic contradictions that no closed test names. Not a full PER-CS 3.1 compliance claim.
 - Two different statements are kept apart. Historically the P4-03 ledger state had six of the eight required checks implemented; since P4-04 all eight exist, and a run of the command reports `required checks executed: 8 of 8` only when every one ran to completion. This unit does not change or describe the repository's branch-protection configuration with any count, #223 and P5-04 remain on hold.
+
+## 5. Lead finding F10-02: PHP that is not selected by name
+
+Finding: a compliant `.php` file beside a malformed extensionless PHP script gave an Accepted verdict, because `SourceInventory` captured only `.php` names and the closed suffix list did not name the script; the own-source guard used `git ls-files -- '*.php'`, which is case-sensitive and name-only.
+
+RED, on the previous head (`dec4735`) with the real tool 3.95.32: `src/a.php` (conforming) and `src/console` (`#!/usr/bin/env php`, `<?php`, `break;`; `php -l` rejects it) gave `required checks executed: 8 of 8`, `RESULT ACCEPTED exit=0`. For a repository with tracked `src/a.php`, `Tool.PHP` and an extensionless `console`, `git ls-files -- '*.php'` listed only `src/a.php`.
+
+GREEN: the same tree gives `UNRESOLVED PHP_SOURCE_NOT_SELECTED src/console` and `RESULT UNRESOLVED exit=3`, with all eight checks still executed over the selected files; the guard lists `UNVERIFIED Tool.PHP` and `UNVERIFIED console` and exits 1.
+
+| Control (real CLI, `scripts/tests/integration-composed-command.sh`) | Result |
+|---|---|
+| compliant `.php` + malformed extensionless PHP script | exit 3, `PHP_SOURCE_NOT_SELECTED` |
+| compliant `.php` + conforming extensionless PHP script | exit 3 (it was not examined, so it is not a success) |
+| compliant `.php` + `#!/bin/sh` script, Markdown with a `php` example, JSON | exit 0, 8 of 8, no finding |
+| `.phtml` starting with `<?php` | reported once, by its suffix |
+| mixed: violation, compile failure and unselected script | exit 2, every finding named |
+
+The guard (`scripts/find-unverified-php.php`, controls in `scripts/tests/test-unverified-php-guard.sh`) uses the command's own predicates, finds `.PHP`, a PHP-associated suffix, a `#!` script, a bare opening tag and a PHP-named tracked symbolic link outside the roots, excepts only `docs/evidence/phase-3`, and exits 2 (never an empty set) for a failing `git`, a tracked file that cannot be read or a submodule. The current checkout has no such file outside the roots (exit 0).
+
+Decision boundary: identification reads only the start of a file; it never treats prose or data that contains an example of PHP as maintained PHP, introduces no parser and no waiver, and does not extend the lanes to the unselected names. A PHP file identifiable neither by its name nor by its start remains a stated limit. `EmptyClassBodyBrace` (F10-01) is untouched and still undecided.

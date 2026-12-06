@@ -63,6 +63,7 @@ step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
 step 'PHP lint (bin, source and tests)'; find bin src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
+step 'Own-source completeness guard controls'; bash scripts/tests/test-unverified-php-guard.sh
 step 'Evidence corpus utility controls'; bash scripts/tests/test-evidence-corpus.sh
 step 'Evidence cases utility controls'; bash scripts/tests/test-evidence-cases.sh
 step 'Evidence self-scan controls'; bash scripts/tests/test-evidence-self-scan.sh

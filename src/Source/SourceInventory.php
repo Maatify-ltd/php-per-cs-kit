@@ -13,11 +13,13 @@ use Maatify\PerCsKit\Report\Outcome;
  * File universe and source selection: every regular file below the root is validated with the same bounded read
  * (readable, within the size bound, no NUL byte), whatever its name. Only a file whose name ends with the suffix
  * `.php`, compared without regard to case, is captured as PHP source and later tokenized. Every other regular file
- * is ordinary data: it is validated, never treated as PHP, and its path is listed in
- * {@see InventoryResult::$ignored}. PHP kept under another suffix (for example `.phtml`) is therefore reported as
- * ignored and not examined; selecting additional suffixes is an open composition obligation, so an inventory is never
- * a claim of complete coverage of every PHP file a project may hold. An inventory that captures no PHP file and has no refusal is reported
- * as `EMPTY_INVENTORY` (Unresolved), never as a clean pass.
+ * is validated, never examined as PHP, and its path is listed in {@see InventoryResult::$ignored}. A file that is
+ * not selected by name but is positively identifiable as PHP from its first bytes (a `#!` line naming a PHP
+ * interpreter, or a PHP opening tag at the very start) is additionally listed in {@see InventoryResult::$unselectedPhp},
+ * so the caller can never count it as data: PHP kept under another name is reported, not silently omitted. Identification
+ * reads only the start of the file; prose or data that merely contains an example of PHP further in is not PHP. A PHP
+ * file with neither a selected name nor such a start is not identifiable, a stated limit. An inventory that captures no
+ * PHP file and has no refusal is reported as `EMPTY_INVENTORY` (Unresolved), never as a clean pass.
  *
  * Refusals: anything that cannot be read exactly is refused with an Error diagnostic instead of being skipped: a
  * symbolic link, a special file, an entry name with a control character that breaks line-oriented reports, a
@@ -49,6 +51,10 @@ final class SourceInventory
      */
     public const int MAX_DEPTH = 64;
 
+    private const string SHEBANG = '/\A#![ \t]*(?:\S*\/)?(?:env[ \t]+(?:-\S+[ \t]+)*)?php[0-9.]*(?:[ \t][^\r\n]*)?(?:\r?\n|\z)/';
+
+    private const string OPEN_TAG = '/\A(?:\xEF\xBB\xBF)?[ \t\r\n]*<\?(?:php(?=\s|\z)|=)/i';
+
     /**
      * Captures the PHP files below a root directory.
      *
@@ -61,6 +67,7 @@ final class SourceInventory
     {
         $files = [];
         $ignored = [];
+        $unselected = [];
         $diagnostics = [];
 
         $normalized = self::normalizeRoot($root);
@@ -71,7 +78,7 @@ final class SourceInventory
         } elseif (!is_dir($normalized)) {
             $diagnostics[] = self::refusal('ROOT_NOT_DIRECTORY', '', 'The source root is not a directory.');
         } else {
-            self::walk($normalized, '', 0, $maxFileBytes, $files, $ignored, $diagnostics);
+            self::walk($normalized, '', 0, $maxFileBytes, $files, $ignored, $unselected, $diagnostics);
             if ($files === [] && $diagnostics === []) {
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'EMPTY_INVENTORY', '', 0, 'The root contains no PHP source file, so nothing was examined.');
             }
@@ -79,9 +86,28 @@ final class SourceInventory
 
         usort($files, static fn(SourceFile $left, SourceFile $right): int => strcmp($left->path, $right->path));
         sort($ignored, SORT_STRING);
+        sort($unselected, SORT_STRING);
         usort($diagnostics, Diagnostic::compare(...));
 
-        return new InventoryResult($files, $ignored, $diagnostics);
+        return new InventoryResult($files, $ignored, $diagnostics, $unselected);
+    }
+
+    /**
+     * Tells whether a path is selected as PHP source by its name: the suffix `.php`, compared without regard to case.
+     */
+    public static function isSelectedName(string $path): bool
+    {
+        return strcasecmp(substr($path, -4), '.php') === 0;
+    }
+
+    /**
+     * Tells whether the bytes identify a PHP source from their start alone: a `#!` line whose interpreter is `php`
+     * (directly, versioned such as `php8.4`, or through `env` with options), or a PHP opening tag (`<?php` or `<?=`,
+     * in any letter case) as the first token after an optional byte order mark and whitespace.
+     */
+    public static function identifiesPhp(string $contents): bool
+    {
+        return preg_match(self::SHEBANG, $contents) === 1 || preg_match(self::OPEN_TAG, $contents) === 1;
     }
 
     /**
@@ -113,10 +139,11 @@ final class SourceInventory
      * Visits one directory, recursing in bytewise entry order and appending to the shared result lists.
      *
      * @param list<SourceFile> $files Captured files, appended to.
-     * @param list<string> $ignored Paths of regular files that are not PHP source, appended to.
+     * @param list<string> $ignored Paths of regular files that are not selected as PHP source, appended to.
+     * @param list<string> $unselected Paths of the ignored files that are identifiable PHP, appended to.
      * @param list<Diagnostic> $diagnostics Refusals, appended to.
      */
-    private static function walk(string $directory, string $relative, int $depth, int $maxFileBytes, array &$files, array &$ignored, array &$diagnostics): void
+    private static function walk(string $directory, string $relative, int $depth, int $maxFileBytes, array &$files, array &$ignored, array &$unselected, array &$diagnostics): void
     {
         if ($depth > self::MAX_DEPTH) {
             $diagnostics[] = self::refusal('DEPTH_EXCEEDED', $relative, 'The directory nesting exceeds the supported depth.');
@@ -142,7 +169,7 @@ final class SourceInventory
             if (is_link($full)) {
                 $diagnostics[] = self::refusal('SYMLINK_REFUSED', $path, 'A symbolic link is never followed.');
             } elseif (is_dir($full)) {
-                self::walk($full, $path, $depth + 1, $maxFileBytes, $files, $ignored, $diagnostics);
+                self::walk($full, $path, $depth + 1, $maxFileBytes, $files, $ignored, $unselected, $diagnostics);
             } elseif (!is_file($full)) {
                 $diagnostics[] = self::refusal('SPECIAL_FILE_REFUSED', $path, 'The entry is neither a regular file nor a directory.');
             } else {
@@ -150,10 +177,13 @@ final class SourceInventory
                 if ($contents === null) {
                     continue;
                 }
-                if (strcasecmp(substr($name, -4), '.php') === 0) {
+                if (self::isSelectedName($name)) {
                     $files[] = new SourceFile($path, $contents);
                 } else {
                     $ignored[] = $path;
+                    if (self::identifiesPhp($contents)) {
+                        $unselected[] = $path;
+                    }
                 }
             }
         }

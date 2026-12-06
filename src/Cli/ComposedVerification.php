@@ -35,7 +35,10 @@ use Maatify\PerCsKit\Token\SourceTokenizer;
  * regard to case, which is also the only suffix that the base tool's lanes examine. A file with another suffix that is
  * conventionally PHP (see {@see self::PHP_ASSOCIATED_SUFFIXES}) is never dropped silently: it is reported as Unresolved
  * `PHP_SUFFIX_NOT_SELECTED`, so the run cannot be accepted until the owner decides how such files are verified or
- * excluded. A PHP file that has no PHP-associated suffix is not detected (a stated limit).
+ * excluded. A file with neither a selected name nor such a suffix is still reported, as Unresolved
+ * `PHP_SOURCE_NOT_SELECTED`, when its first bytes positively identify PHP (a `#!` line naming a PHP interpreter, or a PHP
+ * opening tag at the start, see {@see SourceInventory::identifiesPhp()}): a maintained PHP script is never a silent
+ * omission. A PHP file that is identifiable by neither its name nor its start is not detected (a stated limit).
  */
 final class ComposedVerification
 {
@@ -64,6 +67,7 @@ final class ComposedVerification
 
         $files = [];
         $ignored = [];
+        $unselected = [];
         $diagnostics = $recordDiagnostics;
         foreach ($prefixes as $prefix) {
             $inventory = SourceInventory::collect($prefix === '' ? '.' : $prefix);
@@ -72,6 +76,9 @@ final class ComposedVerification
             }
             foreach ($inventory->ignored as $path) {
                 $ignored[] = self::join($prefix, $path);
+            }
+            foreach ($inventory->unselectedPhp as $path) {
+                $unselected[self::join($prefix, $path)] = true;
             }
             foreach ($inventory->diagnostics as $diagnostic) {
                 $diagnostics[] = new Diagnostic($diagnostic->outcome, $diagnostic->code, self::join($prefix, $diagnostic->path), $diagnostic->line, $diagnostic->message);
@@ -83,6 +90,8 @@ final class ComposedVerification
         foreach ($ignored as $path) {
             if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::PHP_ASSOCIATED_SUFFIXES, true)) {
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SUFFIX_NOT_SELECTED', $path, 0, 'The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.');
+            } elseif (isset($unselected[$path])) {
+                $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SOURCE_NOT_SELECTED', $path, 0, 'The file starts as PHP source (a PHP `#!` line or an opening tag) but its name is not `.php`, so it was not examined.');
             }
         }
         if ($files === [] || $this->inventoryFailed($diagnostics)) {
@@ -167,7 +176,7 @@ final class ComposedVerification
     private function inventoryFailed(array $diagnostics): bool
     {
         foreach ($diagnostics as $diagnostic) {
-            if ($diagnostic->code !== 'PHP_SUFFIX_NOT_SELECTED' && !str_starts_with($diagnostic->code, 'RECORD_')) {
+            if (!in_array($diagnostic->code, ['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true) && !str_starts_with($diagnostic->code, 'RECORD_')) {
                 return true;
             }
         }

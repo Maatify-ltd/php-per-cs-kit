@@ -23,16 +23,16 @@ case "$installed" in
   *) echo "FAIL: unexpected base tool version: $installed" >&2; exit 1 ;;
 esac
 
-# Every tracked PHP file that this repository maintains must be under a verified root: the Phase 3 specimens are the only
-# deliberate exception (they are inputs of the studies, some non-conforming by design), so a new directory of PHP can never
-# be left out of the composed check without this step failing.
+# Every tracked file that is PHP source by the composed command's own predicates (a `.php` name in any letter case, a
+# PHP-associated suffix, an extensionless script with a PHP `#!` line, a file that starts with a PHP opening tag) must be under a
+# verified root: the Phase 3 specimens are the only deliberate exception (they are inputs of the studies, some non-conforming by
+# design). The guard fails closed when the tracked universe cannot be read, so a new directory or script of PHP can never be left
+# out of the composed check without this step failing.
 roots=(bin src tests scripts)
-outside="$(git ls-files -z -- '*.php' | tr '\0' '\n' | grep -v '^docs/evidence/phase-3/' | grep -vE '^(bin|src|tests|scripts)/' || true)"
-if [[ -n "$outside" ]]; then
-  echo "FAIL: tracked PHP files are outside the verified roots (${roots[*]}):" >&2
-  echo "$outside" >&2
+php "$root/scripts/find-unverified-php.php" "$root" docs/evidence/phase-3 "${roots[@]}" || {
+  echo "FAIL: tracked PHP is outside the verified roots (${roots[*]}), or the tracked files cannot be inspected (see above)" >&2
   exit 1
-fi
+}
 echo "Composed per-cs-kit check of this repository's own PHP: ${roots[*]} (all eight required checks; nothing is written)"
 status=0
 php "$root/bin/per-cs-kit.php" check --tool="$workspace/vendor/bin/php-cs-fixer" "${roots[@]}" || status=$?

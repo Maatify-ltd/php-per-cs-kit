@@ -24,7 +24,8 @@ final class Application
         Usage: per-cs-kit check [--tool=<php-cs-fixer executable>] [--records=<file>] <directory>...
                per-cs-kit --help
 
-        check    Verify every PHP source file (suffix .php) below each directory against PER-CS 3.1.
+        check    Verify every PHP source file (suffix .php) below each directory against PER-CS 3.1;
+                 a file that starts as PHP under another name is reported as unresolved, never skipped.
                  Directories are relative to the current directory; none may repeat or contain another.
         --tool   The php-cs-fixer executable. Default: the copy installed next to this package.
         --records  The review records of fall-through claims (one record per line, DEC-008).

@@ -183,6 +183,32 @@ final class ComposedVerificationTest extends TestCase
         $this->assertSame([2, 3], [$run->examined, $run->ignored]);
     }
 
+    public function testAnIdentifiablePhpFileWithoutASelectedSuffixIsNeverASilentSuccess(): void
+    {
+        // The witness of the lead's finding: a compliant `.php` file beside a malformed extensionless PHP script.
+        [$run, $before, $after] = $this->run(['src/a.php' => self::GOOD, 'src/console' => "#!/usr/bin/env php\n<?php\n\nbreak;\n"], ['src']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/console'], $this->codes($run));
+        $this->assertSame(3, $run->report->exitCode());
+        $this->assertSame([], $run->report->missingChecks(), 'the selected files were still examined by every check');
+        $this->assertSame([1, 1], [$run->examined, $run->ignored]);
+        $this->assertSame($before, $after);
+        // A conforming extensionless script is not examined either, so it is no success.
+        [$conforming] = $this->run(['src/a.php' => self::GOOD, 'src/tool' => "#!/usr/bin/env php\n<?php\n\ndeclare(strict_types=1);\n"], ['src']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/tool'], $this->codes($conforming));
+        // Ordinary files and prose that mention PHP are data.
+        [$ordinary] = $this->run(['src/a.php' => self::GOOD, 'src/run' => "#!/bin/sh\nexec php x.php\n", 'src/notes.md' => "```php\n<?php\n```\n", 'src/data.json' => '{}'], ['src']);
+        $this->assertSame([], $this->codes($ordinary));
+        $this->assertSame(0, $ordinary->report->exitCode());
+        $this->assertSame(3, $ordinary->ignored);
+        // A conventional PHP suffix is reported once, by its suffix, not twice.
+        [$suffix] = $this->run(['src/a.php' => self::GOOD, 'src/view.phtml' => "<?php echo 1;\n"], ['src']);
+        $this->assertSame(['U:PHP_SUFFIX_NOT_SELECTED@src/view.phtml'], $this->codes($suffix));
+        // The unselected file stops nothing else: a violation and a compile failure beside it are still reported, and the worst outcome wins.
+        [$mixed] = $this->run(['src/a.php' => self::GOOD, 'src/b.php' => "<?php\n\nbreak;\n", 'src/console' => "#!/usr/bin/env php\n<?php\n"], ['src']);
+        $this->assertSame(['E:PHP_SYNTAX_INVALID@src/b.php', 'U:PHP_SOURCE_NOT_SELECTED@src/console'], $this->codes($mixed));
+        $this->assertSame(2, $mixed->report->exitCode());
+    }
+
     public function testRootsThatOverlapOrRepeatAreRefusedBeforeAnythingIsExamined(): void
     {
         foreach ([['src', 'src/sub'], ['.', 'src'], ['src', '.'], ['src', 'src/'], ['./src', 'src'], ['src/sub', 'src']] as $roots) {
