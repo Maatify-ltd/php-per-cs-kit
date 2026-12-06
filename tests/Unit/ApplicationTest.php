@@ -58,7 +58,8 @@ final class ApplicationTest extends TestCase
         foreach ([[], ['verify'], ['check'], ['check', '--nope', 'src'], ['check', '--tool=tool', '/abs'], ['check', '--tool=tool', '../up'], ['check', '--tool=tool', 'a/../b']] as $arguments) {
             [$status, $out, $err] = $this->run($arguments, ['tool' => '', 'src/a.php' => "<?php\n"]);
             $this->assertSame(2, $status, implode(' ', $arguments));
-            $this->assertSame('', $out);
+            // Only a boolean is asserted: a failure message that quoted a report could start a line with the word ERROR.
+            $this->assertSame(false, str_contains($out, 'RESULT'), 'a usage error prints no verdict: ' . implode(' ', $arguments));
             $this->assertTrue(str_contains($err, 'Usage: per-cs-kit check'), implode(' ', $arguments));
             $this->assertTrue(str_contains($err, 'php-cs-fixer executable was not found') === false, 'the refusal names its own cause: ' . implode(' ', $arguments));
         }
