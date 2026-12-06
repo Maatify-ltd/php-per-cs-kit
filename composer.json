@@ -56,7 +56,10 @@
     "test:evidence-corpus": "bash scripts/tests/test-evidence-corpus.sh",
     "test:evidence-cases": "bash scripts/tests/test-evidence-cases.sh",
     "test:evidence-self-scan": "bash scripts/tests/test-evidence-self-scan.sh",
-    "test:mutation": "php scripts/tests/mutation-switch-checker.php",
+    "test:mutation": [
+      "Composer\\Config::disableProcessTimeout",
+      "php scripts/tests/mutation-switch-checker.php"
+    ],
     "test:runner-integrity": "php scripts/tests/verify-runner-ignores-overrides.php",
     "test:composed-command": "bash scripts/tests/integration-composed-command.sh",
     "verify:own-source": "bash scripts/verify-own-php-style.sh"
