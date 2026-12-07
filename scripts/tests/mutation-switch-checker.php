@@ -165,8 +165,6 @@ $mutants = [
     ["src/StrategyB/StrategyBLane.php", "return new LaneResult(\$lane, [\$run->failure], count(\$files), 0, 0, false);", "return new LaneResult(\$lane, [\$run->failure], count(\$files), 0, 0);", "a lane whose tool failed is reported as completed"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "str_contains(\$edit->before, \"\\n\") || ", "", "a brace edit that starts from a line break is claimed"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "|| \$original->closerOf(\$brace) !== \$brace + 1", "", "a brace edit before a non-empty body is claimed"],
-    ["src/StrategyB/EmptyClassBodyBrace.php", "return !\$original->isKind(\$before, T_NEW);", "return true;", "an anonymous class is claimed as a named declaration"],
-    ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$before, T_READONLY)) {", "if (false) {", "a readonly anonymous class is claimed as a named declaration"],
     ["src/Source/SourceInventory.php", "if (self::isUnselectedPhp(\$name, \$contents)) {", "if (false) {", "an identifiable PHP file outside the selected names is not listed for the caller"],
     ["src/Source/SourceInventory.php", "(?:env[ \\t]+(?:-\\S+[ \\t]+)*)?php", "php", "a PHP interpreter named through env is not recognised"],
     ["src/Source/SourceInventory.php", "php[0-9.]*(?:[ \\t]", "php(?:[ \\t]", "a versioned PHP interpreter is not recognised"],
@@ -196,6 +194,17 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "array_slice(\$diagnostics, count(\$recordDiagnostics))", "\$diagnostics", "a finding about the review records is read as a refused traversal"],
     ["src/Cli/ComposedVerification.php", "new CheckRun(new VerificationReport(\$diagnostics, \$executed), 0, count(\$ignored), count(\$files))", "new CheckRun(new VerificationReport(\$diagnostics, \$executed), count(\$files), count(\$ignored), count(\$files))", "files captured by a run that stopped are counted as examined"],
     ["src/Cli/Application.php", "            \$run->captured,\n", "            \$run->examined,\n", "the captured count prints the examined count"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$before, \$skipped)) {", "if (false) {", "a comment, modifier or doc comment before the keyword is not skipped when a named declaration is identified"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "\$skipped = [T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "a readonly modifier hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "\$skipped = [T_READONLY, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "a final modifier hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "\$skipped = [T_READONLY, T_FINAL, T_COMMENT, T_DOC_COMMENT];", "an abstract modifier hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_DOC_COMMENT];", "a line or block comment hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];", "\$skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT];", "a documentation comment hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "return \$original->isKind(\$before, T_OPEN_TAG)\n                || ", "return false\n                || ", "a declaration directly after the opening tag is not identified as named"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\n                || \$original->isChar(\$before, ';')", "", "a declaration after a statement end is not identified as named"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\n                || \$original->isChar(\$before, '{')", "", "a declaration at the start of a block is not identified as named"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\n                || \$original->isChar(\$before, '}');", "\n                ;", "a declaration after a closed block is not identified as named"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "\$original->isChar(\$before, '{')\n                || \$original->isChar(\$before, '}');", "\$original->isChar(\$before, '{')\n                || true;", "anything before the keyword identifies a named declaration"],
 ];
 
 require $root . '/tests/bootstrap.php';

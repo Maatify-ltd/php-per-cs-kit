@@ -32,7 +32,7 @@ check() {
   fi
 }
 
-mkdir -p "$work/mixed-tpl/src" "$work/mixed-tpl-ok/src" "$work/ordinary-markup/src" "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
+mkdir -p "$work/forms/src" "$work/mixed-tpl/src" "$work/mixed-tpl-ok/src" "$work/ordinary-markup/src" "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
 printf '%s' "$GOOD" > "$work/good/src/a.php"
 printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Empty_ extends \\RuntimeException {}\n' > "$work/good/src/Empty.php"
 printf '<?php\n$a=1;\n' > "$work/bad/src/a.php"
@@ -42,6 +42,30 @@ printf 'nothing\n' > "$work/empty/src/readme.txt"
 printf '%s' "$GOOD" > "$work/suffix/src/a.php"; printf '<?php echo 1; ?>\n' > "$work/suffix/src/view.phtml"
 printf '%s' "$GOOD" > "$work/extless/src/a.php"; printf '#!/usr/bin/env php\n<?php\n\nbreak;\n' > "$work/extless/src/console"
 printf '%s' "$GOOD" > "$work/extless-ok/src/a.php"; printf '#!/usr/bin/env php\n<?php\n\ndeclare(strict_types=1);\n' > "$work/extless-ok/src/tool"
+cat > "$work/forms/src/a.php" <<'FORMS'
+<?php
+
+declare(strict_types=1);
+
+/* note */
+final class A extends \RuntimeException {}
+
+abstract class B implements \Countable, \Stringable {}
+
+interface I extends \Countable {}
+
+trait T {}
+
+enum E {}
+
+#[\Attribute]
+/* note */
+class C {}
+
+$anonymous = new /* note */ class {};
+$withParent = new class extends \Exception {};
+$readonly = new /* note */ readonly class {};
+FORMS
 printf '%s' "$GOOD" > "$work/mixed-tpl/src/a.php"; printf '<html>\n<?php break; ?>\n</html>\n' > "$work/mixed-tpl/src/page.html"
 printf '%s' "$GOOD" > "$work/mixed-tpl-ok/src/a.php"; printf '<ul><?php foreach ([1] as $i): ?><li><?= $i ?></li><?php endforeach; ?></ul>\n' > "$work/mixed-tpl-ok/src/view.html"
 printf '%s' "$GOOD" > "$work/ordinary-markup/src/a.php"; printf '<html><body>text</body></html>\n' > "$work/ordinary-markup/src/plain.html"; printf '<pre>&lt;?php break;</pre>\n' > "$work/ordinary-markup/src/escaped.html"; printf '# N\n\n```php\n<?php break;\n```\n' > "$work/ordinary-markup/src/notes.md"
@@ -58,6 +82,7 @@ check 'a tree without PHP is not a success' 3 'EMPTY_INVENTORY src' empty -- --t
 check 'a PHP-associated suffix is reported, never dropped silently' 3 'UNRESOLVED PHP_SUFFIX_NOT_SELECTED src/view.phtml' suffix -- --tool="$tool" src
 check 'a compliant file beside a malformed extensionless PHP script is not a success' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/console' extless -- --tool="$tool" src
 check 'a conforming extensionless PHP script is reported too: it was not examined' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/tool' extless-ok -- --tool="$tool" src
+check 'every named empty class-like form (with comments and attributes) and the comment-separated anonymous classes pass all eight checks' 0 'required checks executed: 8 of 8' forms -- --tool="$tool" src
 check 'a compliant file beside a maintained HTML/PHP template that does not compile is not a success' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/page.html' mixed-tpl -- --tool="$tool" src
 check 'a conforming HTML/PHP template is reported too: it was not examined' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/view.html' mixed-tpl-ok -- --tool="$tool" src
 check 'ordinary HTML, escaped examples and Markdown with a PHP example are data, not a finding' 0 'required checks executed: 8 of 8' ordinary-markup -- --tool="$tool" src

@@ -1,20 +1,20 @@
-# P4-04 evidence: empty class-like bodies and the proposed `EmptyClassBodyBrace` edit
+# P4-04 evidence: empty class-like bodies and the `EmptyClassBodyBrace` edit
 
-**Status: PROPOSED adjustment, undecided.** DEC-008 part 2 enumerates two permitted Strategy B contexts (parameter-attribute blank-line deletion, anonymous-class attribute join). `EmptyClassBodyBrace` would be a third. It is implemented and tested in this branch so that its effect can be judged, but no decision permits it; the Owner decides whether this narrow edit, or another standards-compliant solution under DEC-008, is adopted. Nothing here activates a decision.
+**Status: concept approved by the Owner; decision record `PROPOSED`.** DEC-008 part 2 enumerates two permitted Strategy B contexts (parameter-attribute blank-line deletion, anonymous-class attribute join). The Owner [approved the concept](https://github.com/Maatify-ltd/php-per-cs-kit/pull/10#issuecomment-7470988307) of a third, narrow context for `class_definition` (concept and scope only: not an acceptance of the code, not a merge permission). It is recorded as [`DEC-009`](../../../decisions/DEC-009-empty-class-body-brace-in-strategy-b.md), `PROPOSED`, which becomes `ACTIVE` (and supersedes `DEC-008`) only in the bounded change that accompanies the Owner-authorized merge. Until then `DEC-008` is the active decision and the implementation is a candidate.
 
 ## 1. The standards obligation
 
-PER Coding Style (php-fig `per-coding-style` specification text, read from its repository master on the day of this work; the exact 3.1 pin of the central standard is to be confirmed by the Lead against the manifest):
+PER Coding Style 3.1 (the pin of the central standard adopts it), quoted from the specification text:
 
-- §4.1: "The opening brace for the class MUST go on its own line, and MUST NOT be preceded or followed by a blank line." It states no empty-body exception for classes.
-- §4.4: the `{}` abbreviation on the same line applies to "a function or method" with no statements or comments, not to a class-like declaration.
-- §8 (anonymous classes) permits the brace on the `class` line; named classes do not have that permission.
+- §4: "The term 'class' refers to all classes, interfaces, traits, and enums." A class with no additional declarations SHOULD have its body abbreviated as `{}` on the same line as the previous symbol (example: `class MyException extends \RuntimeException {}`). The word is SHOULD, not MUST.
+- §4.1: the opening brace of a class MUST go on its own line and MUST NOT be preceded or followed by a blank line. This is the general rule that the SHOULD of §4 abbreviates for the empty body.
+- §4.4 (a function or method with no statements or comments) and §8 (anonymous classes may keep the brace on the `class` line) are separate provisions and are not relied on here.
 
-Read literally, an empty-bodied named class-like must have its `{` on its own line (`class A` / `{` / `}`). The unmodified `@PER-CS3x0` preset disagrees: its `single_line_empty_body` rule joins it back to `class A {}`, which §4.1 does not state. The kit's contract is "the unmodified preset, plus the proven false-positive handling", so the two layouts below cannot both satisfy the isolated `class_definition` rule and the preset. This is evidence about the tool, not a claim about which layout the standard wants beyond the quoted text.
+The unmodified `@PER-CS3x0` preset follows the §4 abbreviation: its `single_line_empty_body` rule keeps (or joins) an empty named class-like body on the declaration line. The strategy B `class_definition` lane runs that one rule alone, and that rule alone always moves the brace to its own line, so neither layout can pass both the isolated lane and the base-preset lane without the pattern. The conflict comes from isolating one rule of the preset, not from a disagreement between the preset and the standard; this evidence does not claim that the standard requires either layout for an empty body.
 
 ## 2. Summary (all outputs below were produced by the real tool 3.95.32 on PHP 8.5.13, not by the unit tests)
 
-| Layout | isolated `class_definition` | `other_rules` (preset minus the two displaced rules) | unmodified `@PER-CS3x0` | Strategy B class_definition / other_rules |
+| Layout | isolated `class_definition` | `other_rules` (preset minus the three displaced rules) | unmodified `@PER-CS3x0` | Strategy B class_definition / other_rules |
 |---|---|---|---|---|
 | `class A {}` (inline) | exit 8: rewrites to `class A` + `{}` on the next line | exit 0, no change | exit 0, no change | accepted with one counted edit (`EmptyClassBodyBrace`) / accepted |
 | `class A` / `{` / `}` (own lines) | exit 0, no change | exit 8: joins to `class A {}` (`single_line_empty_body`) | exit 8 | accepted, no edit / `STRATEGY_B_BASE_RULE_DIFFERENCE` |

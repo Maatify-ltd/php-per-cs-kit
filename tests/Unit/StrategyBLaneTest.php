@@ -393,6 +393,34 @@ final class StrategyBLaneTest extends TestCase
         }
     }
 
+    public function testANamedDeclarationIsIdentifiedByWhereItStandsWhateverCommentsAndAttributesSurroundIt(): void
+    {
+        $forms = [
+            '/* note */ class A {}',
+            '#[Marker] /* note */ class A {}',
+            '/* note */ #[Marker] final class A {}',
+            "// note\nabstract /* note */ class A {}",
+            'final readonly /* note */ class A {}',
+            '#[A] /** doc */ #[B(1)] interface I {}',
+            '/* note */ trait T {}',
+            '#[A] /* note */ enum E: int {}',
+        ];
+        foreach ($forms as $declaration) {
+            $source = "<?php\n\n" . $declaration . "\n";
+            $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [' {}', "\n{}"]]);
+            $this->assertSame([], $this->codes($result), $declaration);
+            $this->assertSame([1, 1, 1], [$result->examined, $result->changedFiles, $result->acceptedEdits], $declaration);
+        }
+        // Where a statement begins: after a statement end, a block boundary, a closing tag, inline HTML or a namespace block.
+        foreach (["declare(strict_types=1);\n\nclass A {}", "namespace N;\n\nclass A {}", "namespace N {\n    class A {}\n}", "class B {}\n\nclass A {}", "function f() {\n    return 1;\n}\n\nclass A {}", "?>\n<p>x</p>\n<?php\n\nclass A {}"] as $before) {
+            $source = "<?php\n\n" . $before . "\n";
+            $search = str_contains($before, "class B {}") ? "class B {}\n\nclass A {}" : ' {}';
+            $replace = str_contains($before, "class B {}") ? "class B {}\n\nclass A\n{}" : "\n{}";
+            $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [$search, $replace]]);
+            $this->assertSame([], $this->codes($result), $before);
+        }
+    }
+
     public function testTheEmptyBodyPatternIsExactAndClaimsNothingElse(): void
     {
         $unclaimed = ['V:STRATEGY_B_UNCLASSIFIED_EDIT'];
@@ -401,6 +429,11 @@ final class StrategyBLaneTest extends TestCase
         $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new #[A] class {};\n", ' {}', "\n{}"));
         $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new readonly class {};\n", ' {}', "\n{}"));
         $this->assertSame($unclaimed, $this->braceCodes("<?php\n\n\$o = new class extends \\Exception {};\n", ' {}', "\n{}"));
+        // Comments between `new`, the attributes, `readonly` and `class` do not turn an anonymous class into a named declaration.
+        foreach (['new /* note */ class {}', 'new /** note */ class {}', 'new // note' . "\n" . ' class {}', 'new #[A] /* note */ class {}', 'new /* note */ #[A] class {}', 'new #[A] /** doc */ #[B] class {}', 'new /* note */ readonly class {}', 'new readonly /* note */ class {}', 'new #[A] readonly /* note */ class {}', 'new /* note */ class extends \\Exception {}', 'new #[A(1)] /* note */ class implements \\Countable {}'] as $anonymous) {
+            $source = "<?php\n\n\$o = " . $anonymous . ";\n";
+            $this->assertSame($unclaimed, $this->braceCodes($source, ' {}', "\n{}"), $anonymous);
+        }
         // A body that holds a member or a comment is not empty.
         $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A { public int \$x = 1; }\n", ' {', "\n{"));
         $this->assertSame($unclaimed, $this->braceCodes("<?php\n\nclass A { /* c */ }\n", ' {', "\n{"));
