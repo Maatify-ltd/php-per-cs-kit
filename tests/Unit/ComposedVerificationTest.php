@@ -209,6 +209,21 @@ final class ComposedVerificationTest extends TestCase
         $this->assertSame(2, $mixed->report->exitCode());
     }
 
+    public function testAMaintainedMixedTemplateIsNeverASilentSuccessButOrdinaryMarkupIs(): void
+    {
+        // The witness of the lead's second finding: a compliant `.php` beside an HTML template with a PHP block that does not compile.
+        [$run, $before, $after] = $this->run(['src/a.php' => self::GOOD, 'src/page.html' => "<html>\n<?php break; ?>\n</html>\n"], ['src']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/page.html'], $this->codes($run));
+        $this->assertSame(3, $run->report->exitCode());
+        $this->assertSame([], $run->report->missingChecks());
+        $this->assertSame($before, $after);
+        [$conforming] = $this->run(['src/a.php' => self::GOOD, 'src/view.htm' => "<ul><?php foreach ([1] as \$i): ?><li><?= \$i ?></li><?php endforeach; ?></ul>\n"], ['src']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/view.htm'], $this->codes($conforming));
+        [$ordinary] = $this->run(['src/a.php' => self::GOOD, 'src/plain.html' => "<html><body>text</body></html>\n", 'src/notes.md' => "```php\n<?php break;\n```\n", 'src/escaped.html' => '<pre>&lt;?php break;</pre>'], ['src']);
+        $this->assertSame([], $this->codes($ordinary));
+        $this->assertSame(0, $ordinary->report->exitCode());
+    }
+
     public function testRootsThatOverlapOrRepeatAreRefusedBeforeAnythingIsExamined(): void
     {
         foreach ([['src', 'src/sub'], ['.', 'src'], ['src', '.'], ['src', 'src/'], ['./src', 'src'], ['src/sub', 'src']] as $roots) {

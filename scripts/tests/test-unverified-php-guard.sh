@@ -26,6 +26,8 @@ printf '<?php\nbreak;\n' > "$repo/docs/evidence/phase-3/specimen.php"
 printf '#!/bin/sh\nexec php x.php\n' > "$repo/run"
 printf '# Notes\n\n```php\n<?php\necho 1;\n```\n' > "$repo/docs/notes.md"
 printf '{}\n' > "$repo/data.json"
+printf '<html><body>text</body></html>\n' > "$repo/index.html"
+printf '<pre>&lt;?php</pre>\n' > "$repo/escaped.html"
 track
 status=0; guard "$repo" || status=$?
 [[ "$status" == 0 && ! -s "$work/out" ]] && ok 'verified roots, the Phase 3 specimens, scripts without PHP and prose are not findings' || { bad "a clean repository exited $status"; cat "$work/out" "$work/err" >&2; }
@@ -46,11 +48,22 @@ found_case 'tools/console' $'#!/usr/bin/env php\n<?php\n\nbreak;\n'
 found_case 'tools/bare' $'<?php\n'
 found_case 'views/page.phtml' '<?php echo 1;'
 found_case 'tools/versioned' $'#!/usr/local/bin/php8.4\n'
+found_case 'views/page.html' $'<html>\n<?php break; ?>\n</html>\n'
 new_repo symlink
 ln -s src/a.php "$repo/link.PHP"
 track
 status=0; guard "$repo" || status=$?
 [[ "$status" == 1 ]] && grep -qx 'UNVERIFIED link.PHP' "$work/out" && ok 'a tracked symbolic link with a PHP name is found, not followed' || { bad "a symlink exited $status"; cat "$work/out" "$work/err" >&2; }
+
+new_repo swapped
+mkdir -p "$repo/tools"
+printf '#!/usr/bin/env php\n<?php\nbreak;\n' > "$repo/tools/console"
+printf 'ordinary text\n' > "$repo/note.txt"
+track
+rm "$repo/tools/console"
+ln -s ../note.txt "$repo/tools/console"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'tools/console is tracked as a regular file but the working tree entry is a symbolic link' "$work/err" && ok 'an indexed regular file replaced by a symbolic link is refused, never followed' || { bad "a swapped entry exited $status"; cat "$work/out" "$work/err" >&2; }
 
 new_repo notgit
 rm -rf -- "$repo/.git"

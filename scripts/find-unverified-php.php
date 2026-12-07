@@ -73,6 +73,10 @@ foreach (explode("\0", implode("\n", $listing)) as $entry) {
         continue;
     }
     $full = $repository . '/' . $path;
+    if (is_link($full)) {
+        $problems[] = "$path is tracked as a regular file but the working tree entry is a symbolic link";
+        continue;
+    }
     $size = is_file($full) ? filesize($full) : false;
     if ($size === false || $size > SourceInventory::DEFAULT_MAX_FILE_BYTES) {
         $problems[] = "$path cannot be read within the size bound";
@@ -83,7 +87,7 @@ foreach (explode("\0", implode("\n", $listing)) as $entry) {
         $problems[] = "$path cannot be read completely";
         continue;
     }
-    if ($byName || SourceInventory::identifiesPhp($contents)) {
+    if ($byName || SourceInventory::isUnselectedPhp($path, $contents)) {
         $unverified[] = $path;
     }
 }

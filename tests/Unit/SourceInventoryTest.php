@@ -230,14 +230,35 @@ final class SourceInventoryTest extends TestCase
         file_put_contents("$root/phpunit-runner", "#!/bin/sh\n# php is used below\n");
         file_put_contents("$root/notes.md", "# Title\n\n```php\n<?php\necho 1;\n```\n");
         file_put_contents("$root/config.json", '{"php": "<?php"}');
-        file_put_contents("$root/page.html", "<html><?php echo 1; ?></html>\n");
+        file_put_contents("$root/page.html", "<html><body><p>Use &lt;?php to open a block.</p></body></html>\n");
+        file_put_contents("$root/notes.htm", "<pre>&lt;?php echo 1;</pre>\n");
+        file_put_contents("$root/script.sh", "#!/bin/sh\nprintf '<?php\\necho 1;\\n' > out.txt\n");
         file_put_contents("$root/xml", "<?xml version=\"1.0\"?>\n<a/>\n");
         file_put_contents("$root/empty", '');
         file_put_contents("$root/phpish", "#!/usr/bin/env phpsh\n");
         file_put_contents("$root/prefixed", "<?phpx\n");
         $result = SourceInventory::collect($root);
         $this->assertSame([], $result->unselectedPhp);
-        $this->assertSame(['config.json', 'empty', 'launcher', 'notes.md', 'page.html', 'phpish', 'phpunit-runner', 'prefixed', 'python', 'xml'], $result->ignored);
+        $this->assertSame(['config.json', 'empty', 'launcher', 'notes.htm', 'notes.md', 'page.html', 'phpish', 'phpunit-runner', 'prefixed', 'python', 'script.sh', 'xml'], $result->ignored);
+    }
+
+    public function testAMarkupTemplateWithARealPhpBlockIsIdentifiedAsMixedPhp(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/a.php", '<?php');
+        file_put_contents("$root/page.html", "<html>\n<?php break; ?>\n</html>\n");
+        file_put_contents("$root/UPPER.HTM", "<p><?= \$x ?></p>\n");
+        file_put_contents("$root/view.xhtml", "<div><?php echo 1;\n");
+        file_put_contents("$root/notes.md", "# Notes\n\n```php\n<?php\necho 1;\n```\n");
+        file_put_contents("$root/plain.html", "<html><body>no code</body></html>\n");
+        file_put_contents("$root/data.txt", "x <?php y\n");
+        $result = SourceInventory::collect($root);
+        $this->assertSame(['UPPER.HTM', 'page.html', 'view.xhtml'], $result->unselectedPhp);
+        $this->assertSame(['UPPER.HTM', 'data.txt', 'notes.md', 'page.html', 'plain.html', 'view.xhtml'], $result->ignored);
+        $this->assertTrue(SourceInventory::isUnselectedPhp('x.html', "<p><?php echo 1; ?></p>"));
+        $this->assertTrue(SourceInventory::isUnselectedPhp('console', "#!/usr/bin/env php\n"));
+        $this->assertTrue(!SourceInventory::isUnselectedPhp('x.md', "<p><?php echo 1; ?></p>"), 'only the markup suffixes make a real PHP block mean maintained mixed source');
+        $this->assertTrue(!SourceInventory::isUnselectedPhp('x.html', '<p>&lt;?php</p>'));
     }
 
     public function testTheNameAndContentPredicatesAreTheOnesTheInventoryUses(): void

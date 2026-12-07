@@ -17,7 +17,8 @@ use Maatify\PerCsKit\Report\Outcome;
  * not selected by name but is positively identifiable as PHP from its first bytes (a `#!` line naming a PHP
  * interpreter, or a PHP opening tag at the very start) is additionally listed in {@see InventoryResult::$unselectedPhp},
  * so the caller can never count it as data: PHP kept under another name is reported, not silently omitted. Identification
- * reads only the start of the file; prose or data that merely contains an example of PHP further in is not PHP. A PHP
+ * reads only the start of the file, plus the real PHP blocks (opening tokens of the engine's tokenizer) of markup templates named `html`,
+ * `htm` or `xhtml`; prose or data that merely contains an example of PHP further in is not PHP. A PHP
  * file with neither a selected name nor such a start is not identifiable, a stated limit. An inventory that captures no
  * PHP file and has no refusal is reported as `EMPTY_INVENTORY` (Unresolved), never as a clean pass.
  *
@@ -50,6 +51,12 @@ final class SourceInventory
      * Upper bound for directory nesting below the root.
      */
     public const int MAX_DEPTH = 64;
+
+    /**
+     * Suffixes of markup templates. A real PHP block in a file with one of these names is maintained mixed source (PHP inside
+     * markup); the same block in any other name (Markdown, JSON, a shell script that prints a tag) is a documentation example or data.
+     */
+    public const array MARKUP_SUFFIXES = ['html', 'htm', 'xhtml'];
 
     private const string SHEBANG = '/\A#![ \t]*(?:\S*\/)?(?:env[ \t]+(?:-\S+[ \t]+)*)?php[0-9.]*(?:[ \t][^\r\n]*)?(?:\r?\n|\z)/';
 
@@ -98,6 +105,34 @@ final class SourceInventory
     public static function isSelectedName(string $path): bool
     {
         return strcasecmp(substr($path, -4), '.php') === 0;
+    }
+
+    /**
+     * Tells whether a file that is not selected by name is nevertheless PHP source the lanes would not examine: it starts as
+     * PHP ({@see self::identifiesPhp()}) or it is a markup template that holds a real PHP block ({@see self::identifiesMixedPhp()}).
+     */
+    public static function isUnselectedPhp(string $name, string $contents): bool
+    {
+        return self::identifiesPhp($contents) || self::identifiesMixedPhp($name, $contents);
+    }
+
+    /**
+     * Tells whether a markup template (an `html`, `htm` or `xhtml` name, compared without regard to case) holds a real PHP block:
+     * an opening tag token of the engine's own tokenizer, so an escaped example (`&lt;?php`) is not one. The same bytes under any other name
+     * are not judged: a PHP example in prose, JSON or a script is not maintained source, and no tag counts without its name.
+     */
+    public static function identifiesMixedPhp(string $name, string $contents): bool
+    {
+        if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::MARKUP_SUFFIXES, true)) {
+            return false;
+        }
+        foreach (\PhpToken::tokenize($contents) as $token) {
+            if ($token->is([T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -181,7 +216,7 @@ final class SourceInventory
                     $files[] = new SourceFile($path, $contents);
                 } else {
                     $ignored[] = $path;
-                    if (self::identifiesPhp($contents)) {
+                    if (self::isUnselectedPhp($name, $contents)) {
                         $unselected[] = $path;
                     }
                 }

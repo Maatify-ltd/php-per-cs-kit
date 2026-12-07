@@ -180,6 +180,14 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "} elseif (isset(\$unselected[\$path])) {", "} elseif (false) {", "an identifiable PHP file outside the selected names is not reported"],
     ["src/Cli/ComposedVerification.php", "\$unselected[self::join(\$prefix, \$path)] = true;", "\$unselected[\$path] = true;", "the root prefix is lost when the unselected PHP is matched to the reported path"],
     ["src/Cli/ComposedVerification.php", "['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true)", "['PHP_SUFFIX_NOT_SELECTED'], true)", "an unselected PHP file stops the run instead of being reported beside the checks"],
+    ["src/Source/SourceInventory.php", "if (!in_array(strtolower(pathinfo(\$name, PATHINFO_EXTENSION)), self::MARKUP_SUFFIXES, true)) {", "if (false) {", "a PHP example in prose or data is taken for maintained mixed source"],
+    ["src/Source/SourceInventory.php", "strtolower(pathinfo(\$name, PATHINFO_EXTENSION)), self::MARKUP_SUFFIXES", "pathinfo(\$name, PATHINFO_EXTENSION), self::MARKUP_SUFFIXES", "an upper-case markup suffix is not recognised"],
+    ["src/Source/SourceInventory.php", "[T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])) {\n                return true;", "[T_OPEN_TAG_WITH_ECHO])) {\n                return true;", "a markup template with a long PHP opening tag is not recognised"],
+    ["src/Source/SourceInventory.php", "[T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])) {\n                return true;", "[T_OPEN_TAG])) {\n                return true;", "a markup template with only echo tags is not recognised"],
+    ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['htm', 'xhtml']", "an html template is not recognised"],
+    ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['html', 'xhtml']", "an htm template is not recognised"],
+    ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['html', 'htm']", "an xhtml template is not recognised"],
+    ["src/Source/SourceInventory.php", "return self::identifiesPhp(\$contents) || self::identifiesMixedPhp(\$name, \$contents);", "return self::identifiesMixedPhp(\$name, \$contents);", "a script that starts as PHP is no longer identified beside the templates"],
 ];
 
 require $root . '/tests/bootstrap.php';

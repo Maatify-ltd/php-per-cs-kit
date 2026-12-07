@@ -15,8 +15,8 @@ Scope of this unit (Roadmap [#1](https://github.com/Maatify-ltd/php-per-cs-kit/i
 
 ## 2. Results (local, PHP 8.5.13)
 
-- Unit suite: 245 tests, 0 skipped. Mutation controls: 155 mutants (34 P4-02, 84 P4-03, 24 P4-04, 13 F10-02), 155 killed; the first run of the new rows left one survivor (an absolute-root refusal hidden behind another usage error), the test now names its own cause and the mutant is killed.
-- The composed command over `bin src tests scripts` of this repository: 89 PHP files examined, 8 of 8 required checks executed, `RESULT ACCEPTED exit=0` (tool 3.95.32, the pinned own-source tool root, and the same result with 3.95.33). The first run of the command on this source reported three findings, none exempted: two real class-definition findings (the empty-bodied classes of the test runner, see section 3) and one trailing blank line in a new test.
+- Unit suite: 247 tests, 0 skipped. Mutation controls: 162 mutants (34 P4-02, 84 P4-03, 24 P4-04, 20 F10-02), 162 killed; the first run of the new rows left one survivor (an absolute-root refusal hidden behind another usage error), the test now names its own cause and the mutant is killed.
+- The composed command over `bin src tests scripts` of this repository: 89 PHP files examined at the first candidate (90 since the own-source guard script was added; a historical count, not the current one), 8 of 8 required checks executed, `RESULT ACCEPTED exit=0` (tool 3.95.32, the pinned own-source tool root, and the same result with 3.95.33). The first run of the command on this source reported three findings, none exempted: two real class-definition findings (the empty-bodied classes of the test runner, see section 3) and one trailing blank line in a new test.
 - Real-tool integration of the command (`scripts/tests/integration-composed-command.sh`): a conforming tree with an empty-bodied class (0), a base-preset difference (8), a source that parses but does not compile (2, `PHP_SYNTAX_INVALID`), an unparsable source (2), a mixed tree (2, with the violation and the compile failure both named), no PHP (3), a PHP-associated suffix (3), a failing tool (2, four of eight checks executed), a missing tool (2), the launcher through a link, deterministic output. Every case fingerprints the tree before and after: unchanged.
 - Route B (`scripts/tests/test-distribution-route-b.sh`, the example manifest with its repository entry replaced by a copy of the working tree): `composer update` under the fail-closed policy and `composer check-platform-reqs` pass at the lowest and at the highest resolution (no `--ignore-platform-reqs`); the lowest resolves php-cs-fixer 3.95.32, the highest resolved 3.95.33 on the day of the run; the installed command, run after the checkout copy and the installed tests, scripts and docs were deleted, accepts the scratch project with eight of eight checks and returns 8 for a violating file; the project's manifest, lock and sources are byte-identical.
 - The strategy B real-tool integration also passes on php-cs-fixer 3.95.33. That observation is evidence about the provisional range `^3.95.32`, not a requalification: the lanes' tool root stays pinned to exactly 3.95.32, and Phase 5 requalifies the range.
@@ -55,3 +55,27 @@ GREEN: the same tree gives `UNRESOLVED PHP_SOURCE_NOT_SELECTED src/console` and 
 The guard (`scripts/find-unverified-php.php`, controls in `scripts/tests/test-unverified-php-guard.sh`) uses the command's own predicates, finds `.PHP`, a PHP-associated suffix, a `#!` script, a bare opening tag and a PHP-named tracked symbolic link outside the roots, excepts only `docs/evidence/phase-3`, and exits 2 (never an empty set) for a failing `git`, a tracked file that cannot be read or a submodule. The current checkout has no such file outside the roots (exit 0).
 
 Decision boundary: identification reads only the start of a file; it never treats prose or data that contains an example of PHP as maintained PHP, introduces no parser and no waiver, and does not extend the lanes to the unselected names. A PHP file identifiable neither by its name nor by its start remains a stated limit. `EmptyClassBodyBrace` (F10-01) is untouched and still undecided.
+
+## 6. Lead re-review of F10-02: mixed templates and a swapped index entry
+
+**F10-02a, RED (head `7f870b1`, real tool 3.95.32):** a conforming `src/a.php` beside `src/page.html` (`<html>`, `<?php break; ?>`, `</html>`; `php -l` rejects it) gave `required checks executed: 8 of 8`, `RESULT ACCEPTED exit=0`. **GREEN:** the same tree gives `UNRESOLVED PHP_SOURCE_NOT_SELECTED src/page.html`, `RESULT UNRESOLVED exit=3`, with every check still executed over the selected files.
+
+Rule: a file named `.html`, `.htm` or `.xhtml` (any letter case) that holds a real PHP block, an `T_OPEN_TAG` or `T_OPEN_TAG_WITH_ECHO` token of the engine's own tokenizer, is maintained mixed source that the lanes do not examine, so it is Unresolved. The same bytes under any other name are not judged. No parser was introduced and nothing is exempted.
+
+| Control (real CLI, `scripts/tests/integration-composed-command.sh`; unit and guard controls beside it) | Result |
+|---|---|
+| compliant `.php` + HTML template with a PHP block that does not compile | exit 3, `PHP_SOURCE_NOT_SELECTED` |
+| compliant `.php` + conforming HTML template (loop with echo tags) | exit 3, reported: it was not examined |
+| ordinary HTML, an escaped example (`&lt;?php`), Markdown with a fenced PHP example | exit 0, 8 of 8, no finding |
+| the outside-root guard, same template under `views/` | `UNVERIFIED views/page.html`, exit 1; ordinary and escaped HTML are not findings |
+
+**Why a template name and not "any file with a tag":** the Markdown control is a documentation example, and a shell script that prints `<?php` (this repository has several) is data. A real opening tag is therefore necessary but not sufficient evidence of maintained source; the name decides. This is a stated limit, not a waiver: mixed PHP kept under a name outside the three markup suffixes (a `.tpl`, an extensionless file that starts with markup) is not detected.
+
+**Alternatives for an Owner decision, only if the limit is not acceptable (none is implemented, none is needed to close the established witness):**
+1. *Closed markup list (implemented).* Minimal, deterministic, no input; misses other template names.
+2. *Explicit source-scope input* (for example the caller names additional PHP-bearing suffixes or paths, which then use the same Unresolved contract): closes any named template at the cost of a new public option and a policy of who maintains the list.
+3. *Lane support for unselected names* (the lanes would examine them, so they could be Accepted): the only option that can turn a template into a passing verdict, but it needs the base tool to treat mixed files, which is an architecture change outside P4-04.
+
+**F10-02b, RED (head `7f870b1`):** a tracked, indexed regular extensionless `tools/console` containing PHP, replaced in the working tree by a symbolic link to an ordinary text file, made `scripts/find-unverified-php.php` exit 0 silently: `is_file` followed the link and the bytes read were the target's. **GREEN:** the guard refuses it, `ERROR: tools/console is tracked as a regular file but the working tree entry is a symbolic link`, exit 2. A tracked symbolic link with a PHP name is still `UNVERIFIED`, and regular ordinary files are unchanged. Nothing is enforced about a dirty tree beyond this entry check.
+
+Current counts (superseding the earlier ones in this document): 90 PHP files examined by both own-source jobs, 247 unit tests, 162 mutants. The `EmptyClassBodyBrace` proposal (F10-01) is unchanged and still undecided.
