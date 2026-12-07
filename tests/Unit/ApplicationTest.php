@@ -88,7 +88,18 @@ final class ApplicationTest extends TestCase
         [$status, $out, $err] = $this->run(['check', '--tool=tool', 'src'], ['tool' => '', 'src/a.php' => "<?php\n\ndeclare(strict_types=1);\n", 'src/readme.md' => 'x']);
         $this->assertSame(0, $status);
         $this->assertSame('', $err);
-        $this->assertSame("per-cs-kit check\nroots: src\nphp files examined: 1\nother files not examined: 1\nrequired checks executed: 8 of 8\nRESULT ACCEPTED exit=0 diagnostics=0\n", $out);
+        $this->assertSame("per-cs-kit check\nroots: src\nphp files captured: 1\nphp files examined: 1\nother files not examined: 1\nrequired checks executed: 8 of 8\nRESULT ACCEPTED exit=0 diagnostics=0\n", $out);
+    }
+
+    public function testTheSummarySeparatesWhatWasCapturedFromWhatWasExaminedAndNamesWhatRan(): void
+    {
+        [$status, $out] = $this->run(['check', '--tool=tool', 'src'], ['tool' => '', 'src/a.php' => "<?php\n\ndeclare(strict_types=1);\n", 'src/data.bin' => "x\0y"]);
+        $this->assertSame(2, $status);
+        $this->assertTrue(str_contains($out, "php files captured: 1\nphp files examined: 0\nother files not examined: 0\nrequired checks executed: 0 of 8\n"));
+        $this->assertTrue(str_contains($out, 'ERROR NUL_BYTE_REFUSED src/data.bin'));
+        [$status, $out] = $this->run(['check', '--tool=tool', 'src', 'src/sub'], ['tool' => '', 'src/a.php' => "<?php\n", 'src/sub/b.php' => "<?php\n"]);
+        $this->assertSame(2, $status);
+        $this->assertTrue(str_contains($out, "php files captured: 0\nphp files examined: 0\nother files not examined: 0\nrequired checks executed: 0 of 8\n"));
     }
 
     public function testTheExitStatusFollowsTheWorstOutcome(): void

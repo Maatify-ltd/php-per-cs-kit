@@ -16,6 +16,9 @@ use Maatify\PerCsKit\Token\TokenComparison;
  * Strategy B (DEC-008): runs one rule, or the rest of the preset, on a disposable copy of the unchanged source and
  * accounts for every change the tool made.
  *
+ * A lane is complete when the tool ran and every changed file could be judged; a violation is a completed negative judgement, while an
+ * error for a file (for example a rewrite that cannot be parsed, so no token comparison exists) leaves the lane incomplete.
+ *
  * Accounting, per file: the rewritten bytes are tokenized; the non-whitespace tokens must equal the original's (kind
  * and exact bytes); every whitespace gap that differs is one edit, and each edit must be attributed to exactly one
  * permitted pattern of the lane by its structural context. The method_argument_space lane has one permitted pattern (the parameter-attribute blank line). The class_definition lane has
@@ -67,6 +70,7 @@ final class StrategyBLane
         $diagnostics = [];
         $changed = 0;
         $accepted = 0;
+        $completed = true;
         foreach ($files as $file) {
             $rewritten = $run->files[$file->path];
             if ($rewritten === $file->contents) {
@@ -76,9 +80,13 @@ final class StrategyBLane
             [$found, $count] = $this->accountFile($lane, $parsed[$file->path], $rewritten);
             array_push($diagnostics, ...$found);
             $accepted += $count;
+            foreach ($found as $finding) {
+                // A violation is a completed negative judgement; an error means the edits of this file could not be judged.
+                $completed = $completed && $finding->outcome !== Outcome::Error;
+            }
         }
 
-        return new LaneResult($lane, $diagnostics, count($files), $changed, $accepted);
+        return new LaneResult($lane, $diagnostics, count($files), $changed, $accepted, $completed);
     }
 
     /**

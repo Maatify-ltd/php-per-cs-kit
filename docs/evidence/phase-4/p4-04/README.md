@@ -15,7 +15,7 @@ Scope of this unit (Roadmap [#1](https://github.com/Maatify-ltd/php-per-cs-kit/i
 
 ## 2. Results (local, PHP 8.5.13)
 
-- Unit suite: 247 tests, 0 skipped. Mutation controls: 163 mutants (34 P4-02, 84 P4-03, 24 P4-04, 21 F10-02), 163 killed; the first run of the new rows left one survivor (an absolute-root refusal hidden behind another usage error), the test now names its own cause and the mutant is killed.
+- Unit suite: 252 tests, 0 skipped. Mutation controls: 171 mutants (34 P4-02, 84 P4-03, 24 P4-04, 21 F10-02, 8 F10-03), 171 killed; the first run of the new rows left one survivor (an absolute-root refusal hidden behind another usage error), the test now names its own cause and the mutant is killed.
 - The composed command over `bin src tests scripts` of this repository: 89 PHP files examined at the first candidate (90 since the own-source guard script was added; a historical count, not the current one), 8 of 8 required checks executed, `RESULT ACCEPTED exit=0` (tool 3.95.32, the pinned own-source tool root, and the same result with 3.95.33). The first run of the command on this source reported three findings, none exempted: two real class-definition findings (the empty-bodied classes of the test runner, see section 3) and one trailing blank line in a new test.
 - Real-tool integration of the command (`scripts/tests/integration-composed-command.sh`): a conforming tree with an empty-bodied class (0), a base-preset difference (8), a source that parses but does not compile (2, `PHP_SYNTAX_INVALID`), an unparsable source (2), a mixed tree (2, with the violation and the compile failure both named), no PHP (3), a PHP-associated suffix (3), a failing tool (2, four of eight checks executed), a missing tool (2), the launcher through a link, deterministic output. Every case fingerprints the tree before and after: unchanged.
 - Route B (`scripts/tests/test-distribution-route-b.sh`, the example manifest with its repository entry replaced by a copy of the working tree): `composer update` under the fail-closed policy and `composer check-platform-reqs` pass at the lowest and at the highest resolution (no `--ignore-platform-reqs`); the lowest resolves php-cs-fixer 3.95.32, the highest resolved 3.95.33 on the day of the run; the installed command, run after the checkout copy and the installed tests, scripts and docs were deleted, accepts the scratch project with eight of eight checks and returns 8 for a violating file; the project's manifest, lock and sources are byte-identical.
@@ -78,4 +78,24 @@ Rule: a file named `.html`, `.htm` or `.xhtml` (any letter case) that holds a re
 
 **F10-02b, RED (head `7f870b1`):** a tracked, indexed regular extensionless `tools/console` containing PHP, replaced in the working tree by a symbolic link to an ordinary text file, made `scripts/find-unverified-php.php` exit 0 silently: `is_file` followed the link and the bytes read were the target's. **GREEN:** the guard refuses it, `ERROR: tools/console is tracked as a regular file but the working tree entry is a symbolic link`, exit 2. A tracked symbolic link with a PHP name is still `UNVERIFIED`, and regular ordinary files are unchanged. Nothing is enforced about a dirty tree beyond this entry check.
 
-Current counts (superseding the earlier ones in this document): 90 PHP files examined by both own-source jobs, 247 unit tests, 163 mutants. The `EmptyClassBodyBrace` proposal (F10-01) is unchanged and still undecided.
+Current counts (superseding the earlier ones in this document): 90 PHP files examined by both own-source jobs, 252 unit tests, 171 mutants. The `EmptyClassBodyBrace` proposal (F10-01) is unchanged and still undecided.
+
+## 7. Lead finding F10-03: what the report counts as executed
+
+Finding: the report marked checks as executed that had not completed. (1) `ROOT_OVERLAP` returned `source-inventory` as executed before any root was traversed, and an inventory refusal also counted it. (2) A lane whose rewrite could not be parsed (`STRATEGY_B_REWRITE_UNPARSABLE`) was returned with `completed = true`, so the lane and `token-comparison` were counted although no token comparison existed for that file. (3) The summary printed the number of captured files as "examined" even when the run stopped before any examination.
+
+RED (head `bbeb091`, the existing fake-runner framework): five new tests failed, among them an unparsable rewrite in each of the three lanes (the lane and `token-comparison` were not missing), the refused traversal and the overlap (`source-inventory` was executed), and the examined count of a stopped run.
+
+GREEN, with the verdict unchanged where it was already right:
+
+| Case | Verdict | Missing checks |
+|---|---|---|
+| overlapping roots | Error `ROOT_OVERLAP`, exit 2 | all eight; captured 0, examined 0 |
+| a refused entry (`NUL_BYTE_REFUSED`) beside a PHP file | Error, exit 2 | all eight; captured 1, examined 0 |
+| a root without PHP (completed empty traversal) | Unresolved `EMPTY_INVENTORY`, exit 3 | the seven that depend on files; `source-inventory` is executed |
+| unparsable rewrite in one lane | Error `STRATEGY_B_REWRITE_UNPARSABLE`, exit 2 | that lane and `token-comparison`; every other completed check retained |
+| token difference in a lane | Violation `STRATEGY_B_TOKEN_DIFFERENCE`, exit 8 | none: a valid negative judgement is a completed check |
+| unparsable rewrite in one lane and a token difference in another | Error outranks, exit 2 | the first lane and `token-comparison` only; both findings reported |
+| a finding about the review records | Error `RECORD_MALFORMED`, exit 2 | none: it is not a refused traversal |
+
+Rule: a lane is complete when the tool ran and every changed file could be judged; any Error for a file (not a Violation) leaves it incomplete. `STRATEGY_B_UNACCOUNTED_CHANGE` and `STRATEGY_B_STRUCTURE_UNREADABLE` follow the same rule, but no source reached either in the probes (a trailing-newline change, a byte order mark, CRLF and an HTML tail all end in an unclassified edit or a token difference), so only the unparsable rewrite has a witness. The summary now has `php files captured` and `php files examined`; the canonical check list and the exit codes are unchanged, and the real-tool integrations pass unchanged. Documentation: the command reference says what "executed" means per check.

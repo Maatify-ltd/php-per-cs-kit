@@ -63,7 +63,8 @@ final class ComposedVerification
         }
         $overlap = self::overlap($prefixes);
         if ($overlap !== null) {
-            return new CheckRun(new VerificationReport([$overlap], [RequiredChecks::SOURCE_INVENTORY]), 0, 0);
+            // Nothing was traversed: no check ran, so none is counted as executed.
+            return new CheckRun(new VerificationReport([$overlap], []), 0, 0);
         }
 
         $files = [];
@@ -87,7 +88,8 @@ final class ComposedVerification
         }
         usort($files, static fn(SourceFile $left, SourceFile $right): int => strcmp($left->path, $right->path));
         sort($ignored, SORT_STRING);
-        $executed = [RequiredChecks::SOURCE_INVENTORY];
+        // The inventory is executed when every root was traversed to the end; an empty traversal is a completed one, a refused entry is not.
+        $executed = $this->traversalCompleted($diagnostics, $recordDiagnostics) ? [RequiredChecks::SOURCE_INVENTORY] : [];
         foreach ($ignored as $path) {
             if (in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::PHP_ASSOCIATED_SUFFIXES, true)) {
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SUFFIX_NOT_SELECTED', $path, 0, 'The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.');
@@ -100,7 +102,7 @@ final class ComposedVerification
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'EMPTY_INVENTORY', '', 0, 'The roots contain no PHP source file, so nothing was examined.');
             }
 
-            return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored));
+            return new CheckRun(new VerificationReport($diagnostics, $executed), 0, count($ignored), count($files));
         }
 
         $syntax = $this->syntax->validate($files);
@@ -123,7 +125,7 @@ final class ComposedVerification
             }
         }
         if ($unparsable) {
-            return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored));
+            return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored), count($files));
         }
 
         array_push($diagnostics, ...SwitchChecker::verify($parsed, $ledger));
@@ -154,7 +156,7 @@ final class ComposedVerification
             $executed[] = RequiredChecks::TOKEN_COMPARISON;
         }
 
-        return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored));
+        return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored), count($files));
     }
 
     /**
@@ -164,6 +166,24 @@ final class ComposedVerification
     {
         foreach ($results as $result) {
             if (!$result->completed) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Tells whether every root was traversed to the end: no Error was raised by the traversal (a refused entry or root). The findings
+     * of the review records are not the traversal's and the Unresolved findings (an empty root, an unselected PHP file) do not stop it.
+     *
+     * @param list<Diagnostic> $diagnostics Everything collected so far, record findings included.
+     * @param list<Diagnostic> $recordDiagnostics The findings about the review records.
+     */
+    private function traversalCompleted(array $diagnostics, array $recordDiagnostics): bool
+    {
+        foreach (array_slice($diagnostics, count($recordDiagnostics)) as $diagnostic) {
+            if ($diagnostic->outcome === Outcome::Error) {
                 return false;
             }
         }

@@ -252,6 +252,70 @@ final class ComposedVerificationTest extends TestCase
         }
     }
 
+    public function testAnUnparsableRewriteIsAnErrorThatLeavesItsLaneAndTheTokenComparisonMissing(): void
+    {
+        $expected = [FixerLane::ClassDefinition->value => RequiredChecks::CLASS_DEFINITION_LANE, FixerLane::MethodArgumentSpace->value => RequiredChecks::METHOD_ARGUMENT_SPACE_LANE, FixerLane::OtherRules->value => RequiredChecks::BASE_PRESET_LANE];
+        foreach ($expected as $broken => $check) {
+            $tool = static function (FixerLane $lane, array $files) use ($broken): FixerRunResult {
+                return self::answer($files, $lane->value === $broken ? static fn(string $contents): string => $contents . "\$x = ;\n" : null);
+            };
+            [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], $tool);
+            $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:STRATEGY_B_REWRITE_UNPARSABLE@src/a.php'], $this->codes($run), $broken);
+            $this->assertSame([RequiredChecks::TOKEN_COMPARISON, $check], $run->report->missingChecks(), $broken);
+            $this->assertSame(2, $run->report->exitCode(), $broken);
+        }
+    }
+
+    public function testAValidNegativeJudgementIsACompletedCheckAndOtherCompletedChecksAreRetained(): void
+    {
+        $changing = static fn(string $contents): string => str_replace('$value = 1', '$value = 2', $contents);
+        $tool = static fn(FixerLane $lane, array $files): FixerRunResult => self::answer($files, $lane === FixerLane::ClassDefinition ? $changing : null);
+        [$violation] = $this->run(['src/a.php' => self::GOOD], ['src'], $tool);
+        $this->assertSame(['V:STRATEGY_B_TOKEN_DIFFERENCE@src/a.php'], $this->codes($violation));
+        $this->assertSame([], $violation->report->missingChecks(), 'a token difference is a completed negative judgement, not a missing check');
+        $this->assertSame(8, $violation->report->exitCode());
+        // An unparsable rewrite in one lane and a token difference in another: the error outranks, only what did not complete is missing.
+        $both = static function (FixerLane $lane, array $files) use ($changing): FixerRunResult {
+            return match ($lane) {
+                FixerLane::ClassDefinition => self::answer($files, static fn(string $contents): string => $contents . "\$x = ;\n"),
+                FixerLane::OtherRules => self::answer($files, $changing),
+                default => self::answer($files),
+            };
+        };
+        [$mixed] = $this->run(['src/a.php' => self::GOOD], ['src'], $both);
+        $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:STRATEGY_B_REWRITE_UNPARSABLE@src/a.php', 'V:STRATEGY_B_TOKEN_DIFFERENCE@src/a.php'], $this->codes($mixed));
+        $this->assertSame([RequiredChecks::TOKEN_COMPARISON, RequiredChecks::CLASS_DEFINITION_LANE], $mixed->report->missingChecks());
+        $this->assertSame(2, $mixed->report->exitCode());
+    }
+
+    public function testTheReportNamesWhatRanAndTheCountsSeparateCapturedFromExamined(): void
+    {
+        // Overlapping roots: nothing was traversed, so nothing ran, nothing was captured and nothing was examined.
+        [$overlap] = $this->run(['src/a.php' => self::GOOD, 'src/sub/b.php' => self::GOOD], ['src', 'src/sub']);
+        $this->assertSame(RequiredChecks::all(), $overlap->report->missingChecks());
+        $this->assertSame([0, 0, 0], [$overlap->captured, $overlap->examined, $overlap->ignored]);
+        // A refused entry: the traversal did not complete, so even the inventory is not executed; the captured file was never examined.
+        [$refused] = $this->run(['src/a.php' => self::GOOD, 'src/data.bin' => "x\0y"], ['src']);
+        $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:NUL_BYTE_REFUSED@src/data.bin'], $this->codes($refused));
+        $this->assertSame(RequiredChecks::all(), $refused->report->missingChecks());
+        $this->assertSame(2, $refused->report->exitCode());
+        $this->assertSame([1, 0, 0], [$refused->captured, $refused->examined, $refused->ignored]);
+        // A traversal that completed and found nothing is a completed inventory: only what depends on files is missing.
+        [$empty] = $this->run(['src/notes.txt' => 'x'], ['src']);
+        $this->assertTrue(!in_array(RequiredChecks::SOURCE_INVENTORY, $empty->report->missingChecks(), true));
+        $this->assertSame(7, count($empty->report->missingChecks()));
+        $this->assertSame([0, 0, 1], [$empty->captured, $empty->examined, $empty->ignored]);
+        // One root without PHP beside a root with PHP: the files were captured but the run stops before examining them.
+        [$stopped] = $this->run(['full/a.php' => self::GOOD, 'empty/x.txt' => 'y'], ['full', 'empty']);
+        $this->assertSame([1, 0], [$stopped->captured, $stopped->examined]);
+        // An unparsable source: the syntax validation and the parse ran over every captured file.
+        [$parse] = $this->run(['src/a.php' => self::GOOD, 'src/b.php' => "<?php\n\$x = ;\n"], ['src']);
+        $this->assertSame([2, 2], [$parse->captured, $parse->examined]);
+        // A complete run examines what it captured.
+        [$complete] = $this->run(['src/a.php' => self::GOOD, 'src/b.php' => self::GOOD], ['src']);
+        $this->assertSame([2, 2], [$complete->captured, $complete->examined]);
+    }
+
     public function testAValidationThatCouldNotJudgeIsNotCountedAsExecuted(): void
     {
         [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], null, [], new PhpSyntaxValidator('/nonexistent/per-cs-kit-php'));
@@ -272,6 +336,7 @@ final class ComposedVerificationTest extends TestCase
         [, $diagnostics] = RecordLedger::parse("not a record\n");
         [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], null, $diagnostics);
         $this->assertSame(['E:RECORD_MALFORMED@'], $this->codes($run));
+        $this->assertSame([], $run->report->missingChecks(), 'a finding about the records is not a refused traversal');
         $this->assertSame(2, $run->report->exitCode());
     }
 

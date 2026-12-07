@@ -216,6 +216,34 @@ final class StrategyBLaneTest extends TestCase
         }
     }
 
+    public function testOnlyAFindingThatPreventsTheJudgementMakesALaneIncomplete(): void
+    {
+        // An unparsable rewrite cannot establish a token comparison: the lane did not complete.
+        $broken = $this->lane(FixerLane::ClassDefinition, ['a.php' => self::ANON], ['a.php' => [self::ANON, "<?php\n\$o = new #[Marker(  class {};\n"]]);
+        $this->assertSame(['E:STRATEGY_B_REWRITE_UNPARSABLE'], $this->codes($broken));
+        $this->assertTrue(!$broken->completed);
+        // A valid negative judgement is a completed one.
+        $unclassified = $this->lane(FixerLane::ClassDefinition, ['a.php' => self::PARAMS], ['a.php' => [self::PARAMS, self::PARAMS_FIXED]]);
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->codes($unclassified));
+        $this->assertTrue($unclassified->completed);
+        $fuse = "<?php\n\$x = 1 .\n 2;\n";
+        $tokens = $this->lane(FixerLane::ClassDefinition, ['a.php' => $fuse], ['a.php' => [$fuse, "<?php\n\$x = 1.2;\n"]]);
+        $this->assertSame(['V:STRATEGY_B_TOKEN_DIFFERENCE'], $this->codes($tokens));
+        $this->assertTrue($tokens->completed);
+        $base = $this->lane(FixerLane::OtherRules, ['a.php' => self::ANON], ['a.php' => [self::ANON, self::ANON_JOINED]]);
+        $this->assertSame(['V:STRATEGY_B_BASE_RULE_DIFFERENCE'], $this->codes($base));
+        $this->assertTrue($base->completed);
+        // One unparsable file among accepted ones leaves the whole lane incomplete, and its violations stay reported.
+        $mixed = $this->lane(
+            FixerLane::ClassDefinition,
+            ['a.php' => self::ANON, 'b.php' => self::PARAMS, 'c.php' => self::ANON],
+            ['a.php' => [self::ANON, self::ANON_JOINED], 'b.php' => [self::PARAMS, self::PARAMS_FIXED], 'c.php' => [self::ANON, "<?php\n\$o = new #[Marker(  class {};\n"]],
+        );
+        $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT', 'E:STRATEGY_B_REWRITE_UNPARSABLE'], $this->codes($mixed));
+        $this->assertTrue(!$mixed->completed);
+        $this->assertSame(Outcome::Error, $mixed->outcome());
+    }
+
     public function testAnUnparsableOriginalStopsTheLaneBeforeAnyRun(): void
     {
         $runner = FakeFixerRunner::rewriting([]);

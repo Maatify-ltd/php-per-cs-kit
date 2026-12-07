@@ -188,6 +188,14 @@ $mutants = [
     ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['html', 'xhtml']", "an htm template is not recognised"],
     ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['html', 'htm']", "an xhtml template is not recognised"],
     ["src/Source/SourceInventory.php", "return self::identifiesPhp(\$contents) || self::identifiesMixedPhp(\$name, \$contents);", "return self::identifiesMixedPhp(\$name, \$contents);", "a script that starts as PHP is no longer identified beside the templates"],
+    ["src/StrategyB/StrategyBLane.php", "\$completed = \$completed && \$finding->outcome !== Outcome::Error;", "\$completed = \$completed && true;", "an unparsable rewrite leaves its lane counted as complete"],
+    ["src/StrategyB/StrategyBLane.php", "        \$completed = true;\n        foreach (\$files as \$file) {", "        \$completed = false;\n        foreach (\$files as \$file) {", "a lane over files the tool did not change is never complete"],
+    ["src/Cli/ComposedVerification.php", "new VerificationReport([\$overlap], [])", "new VerificationReport([\$overlap], [RequiredChecks::SOURCE_INVENTORY])", "overlapping roots count the inventory as executed before any traversal"],
+    ["src/Cli/ComposedVerification.php", "\$this->traversalCompleted(\$diagnostics, \$recordDiagnostics) ? [RequiredChecks::SOURCE_INVENTORY] : []", "[RequiredChecks::SOURCE_INVENTORY]", "a refused entry still counts the inventory as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$diagnostic->outcome === Outcome::Error) {\n                return false;", "if (\$diagnostic->outcome !== Outcome::Error) {\n                return false;", "an empty traversal is taken for an incomplete one"],
+    ["src/Cli/ComposedVerification.php", "array_slice(\$diagnostics, count(\$recordDiagnostics))", "\$diagnostics", "a finding about the review records is read as a refused traversal"],
+    ["src/Cli/ComposedVerification.php", "new CheckRun(new VerificationReport(\$diagnostics, \$executed), 0, count(\$ignored), count(\$files))", "new CheckRun(new VerificationReport(\$diagnostics, \$executed), count(\$files), count(\$ignored), count(\$files))", "files captured by a run that stopped are counted as examined"],
+    ["src/Cli/Application.php", "            \$run->captured,\n", "            \$run->examined,\n", "the captured count prints the examined count"],
 ];
 
 require $root . '/tests/bootstrap.php';

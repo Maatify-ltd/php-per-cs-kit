@@ -35,13 +35,20 @@ The roots are captured once (exact bytes, bytewise path order). Every required c
 
 If the inventory fails or finds nothing, nothing further runs. If a source cannot be parsed, the passes that need tokens are not executed. A lane whose tool failed is not executed. In each case the verdict says so (`INCOMPLETE_VERIFICATION`) and is never better than Unresolved.
 
+What "executed" means, per check:
+
+- `source-inventory` is executed when every root was traversed to the end. A traversal that found nothing (an empty root) is a completed traversal; a refused root or entry (a symbolic link, an unreadable file, a NUL byte, a root that does not exist) is not, and overlapping roots are refused before anything is traversed, so in those cases no check is counted as executed.
+- A lane is executed when the tool ran and every changed file could be judged. A violation (a token difference, an unclassified edit, a base-preset difference) is a completed negative judgement and the lane stays executed. An Error for a file, such as a rewrite that cannot be parsed (so no token comparison exists for it), leaves its lane not executed; `token-comparison` is executed only when all three lanes are. The checks that did complete independently stay executed and every finding stays reported.
+- `php files captured` counts the PHP files the inventory read; `php files examined` counts those that the examination checks actually ran over. They are equal for a run that got past the inventory and differ (examined 0) when the run stopped before any examination.
+
 ## Output and exit status
 
-The output is deterministic (no time, no temporary path): four summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line.
+The output is deterministic (no time, no temporary path): five summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line.
 
 ```text
 per-cs-kit check
 roots: src
+php files captured: 1
 php files examined: 1
 other files not examined: 0
 required checks executed: 8 of 8

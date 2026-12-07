@@ -111,8 +111,9 @@ final class Application
         $run = (new ComposedVerification(($this->runnerFor)($tool), $this->syntax))->run($roots, $ledger, $recordDiagnostics);
         $report = $run->report;
         ($this->out)(sprintf(
-            "per-cs-kit check\nroots: %s\nphp files examined: %d\nother files not examined: %d\nrequired checks executed: %d of %d\n%s",
+            "per-cs-kit check\nroots: %s\nphp files captured: %d\nphp files examined: %d\nother files not examined: %d\nrequired checks executed: %d of %d\n%s",
             implode(' ', $roots),
+            $run->captured,
             $run->examined,
             $run->ignored,
             count(RequiredChecks::all()) - count($report->missingChecks()),
