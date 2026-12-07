@@ -202,6 +202,13 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "if (SourceInventory::refusesRoot(\$root)) {", "if (false) {", "a root the inventory refuses is normalised and traversed instead"],
     ["src/Source/SourceInventory.php", "return self::normalizeRoot(\$root) === null;", "return false;", "the root policy never refuses a root in the form given"],
     ["src/Cli/ComposedVerification.php", "Outcome::Error, 'ROOT_PATH_REFUSED'", "Outcome::Unresolved, 'ROOT_PATH_REFUSED'", "a refused root is only unresolved"],
+    ["src/StrategyB/ProcessFixerRunner.php", "'<workspace>', \$text) ?? '';", "'', \$text) ?? '';", "the random workspace path stays in the tool's context"],
+    ["src/StrategyB/ProcessFixerRunner.php", "\$text = preg_replace('/\\s+/', ' ', \$text) ?? '';", "\$text = \$text ?? '';", "line breaks of the tool's context reach the one-line finding"],
+    ["src/StrategyB/ProcessFixerRunner.php", "'/[\\x00-\\x1F\\x7F]/'", "'/[\\x7F]/'", "control characters of the tool's context reach the finding"],
+    ["src/StrategyB/ProcessFixerRunner.php", "substr(\$text, 0, 400)", "substr(\$text, 0, 399)", "the context is cut at another length"],
+    ["src/StrategyB/ProcessFixerRunner.php", "if (preg_match('//u', \$bounded) !== 1) {", "if (false) {", "invalid UTF-8 reaches the finding"],
+    ["src/StrategyB/ProcessFixerRunner.php", "self::context(\$error->getMessage())", "\$error->getMessage()", "the read-back failure carries the raw exception text"],
+    ["src/StrategyB/ProcessFixerRunner.php", "self::context((string) @file_get_contents(\$err))", "trim((string) @file_get_contents(\$err))", "the tool's raw standard error is the context"],
 ];
 
 require $root . '/tests/bootstrap.php';

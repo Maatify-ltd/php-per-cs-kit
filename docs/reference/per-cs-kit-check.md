@@ -43,7 +43,7 @@ What "executed" means, per check:
 
 ## Output and exit status
 
-The output is deterministic (no time, no temporary path): five summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line.
+The output is deterministic (no time, no temporary path): five summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line. When the base tool fails, what it printed reaches its finding with the random workspace path replaced by `<workspace>`, whitespace and line breaks collapsed to single spaces, control characters dropped, bytes that are not valid UTF-8 shown as `?` and at most 400 bytes kept (the tool's own wording is kept as it is, so that text is as stable as the tool's output; the exit status and its meaning are always stable).
 
 ```text
 per-cs-kit check

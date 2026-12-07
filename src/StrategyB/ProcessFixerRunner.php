@@ -198,9 +198,9 @@ final class ProcessFixerRunner implements FixerRunner
         }
         proc_close($process);
         if ($exit !== 0) {
-            $detail = trim((string) @file_get_contents($err));
+            $detail = self::context((string) @file_get_contents($err));
 
-            return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).%s', $name, $exit, self::describeStatus($exit), $detail === '' ? '' : ' ' . substr($detail, 0, 400)));
+            return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).%s', $name, $exit, self::describeStatus($exit), $detail === '' ? '' : ' ' . $detail));
         }
 
         return (string) file_get_contents($out);
@@ -216,7 +216,7 @@ final class ProcessFixerRunner implements FixerRunner
         try {
             return $this->collect($copy, $paths);
         } catch (\Throwable $error) {
-            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read: ' . $error->getMessage()));
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read: ' . self::context($error->getMessage())));
         }
     }
 
@@ -258,6 +258,25 @@ final class ProcessFixerRunner implements FixerRunner
         }
 
         return FixerRunResult::completed($found);
+    }
+
+    /**
+     * Returns what a tool or an exception said, fit for a one-line, deterministic finding: the random workspace path (in any
+     * spelling that ends in the workspace name) becomes `<workspace>`, every run of whitespace, line breaks included,
+     * becomes one space, control characters are dropped, bytes that are not valid UTF-8 become `?`, and at most 400 bytes
+     * remain. The wording of the tool itself is kept as is, so the text is as stable as the tool's output.
+     */
+    private static function context(string $text): string
+    {
+        $text = preg_replace('#[^\s\'"()<>]*per-cs-kit-lane-[0-9a-f]{16}#', '<workspace>', $text) ?? '';
+        $text = preg_replace('/\s+/', ' ', $text) ?? '';
+        $text = trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $text));
+        $bounded = substr($text, 0, 400);
+        if (preg_match('//u', $bounded) !== 1) {
+            $bounded = preg_replace('/[^\x20-\x7E]/', '?', $bounded) ?? '';
+        }
+
+        return $bounded;
     }
 
     private static function describeStatus(int $exit): string
