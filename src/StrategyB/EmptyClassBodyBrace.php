@@ -12,11 +12,13 @@ namespace Maatify\PerCsKit\StrategyB;
  *
  * The permitted edit is one gap: the whitespace before the `{` of a named class, interface, trait or enum whose body is
  * exactly `{` and `}` with nothing between them but whitespace (a comment is a token, so a body with a comment is not
- * empty). The original gap holds no line break; the rewrite holds one line break followed by spaces only. A declaration is named only where it is positively identified
- * (a statement or block boundary precedes it after modifiers, comments and attributes are skipped); an anonymous class, with any
- * comment, attribute or `readonly` after `new`, is never claimed; a gap elsewhere in the header, or in a non-empty body, stays unclaimed.
+ * empty). The original gap holds no line break; the rewrite holds one line break followed by spaces only. A declaration
+ * is named when its keyword is directly followed (comments aside) by the name token, whatever stands before the keyword;
+ * a keyword with no name after it, an anonymous class with any comment, attribute or `readonly` after `new` included, is
+ * never claimed; a gap elsewhere in the header, or in a non-empty body, stays unclaimed.
  * The pattern accepts the edit as superseded; that the preset keeps the empty body on the declaration line is established
- * by the base-preset lane of the same composed run, not by this pattern. Concept approved by the Owner; recorded as the PROPOSED DEC-009.
+ * by the base-preset lane of the same composed run, not by this pattern. Concept approved by the Owner; recorded as the
+ * PROPOSED DEC-009.
  */
 final class EmptyClassBodyBrace implements EditPattern
 {
@@ -71,34 +73,21 @@ final class EmptyClassBodyBrace implements EditPattern
     }
 
     /**
-     * A declaration is named only when it is positively identified by where it stands: walking back from its keyword over the
-     * modifiers (`final`, `abstract`, `readonly`), comments and attribute groups, the token before is where a statement begins
-     * (the PHP opening tag, a statement end `;`, or a block boundary `{` or `}`). Anything else,
-     * in particular `new` (however many comments, attributes or `readonly` stand between it and `class`), is an anonymous
-     * class or not a declaration at all, and is never claimed.
+     * A declaration is named only when the keyword is directly followed (comments aside) by its name, a `T_STRING`: the
+     * identity is proved by the name token itself and not by what stands before the keyword, so a declaration in any
+     * statement position (after a label, a `case`, an alternative-syntax `:` or a block) is recognised alike. What has no
+     * name token after the keyword is never claimed: an anonymous class (`new class`, whatever comments, attributes or
+     * `readonly` stand around it, followed by `{`, `(`, `extends` or `implements`) and the `::class` constant (followed by
+     * no name).
      */
     private function isNamedDeclaration(SourceStructure $original, int $keyword): bool
     {
-        $skipped = [T_READONLY, T_FINAL, T_ABSTRACT, T_COMMENT, T_DOC_COMMENT];
-        $before = $keyword - 1;
-        while ($before >= 0) {
-            if ($original->isKind($before, $skipped)) {
-                $before--;
-                continue;
-            }
-            if ($original->isChar($before, ']')) {
-                $opener = $original->openerOf($before);
-                if ($opener === null || !$original->isKind($opener, T_ATTRIBUTE)) {
-                    return false;
-                }
-                $before = $opener - 1;
+        for ($after = $keyword + 1; $after < $original->count(); $after++) {
+            if ($original->isKind($after, [T_COMMENT, T_DOC_COMMENT])) {
                 continue;
             }
 
-            return $original->isKind($before, T_OPEN_TAG)
-                || $original->isChar($before, ';')
-                || $original->isChar($before, '{')
-                || $original->isChar($before, '}');
+            return $original->isKind($after, T_STRING);
         }
 
         return false;

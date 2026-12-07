@@ -421,6 +421,31 @@ final class StrategyBLaneTest extends TestCase
         }
     }
 
+    public function testANamedDeclarationIsProvedByItsNameTokenInEveryStatementPosition(): void
+    {
+        $positions = [
+            "if (true):\n    class A {}\nendif;",
+            "switch (1) {\n    case 1:\n        class A {}\n        break;\n}",
+            "start:\nclass A {}",
+            "if (true) {\n} else {\n    class A {}\n}",
+            'class /* note */ A {}',
+            'class // note' . "\n" . 'A {}',
+            'interface /** doc */ I {}',
+            'enum /* note */ E: int {}',
+        ];
+        foreach ($positions as $declaration) {
+            $source = "<?php\n\n" . $declaration . "\n";
+            $result = $this->lane(FixerLane::ClassDefinition, ['a.php' => $source], ['a.php' => [' {}', "\n{}"]]);
+            $this->assertSame([], $this->codes($result), $declaration);
+            $this->assertSame([1, 1, 1], [$result->examined, $result->changedFiles, $result->acceptedEdits], $declaration);
+        }
+        // No name token after the keyword: an anonymous class is never claimed, comment after `class` included.
+        foreach (['new class /* note */ {}', 'new /* a */ class /* b */ extends \\Exception {}', 'new #[A] class /* b */ implements \\Countable {}'] as $anonymous) {
+            $source = "<?php\n\n\$o = " . $anonymous . ";\n";
+            $this->assertSame(['V:STRATEGY_B_UNCLASSIFIED_EDIT'], $this->braceCodes($source, ' {}', "\n{}"), $anonymous);
+        }
+    }
+
     public function testTheEmptyBodyPatternIsExactAndClaimsNothingElse(): void
     {
         $unclaimed = ['V:STRATEGY_B_UNCLASSIFIED_EDIT'];

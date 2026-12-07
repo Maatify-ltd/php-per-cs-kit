@@ -32,7 +32,7 @@ check() {
   fi
 }
 
-mkdir -p "$work/forms/src" "$work/mixed-tpl/src" "$work/mixed-tpl-ok/src" "$work/ordinary-markup/src" "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
+mkdir -p "$work/forms/src" "$work/positions/src" "$work/mixed-tpl/src" "$work/mixed-tpl-ok/src" "$work/ordinary-markup/src" "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
 printf '%s' "$GOOD" > "$work/good/src/a.php"
 printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Empty_ extends \\RuntimeException {}\n' > "$work/good/src/Empty.php"
 printf '<?php\n$a=1;\n' > "$work/bad/src/a.php"
@@ -66,6 +66,26 @@ $anonymous = new /* note */ class {};
 $withParent = new class extends \Exception {};
 $readonly = new /* note */ readonly class {};
 FORMS
+cat > "$work/positions/src/a.php" <<'POSITIONS'
+<?php
+
+declare(strict_types=1);
+
+if (true):
+    class A {}
+endif;
+
+switch (1) {
+    case 1:
+        class B {}
+        break;
+}
+
+start:
+class C {}
+
+class /* note */ D {}
+POSITIONS
 printf '%s' "$GOOD" > "$work/mixed-tpl/src/a.php"; printf '<html>\n<?php break; ?>\n</html>\n' > "$work/mixed-tpl/src/page.html"
 printf '%s' "$GOOD" > "$work/mixed-tpl-ok/src/a.php"; printf '<ul><?php foreach ([1] as $i): ?><li><?= $i ?></li><?php endforeach; ?></ul>\n' > "$work/mixed-tpl-ok/src/view.html"
 printf '%s' "$GOOD" > "$work/ordinary-markup/src/a.php"; printf '<html><body>text</body></html>\n' > "$work/ordinary-markup/src/plain.html"; printf '<pre>&lt;?php break;</pre>\n' > "$work/ordinary-markup/src/escaped.html"; printf '# N\n\n```php\n<?php break;\n```\n' > "$work/ordinary-markup/src/notes.md"
@@ -83,6 +103,7 @@ check 'a PHP-associated suffix is reported, never dropped silently' 3 'UNRESOLVE
 check 'a compliant file beside a malformed extensionless PHP script is not a success' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/console' extless -- --tool="$tool" src
 check 'a conforming extensionless PHP script is reported too: it was not examined' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/tool' extless-ok -- --tool="$tool" src
 check 'every named empty class-like form (with comments and attributes) and the comment-separated anonymous classes pass all eight checks' 0 'required checks executed: 8 of 8' forms -- --tool="$tool" src
+check 'a named empty class after an alternative-syntax colon, a case and a label, and with a comment before its name, passes all eight checks' 0 'required checks executed: 8 of 8' positions -- --tool="$tool" src
 check 'a compliant file beside a maintained HTML/PHP template that does not compile is not a success' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/page.html' mixed-tpl -- --tool="$tool" src
 check 'a conforming HTML/PHP template is reported too: it was not examined' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/view.html' mixed-tpl-ok -- --tool="$tool" src
 check 'ordinary HTML, escaped examples and Markdown with a PHP example are data, not a finding' 0 'required checks executed: 8 of 8' ordinary-markup -- --tool="$tool" src
