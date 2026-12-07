@@ -199,6 +199,9 @@ $mutants = [
     ["src/StrategyB/EmptyClassBodyBrace.php", "return \$original->isKind(\$after, T_STRING);", "return true;", "a keyword without a name token after it is identified as a named declaration"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "return \$original->isKind(\$after, T_STRING);", "return !\$original->isChar(\$after, '{');", "an anonymous class that extends or implements is identified as a named declaration"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "for (\$after = \$keyword + 1;", "for (\$after = \$keyword;", "the name is looked for on the keyword itself"],
+    ["src/Cli/ComposedVerification.php", "if (SourceInventory::refusesRoot(\$root)) {", "if (false) {", "a root the inventory refuses is normalised and traversed instead"],
+    ["src/Source/SourceInventory.php", "return self::normalizeRoot(\$root) === null;", "return false;", "the root policy never refuses a root in the form given"],
+    ["src/Cli/ComposedVerification.php", "Outcome::Error, 'ROOT_PATH_REFUSED'", "Outcome::Unresolved, 'ROOT_PATH_REFUSED'", "a refused root is only unresolved"],
 ];
 
 require $root . '/tests/bootstrap.php';

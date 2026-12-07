@@ -57,6 +57,18 @@ final class ComposedVerification
      */
     public function run(array $roots, RecordLedger $ledger, array $recordDiagnostics = []): CheckRun
     {
+        // The root policy of the inventory judges every root as given, before the lexical normalisation below can turn an
+        // empty argument into `.` or a wrapper-shaped one into a different local path. Nothing is traversed on a refusal.
+        $refused = [];
+        foreach ($roots as $root) {
+            if (SourceInventory::refusesRoot($root)) {
+                $refused[] = new Diagnostic(Outcome::Error, 'ROOT_PATH_REFUSED', '', 0, 'The source root ' . json_encode($root, JSON_INVALID_UTF8_SUBSTITUTE) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
+            }
+        }
+        if ($refused !== []) {
+            return new CheckRun(new VerificationReport($refused, []), 0, 0);
+        }
+
         $prefixes = [];
         foreach ($roots as $root) {
             $prefixes[] = self::normalize($root);

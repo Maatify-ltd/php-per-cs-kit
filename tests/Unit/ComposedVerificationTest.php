@@ -234,6 +234,30 @@ final class ComposedVerificationTest extends TestCase
         }
     }
 
+    public function testARootTheInventoryRefusesIsRefusedBeforeNormalisationCanChangeIt(): void
+    {
+        // An empty argument would be normalised to the current directory, and a wrapper-shaped one to a different local
+        // path that exists here: the original form is judged first, exactly as `SourceInventory` judges it.
+        $tree = ['src/a.php' => self::GOOD, 'file:/src/a.php' => self::GOOD];
+        foreach ([[''], ['file://src'], ['phar://x.phar'], ['src', ''], ['', 'src'], ["src\0"], ['src/../src']] as $roots) {
+            [$run, $before, $after] = $this->run($tree, $roots);
+            $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:ROOT_PATH_REFUSED@'], $this->codes($run), json_encode($roots));
+            $this->assertSame(2, $run->report->exitCode());
+            $this->assertSame([0, 0, 0], [$run->examined, $run->ignored, $run->captured], json_encode($roots));
+            $this->assertSame($before, $after);
+        }
+        // Every refused root is named, in the order given.
+        [$both] = $this->run($tree, ['', 'phar://x.phar']);
+        $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:ROOT_PATH_REFUSED@', 'E:ROOT_PATH_REFUSED@'], $this->codes($both));
+        // Valid forms keep their lexical normalisation and are accepted with every check executed.
+        foreach ([['.'], ['./src'], ['src/'], ['src//'], ['./src/./'], ['.//src']] as $roots) {
+            [$run] = $this->run(['src/a.php' => self::GOOD], $roots);
+            $this->assertSame([], $this->codes($run), json_encode($roots));
+            $this->assertSame([], $run->report->missingChecks(), json_encode($roots));
+            $this->assertSame(Outcome::Accepted, $run->report->outcome());
+        }
+    }
+
     public function testALaneThatCouldNotRunIsNotCountedAsExecutedAndTheVerdictIsAnError(): void
     {
         $expected = [FixerLane::ClassDefinition->value => RequiredChecks::CLASS_DEFINITION_LANE, FixerLane::MethodArgumentSpace->value => RequiredChecks::METHOD_ARGUMENT_SPACE_LANE, FixerLane::OtherRules->value => RequiredChecks::BASE_PRESET_LANE];

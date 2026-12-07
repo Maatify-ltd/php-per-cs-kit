@@ -146,6 +146,16 @@ final class SourceInventory
     }
 
     /**
+     * Tells whether the root, in the form it was given, is refused by the root policy (empty, a NUL byte, a parent segment or a
+     * stream-wrapper path). A caller that normalises roots itself must ask before normalising: the normalised form of a refused
+     * root can be a valid, different path.
+     */
+    public static function refusesRoot(string $root): bool
+    {
+        return self::normalizeRoot($root) === null;
+    }
+
+    /**
      * Normalises the root lexically without resolving any symbolic link, or returns null when the form is refused.
      */
     private static function normalizeRoot(string $root): ?string

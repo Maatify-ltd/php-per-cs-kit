@@ -13,7 +13,7 @@ per-cs-kit --help
 
 | Part | Meaning |
 |---|---|
-| `<directory>...` | One or more directories, relative to the current directory, without `..`. None may repeat or contain another (`ROOT_OVERLAP`, Error). The paths in the report are the directories as given joined with the file's path below them. |
+| `<directory>...` | One or more directories, relative to the current directory, without `..`. An empty argument, a NUL byte and a stream-wrapper form such as `file://src` are refused as `ROOT_PATH_REFUSED` (Error, nothing traversed): the form as given is judged before the lexical normalisation (`./src`, `src/`, `src//` are the same root as `src`, and `.` is the current directory), which therefore never turns a refused form into another path. None may repeat or contain another (`ROOT_OVERLAP`, Error). The paths in the report are the directories as given joined with the file's path below them. |
 | `--tool` | The php-cs-fixer executable. Default: the copy installed beside this package (`vendor/friendsofphp/php-cs-fixer/php-cs-fixer`), found by path. No environment variable chooses it and `PHP_CS_FIXER_IGNORE_ENV` is never passed to the tool. |
 | `--records` | The review records of fall-through claims (the `DEC-008` exact records, one per line). Records are evidence for one occurrence and never override a mechanical finding. |
 
