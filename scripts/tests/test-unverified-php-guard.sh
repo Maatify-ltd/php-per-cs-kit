@@ -65,6 +65,51 @@ ln -s ../note.txt "$repo/tools/console"
 status=0; guard "$repo" || status=$?
 [[ "$status" == 2 ]] && grep -q 'tools/console is tracked as a regular file but the working tree entry is a symbolic link' "$work/err" && ok 'an indexed regular file replaced by a symbolic link is refused, never followed' || { bad "a swapped entry exited $status"; cat "$work/out" "$work/err" >&2; }
 
+# F10-05: an indexed PHP source missing beneath a verified root must not make the tracked universe look complete.
+new_repo missing
+printf '<?php\n' > "$repo/src/b.php"
+printf '#!/usr/bin/env php\n<?php\n' > "$repo/src/tool"
+printf '{}\n' > "$repo/src/data.json"
+track
+rm "$repo/src/b.php"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'src/b.php is a tracked PHP source under a verified root but is missing from the working tree' "$work/err" && ok 'an indexed PHP file missing under a verified root is an error while another valid file remains' || { bad "a missing indexed PHP file under a root exited $status"; cat "$work/out" "$work/err" >&2; }
+git -C "$repo" checkout -q -- src/b.php; rm "$repo/src/tool"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'src/tool is a tracked PHP source under a verified root but is missing' "$work/err" && ok 'a missing indexed extensionless script that starts as PHP is an error too' || { bad "a missing extensionless script exited $status"; cat "$work/out" "$work/err" >&2; }
+git -C "$repo" checkout -q -- src/tool; rm "$repo/src/data.json"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 && ! -s "$work/err" ]] && ok 'a missing indexed ordinary data file under a root is not a finding' || { bad "a missing data file exited $status"; cat "$work/out" "$work/err" >&2; }
+git -C "$repo" rm -q --cached src/b.php; rm "$repo/src/b.php"
+git -C "$repo" checkout -q -- src/data.json 2>/dev/null || true
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 && ! -s "$work/err" ]] && ok 'a genuine staged deletion is no longer tracked and is not a finding' || { bad "a staged deletion exited $status"; cat "$work/out" "$work/err" >&2; }
+new_repo specimen-gone
+printf '<?php\nbreak;\n' > "$repo/docs/evidence/phase-3/specimen.php"
+track
+rm "$repo/docs/evidence/phase-3/specimen.php"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 ]] && ok 'the deliberate Phase 3 specimens stay outside the guard, present or not' || { bad "a missing specimen exited $status"; cat "$work/out" "$work/err" >&2; }
+
+# F10-05: a tracked regular file reached through a directory replaced by a symbolic link is never read.
+new_repo ancestor
+mkdir -p "$repo/tools/legacy" "$repo/safe"
+printf '#!/usr/bin/env php\n<?php\nbreak;\n' > "$repo/tools/legacy/console"
+printf 'ordinary text\n' > "$repo/safe/console"
+track
+rm -rf "$repo/tools/legacy"
+ln -s ../safe "$repo/tools/legacy"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'tools/legacy/console is reached through the symbolic link tools/legacy' "$work/err" && ok 'a tracked file behind a substituted ancestor directory is refused before it is read' || { bad "a substituted ancestor exited $status"; cat "$work/out" "$work/err" >&2; }
+new_repo ancestor-root
+mkdir -p "$repo/src/sub" "$repo/elsewhere"
+printf '<?php\n' > "$repo/src/sub/c.php"
+track
+rm -rf "$repo/src/sub"
+ln -s ../elsewhere "$repo/src/sub"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'src/sub/c.php is reached through the symbolic link src/sub' "$work/err" && ok 'a substituted ancestor directory under a verified root is refused too' || { bad "a substituted ancestor under a root exited $status"; cat "$work/out" "$work/err" >&2; }
+
 new_repo notgit
 rm -rf -- "$repo/.git"
 status=0; guard "$repo" || status=$?

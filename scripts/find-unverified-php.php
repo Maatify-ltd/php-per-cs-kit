@@ -9,8 +9,10 @@ use Maatify\PerCsKit\Source\SourceInventory;
 // predicates the composed command uses (a selected `.php` name in any letter case, a PHP-associated suffix, or bytes
 // that start as PHP: a `#!` line naming a PHP interpreter or a PHP opening tag), so that PHP kept outside the roots can
 // never be left out of the verdict. The deliberately unmaintained inputs (the Phase 3 specimens) are the only exception.
-// The check fails closed: a tracked entry it cannot read exactly, a submodule, or a failing `git` is an error, never a
-// smaller universe. Nothing is written.
+// The check fails closed: a tracked entry it cannot read exactly, a submodule, an entry reached through a directory that is
+// a symbolic link in the working tree, a tracked PHP source that is missing beneath a verified root, or a failing `git` is
+// an error, never a smaller universe. Entries present beneath a verified root are the command's to read; a deletion that is
+// staged is no longer tracked and is not a finding. Nothing is written.
 // Exit 0: no unverified PHP. Exit 1: unverified PHP exists. Exit 2: the universe could not be established.
 // Usage: php scripts/find-unverified-php.php <repository root> <excluded prefix, comma separated> <verified root>...
 $arguments = array_slice((array) ($_SERVER['argv'] ?? []), 1);
@@ -44,6 +46,21 @@ $underPrefix = static function (string $path, array $prefixes): bool {
 
     return false;
 };
+$linkedAncestor = static function (string $repository, string $path): ?string {
+    $walked = '';
+    $directories = explode('/', dirname($path));
+    foreach ($directories as $segment) {
+        if ($segment === '.' || $segment === '') {
+            continue;
+        }
+        $walked = $walked === '' ? $segment : $walked . '/' . $segment;
+        if (is_link($repository . '/' . $walked)) {
+            return $walked;
+        }
+    }
+
+    return null;
+};
 $suffixes = ComposedVerification::PHP_ASSOCIATED_SUFFIXES;
 $unverified = [];
 $problems = [];
@@ -56,12 +73,36 @@ foreach (explode("\0", implode("\n", $listing)) as $entry) {
         $problems[] = 'an entry of the tracked listing cannot be parsed';
         continue;
     }
-    $mode = substr($entry, 0, 6);
+    $fields = explode(' ', substr($entry, 0, $tab));
+    $mode = $fields[0];
+    $object = $fields[1] ?? '';
     $path = substr($entry, $tab + 1);
-    if ($underPrefix($path, $verified) || $underPrefix($path, $excluded)) {
+    if ($underPrefix($path, $excluded)) {
         continue;
     }
     $byName = SourceInventory::isSelectedName($path) || in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $suffixes, true);
+    if ($mode !== '160000') {
+        $linked = $linkedAncestor($repository, $path);
+        if ($linked !== null) {
+            $problems[] = "$path is reached through the symbolic link $linked, a directory that the index does not track as one";
+            continue;
+        }
+    }
+    if ($underPrefix($path, $verified)) {
+        if ($mode !== '160000' && @lstat($repository . '/' . $path) === false) {
+            // Present entries are read by the command itself; one that is indexed but gone must not shrink the universe unseen.
+            $blob = [];
+            $blobStatus = 0;
+            exec('git -C ' . escapeshellarg($repository) . ' cat-file blob ' . escapeshellarg($object), $blob, $blobStatus);
+            $indexed = implode("\n", $blob);
+            if ($blobStatus !== 0) {
+                $problems[] = "$path is missing from the working tree and its indexed content cannot be read";
+            } elseif ($byName || SourceInventory::isUnselectedPhp($path, $indexed)) {
+                $problems[] = "$path is a tracked PHP source under a verified root but is missing from the working tree";
+            }
+        }
+        continue;
+    }
     if ($mode === '160000') {
         $problems[] = "$path is a submodule: its content cannot be inspected";
         continue;
