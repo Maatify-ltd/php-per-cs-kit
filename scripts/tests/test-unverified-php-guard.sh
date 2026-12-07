@@ -110,6 +110,49 @@ ln -s ../elsewhere "$repo/src/sub"
 status=0; guard "$repo" || status=$?
 [[ "$status" == 2 ]] && grep -q 'src/sub/c.php is reached through the symbolic link src/sub' "$work/err" && ok 'a substituted ancestor directory under a verified root is refused too' || { bad "a substituted ancestor under a root exited $status"; cat "$work/out" "$work/err" >&2; }
 
+# F10-05-R2: the actual entry kind is reconciled with the index mode before an entry is treated as covered or skipped.
+new_repo kind-dir
+printf '<?php\n' > "$repo/src/b.php"
+printf '{}\n' > "$repo/src/data.json"
+track
+rm "$repo/src/b.php"; mkdir "$repo/src/b.php"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'src/b.php is a tracked PHP source under a verified root but its working tree entry is not a regular file' "$work/err" && ok 'a directory at the path of an indexed PHP file cannot stand in for it' || { bad "a directory replacing an indexed PHP file exited $status"; cat "$work/out" "$work/err" >&2; }
+rmdir "$repo/src/b.php"; git -C "$repo" checkout -q -- src/b.php; rm "$repo/src/data.json"; mkdir "$repo/src/data.json"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 && ! -s "$work/err" ]] && ok 'a directory at the path of an indexed ordinary data file is not a finding' || { bad "a directory replacing a data file exited $status"; cat "$work/out" "$work/err" >&2; }
+
+new_repo kind-link
+mkdir -p "$repo/tools"
+printf 'ordinary text\n' > "$repo/note.txt"
+ln -s ../note.txt "$repo/tools/console"
+track
+rm "$repo/tools/console"
+printf '#!/usr/bin/env php\n<?php\nbreak;\n' > "$repo/tools/console"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 1 ]] && grep -qx 'UNVERIFIED tools/console' "$work/out" && ok 'a regular PHP file that replaces an indexed link outside the roots is found, not skipped' || { bad "a regular PHP file replacing an indexed link exited $status"; cat "$work/out" "$work/err" >&2; }
+printf 'ordinary text\n' > "$repo/tools/console"
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 && ! -s "$work/out" ]] && ok 'an ordinary file that replaces an indexed link is not a finding' || { bad "an ordinary file replacing an indexed link exited $status"; cat "$work/out" "$work/err" >&2; }
+
+gitlink() {
+  new_repo "gitlink-$1"
+  mkdir -p "$repo/$(dirname -- "$2")"
+  git -C "$repo" update-index --add --cacheinfo "160000,1234567890123456789012345678901234567890,$2"
+}
+gitlink outside external/submodule
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'external/submodule is a submodule: its content cannot be inspected' "$work/err" && ok 'a submodule outside the roots is an error' || { bad "a submodule outside the roots exited $status"; cat "$work/out" "$work/err" >&2; }
+gitlink inside src/submodule
+status=0; guard "$repo" || status=$?
+[[ "$status" == 2 ]] && grep -q 'src/submodule is a submodule: its content cannot be inspected' "$work/err" && ok 'a submodule under a verified root is the same error, not a skip' || { bad "a submodule under a root exited $status"; cat "$work/out" "$work/err" >&2; }
+git -C "$repo" update-index --force-remove src/submodule
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 ]] && ok 'a submodule removed from the index is no longer a finding' || { bad "a removed submodule exited $status"; cat "$work/out" "$work/err" >&2; }
+gitlink specimen docs/evidence/phase-3/submodule
+status=0; guard "$repo" || status=$?
+[[ "$status" == 0 ]] && ok 'the deliberate Phase 3 exclusion also covers a submodule there' || { bad "a Phase 3 submodule exited $status"; cat "$work/out" "$work/err" >&2; }
+
 new_repo notgit
 rm -rf -- "$repo/.git"
 status=0; guard "$repo" || status=$?

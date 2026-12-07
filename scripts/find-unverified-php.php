@@ -10,9 +10,11 @@ use Maatify\PerCsKit\Source\SourceInventory;
 // that start as PHP: a `#!` line naming a PHP interpreter or a PHP opening tag), so that PHP kept outside the roots can
 // never be left out of the verdict. The deliberately unmaintained inputs (the Phase 3 specimens) are the only exception.
 // The check fails closed: a tracked entry it cannot read exactly, a submodule, an entry reached through a directory that is
-// a symbolic link in the working tree, a tracked PHP source that is missing beneath a verified root, or a failing `git` is
-// an error, never a smaller universe. Entries present beneath a verified root are the command's to read; a deletion that is
-// staged is no longer tracked and is not a finding. Nothing is written.
+// a symbolic link in the working tree, a tracked PHP source that is missing beneath a verified root or whose working entry is
+// no longer a file (a directory in its place), or a failing `git` is an error, never a smaller universe. The index mode and
+// the actual entry kind are reconciled: a regular file that replaces an indexed link is read like any tracked file, and a
+// submodule is an error wherever it stands outside the excluded prefixes. Entries present beneath a verified root are the
+// command's to read; a deletion that is staged is no longer tracked and is not a finding. Nothing is written.
 // Exit 0: no unverified PHP. Exit 1: unverified PHP exists. Exit 2: the universe could not be established.
 // Usage: php scripts/find-unverified-php.php <repository root> <excluded prefix, comma separated> <verified root>...
 $arguments = array_slice((array) ($_SERVER['argv'] ?? []), 1);
@@ -81,33 +83,39 @@ foreach (explode("\0", implode("\n", $listing)) as $entry) {
         continue;
     }
     $byName = SourceInventory::isSelectedName($path) || in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $suffixes, true);
-    if ($mode !== '160000') {
-        $linked = $linkedAncestor($repository, $path);
-        if ($linked !== null) {
-            $problems[] = "$path is reached through the symbolic link $linked, a directory that the index does not track as one";
-            continue;
-        }
+    if ($mode === '160000') {
+        // A submodule is not inspectable wherever it stands, beneath a verified root included.
+        $problems[] = "$path is a submodule: its content cannot be inspected";
+        continue;
     }
+    $linked = $linkedAncestor($repository, $path);
+    if ($linked !== null) {
+        $problems[] = "$path is reached through the symbolic link $linked, a directory that the index does not track as one";
+        continue;
+    }
+    $actual = @lstat($repository . '/' . $path);
     if ($underPrefix($path, $verified)) {
-        if ($mode !== '160000' && @lstat($repository . '/' . $path) === false) {
-            // Present entries are read by the command itself; one that is indexed but gone must not shrink the universe unseen.
+        // A regular file present beneath a root is the command's to read. An entry that is indexed but gone, or whose working
+        // entry is no longer a file or a link (a directory in its place), must not shrink the universe unseen.
+        $absent = $actual === false;
+        if ($absent || !(is_file($repository . '/' . $path) || is_link($repository . '/' . $path))) {
             $blob = [];
             $blobStatus = 0;
             exec('git -C ' . escapeshellarg($repository) . ' cat-file blob ' . escapeshellarg($object), $blob, $blobStatus);
             $indexed = implode("\n", $blob);
+            $state = $absent ? 'is missing from the working tree' : 'has a working tree entry that is not a regular file';
             if ($blobStatus !== 0) {
-                $problems[] = "$path is missing from the working tree and its indexed content cannot be read";
+                $problems[] = "$path $state and its indexed content cannot be read";
             } elseif ($byName || SourceInventory::isUnselectedPhp($path, $indexed)) {
-                $problems[] = "$path is a tracked PHP source under a verified root but is missing from the working tree";
+                $problems[] = $absent
+                    ? "$path is a tracked PHP source under a verified root but is missing from the working tree"
+                    : "$path is a tracked PHP source under a verified root but its working tree entry is not a regular file";
             }
         }
         continue;
     }
-    if ($mode === '160000') {
-        $problems[] = "$path is a submodule: its content cannot be inspected";
-        continue;
-    }
-    if ($mode === '120000') {
+    if ($mode === '120000' && ($actual === false || is_link($repository . '/' . $path))) {
+        // An indexed link that is still a link (or gone) is judged by its name; a regular entry in its place is read below.
         if ($byName) {
             $unverified[] = $path;
         }
