@@ -167,7 +167,7 @@ $mutants = [
     ["src/StrategyB/EmptyClassBodyBrace.php", "|| \$original->closerOf(\$brace) !== \$brace + 1", "", "a brace edit before a non-empty body is claimed"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "return !\$original->isKind(\$before, T_NEW);", "return true;", "an anonymous class is claimed as a named declaration"],
     ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$before, T_READONLY)) {", "if (false) {", "a readonly anonymous class is claimed as a named declaration"],
-    ["src/Source/SourceInventory.php", "if (self::identifiesPhp(\$contents)) {", "if (false) {", "an identifiable PHP file outside the selected names is not listed for the caller"],
+    ["src/Source/SourceInventory.php", "if (self::isUnselectedPhp(\$name, \$contents)) {", "if (false) {", "an identifiable PHP file outside the selected names is not listed for the caller"],
     ["src/Source/SourceInventory.php", "(?:env[ \\t]+(?:-\\S+[ \\t]+)*)?php", "php", "a PHP interpreter named through env is not recognised"],
     ["src/Source/SourceInventory.php", "php[0-9.]*(?:[ \\t]", "php(?:[ \\t]", "a versioned PHP interpreter is not recognised"],
     ["src/Source/SourceInventory.php", "(?:[ \\t][^\\r\\n]*)?(?:\\r?\\n|\\z)/'", "(?:[ \\t][^\\r\\n]*)?/'", "a different interpreter whose name starts with php is taken for PHP"],
