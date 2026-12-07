@@ -241,9 +241,9 @@ final class ComposedVerificationTest extends TestCase
         $tree = ['src/a.php' => self::GOOD, 'file:/src/a.php' => self::GOOD];
         foreach ([[''], ['file://src'], ['phar://x.phar'], ['src', ''], ['', 'src'], ["src\0"], ['src/../src']] as $roots) {
             [$run, $before, $after] = $this->run($tree, $roots);
-            $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:ROOT_PATH_REFUSED@'], $this->codes($run), json_encode($roots));
+            $this->assertSame(['U:INCOMPLETE_VERIFICATION@', 'E:ROOT_PATH_REFUSED@'], $this->codes($run), var_export($roots, true));
             $this->assertSame(2, $run->report->exitCode());
-            $this->assertSame([0, 0, 0], [$run->examined, $run->ignored, $run->captured], json_encode($roots));
+            $this->assertSame([0, 0, 0], [$run->examined, $run->ignored, $run->captured], var_export($roots, true));
             $this->assertSame($before, $after);
         }
         // Every refused root is named, in the order given.
@@ -252,8 +252,8 @@ final class ComposedVerificationTest extends TestCase
         // Valid forms keep their lexical normalisation and are accepted with every check executed.
         foreach ([['.'], ['./src'], ['src/'], ['src//'], ['./src/./'], ['.//src']] as $roots) {
             [$run] = $this->run(['src/a.php' => self::GOOD], $roots);
-            $this->assertSame([], $this->codes($run), json_encode($roots));
-            $this->assertSame([], $run->report->missingChecks(), json_encode($roots));
+            $this->assertSame([], $this->codes($run), var_export($roots, true));
+            $this->assertSame([], $run->report->missingChecks(), var_export($roots, true));
             $this->assertSame(Outcome::Accepted, $run->report->outcome());
         }
     }

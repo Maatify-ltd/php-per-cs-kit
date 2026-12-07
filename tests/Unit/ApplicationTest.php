@@ -88,10 +88,10 @@ final class ApplicationTest extends TestCase
         $tree = ['tool' => '', 'src/a.php' => "<?php\n\ndeclare(strict_types=1);\n", 'file:/src/a.php' => "<?php\n\ndeclare(strict_types=1);\n"];
         foreach ([[''], ['file://src'], ['src', '']] as $roots) {
             [$status, $out] = $this->run(array_merge(['check', '--tool=tool'], $roots), $tree);
-            $this->assertSame(2, $status, json_encode($roots));
-            $this->assertTrue(str_contains($out, 'ROOT_PATH_REFUSED'), json_encode($roots) . ': ' . $out);
-            $this->assertTrue(str_contains($out, 'RESULT ERROR'), json_encode($roots));
-            $this->assertTrue(str_contains($out, 'php files captured: 0'), json_encode($roots));
+            $this->assertSame(2, $status, var_export($roots, true));
+            $this->assertTrue(str_contains($out, 'ROOT_PATH_REFUSED'), var_export($roots, true) . ': ' . $out);
+            $this->assertTrue(str_contains($out, 'RESULT ERROR'), var_export($roots, true));
+            $this->assertTrue(str_contains($out, 'php files captured: 0'), var_export($roots, true));
         }
     }
 
