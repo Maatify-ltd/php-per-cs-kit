@@ -5,7 +5,7 @@ Status: development command. It is not released, not qualified on the host matri
 ## Invocation
 
 ```bash
-per-cs-kit check [--tool=<php-cs-fixer executable>] [--records=<file>] <directory>...
+per-cs-kit check [--tool=<php-cs-fixer executable>] [--records=<file>] [--php-source=<file>]... <directory>...
 per-cs-kit --help
 ```
 
@@ -16,6 +16,7 @@ per-cs-kit --help
 | `<directory>...` | One or more directories, relative to the current directory, without `..`. An empty argument, a NUL byte and a stream-wrapper form such as `file://src` are refused as `ROOT_PATH_REFUSED` (Error, nothing traversed): the form as given is judged before the lexical normalisation (`./src`, `src/`, `src//` are the same root as `src`, and `.` is the current directory), which therefore never turns a refused form into another path. None may repeat or contain another (`ROOT_OVERLAP`, Error). The paths in the report are the directories as given joined with the file's path below them. |
 | `--tool` | The php-cs-fixer executable. Default: the copy installed beside this package (`vendor/friendsofphp/php-cs-fixer/php-cs-fixer`), found by path. No environment variable chooses it and `PHP_CS_FIXER_IGNORE_ENV` is never passed to the tool. |
 | `--records` | The review records of fall-through claims (the `DEC-008` exact records, one per line). Records are evidence for one occurrence and never override a mechanical finding. |
+| `--php-source` | Repeatable. An exact file, relative to the current directory (no `..`, not absolute), that the consumer declares as maintained PHP source (`DEC-010`). It is an addition to the automatic identification, never an exemption or an allowlist. See [Declaring additional PHP source](#declaring-additional-php-source). |
 
 The command only reads. The base tool works on disposable copies of the captured bytes, and the verified tree is never written (control: `scripts/tests/integration-composed-command.sh` fingerprints the tree around every case).
 
@@ -71,8 +72,25 @@ The normative contract applies to every repository-owned PHP source file and nam
 - Every other regular file is counted in `other files not examined`.
 - A file with a conventionally PHP suffix (`.phtml`, `.inc`, `.php3`, `.php4`, `.php5`, `.php7`, `.php8`, `.pht`, `.phps`) is reported as Unresolved `PHP_SUFFIX_NOT_SELECTED`, so the run is not Accepted until the owner decides how such files are verified. The command has no option to exclude or to include them: no exemption is invented.
 - A file with none of these names whose first bytes positively identify PHP source (a `#!` line whose interpreter is `php`, directly, versioned such as `php8.4`, or through `env` with options, or a PHP opening tag `<?php` or `<?=` as the first token after an optional byte order mark and whitespace) is reported as Unresolved `PHP_SOURCE_NOT_SELECTED`: an executable PHP script without a suffix is never a silent omission, and the run is not Accepted while one exists, whether or not it conforms (the lanes cannot examine it). A markup template (`.html`, `.htm`, `.xhtml`, compared without regard to case) that holds a real PHP block (an opening-tag token of the engine's tokenizer, so an escaped example such as `&lt;?php` is not one) is reported the same way: PHP in a template is maintained mixed source that the lanes do not examine. Apart from these templates, only the start of the file is read for this: a data file or prose that merely contains an example of PHP further in, a shell script that runs `php`, or a file that starts with `<?xml` is data.
-- **Limit:** a PHP file that is identifiable neither by its name nor by its start, and is not a `.html`, `.htm` or `.xhtml` template with a real PHP block (for example mixed PHP kept in a `.tpl`, in an extensionless file that starts with markup, or in a Markdown file), is not detected: a PHP tag alone does not make a file maintained source, because documentation examples contain tags. A policy that declares more names as PHP-bearing is an Owner decision, see the P4-04 evidence. Mixed files (PHP and HTML) with the `.php` suffix are examined as a whole.
+- **Limit:** a PHP file that is identifiable neither by its name nor by its start, and is not a `.html`, `.htm` or `.xhtml` template with a real PHP block (for example mixed PHP kept in a `.tpl`, in an extensionless file that starts with markup, or in a Markdown file), is not detected: a PHP tag alone does not make a file maintained source, because documentation examples contain tags. The consumer closes this limit for the files it knows by declaring them (`--php-source`, below); the kit claims no automatic complete discovery of PHP source. Mixed files (PHP and HTML) with the `.php` suffix are examined as a whole.
 - Directories such as `vendor/` and generated code are outside the verified set by the choice of roots, not by an implicit rule: the caller names what is maintained. This repository's own verification lists `bin src tests scripts` and fails when a tracked file outside them is PHP source by the same predicates (a `.php` name in any letter case, a PHP-associated suffix, a PHP `#!` line or an opening tag at the start), or when the tracked files cannot be listed and read exactly, including a tracked PHP source missing beneath a root and an entry reached through a directory that is a symbolic link (`scripts/find-unverified-php.php`; the Phase 3 specimens excepted).
+
+## Declaring additional PHP source
+
+The consumer owns the scope of maintained PHP. Mixed templates under unconventional names (`.tpl`, an extensionless file that starts with markup) cannot be told from documentation or data mechanically, so the consumer declares them in the version-controlled command it already runs, one `--php-source=<relative-file>` per file (exact paths: no extension list, no wildcard, no manifest):
+
+```bash
+per-cs-kit check --php-source=views/page.tpl src views
+```
+
+For a tree with a conforming `src/a.php`, a `views/v.php` and a `views/page.tpl`, this prints `UNRESOLVED PHP_SOURCE_NOT_SELECTED views/page.tpl ... declared as PHP source (--php-source) but its name is not `.php`, so it was not examined.` and ends `RESULT UNRESOLVED exit=3 diagnostics=1`. **This is the expected, non-success result and not an example of success:** the lanes examine only `.php` names, so a declared file under any other name is never examined and the run cannot be Accepted, even when the file is flawless. Nothing is skipped silently, renamed or copied to reach the lanes, and no wider support is claimed. Without the option the same tree is Accepted: no declaration is no blanket claim.
+
+- The path is judged as given (empty, NUL byte or a stream-wrapper form: Error `PHP_SOURCE_DECLARATION_REFUSED`, nothing examined; absolute or with `..`: usage error, as for a directory) and then normalised like a root (`./views//page.tpl` is `views/page.tpl`), then matched with the identity of a file a root captured. Repeating or re-spelling a declaration is one identity and one finding.
+- A selected `.php` file is already examined: declaring it changes nothing and removes none of its findings. A file the automatic identification already reports keeps its one finding and its message. A valid regular file below a root that is not selected by name is reported as Unresolved `PHP_SOURCE_NOT_SELECTED` (or `PHP_SUFFIX_NOT_SELECTED` for a conventional suffix) even when no heuristic could identify it.
+- A declaration that names no file the roots captured (outside the roots, absent, a directory, a root) is an Error `PHP_SOURCE_DECLARATION_UNMATCHED` (exit 2, no check counted as executed); an entry the inventory itself refused (for example a symbolic link) keeps its own refusal and is not reported twice.
+- The eight required checks and the order Error, Violation, Unresolved are unchanged: `8 of 8` over the captured files never turns an Unresolved scope into Accepted.
+
+This repository's own verification declares no additional path, because it has no maintained PHP under a non-selected name.
 
 ## Host and syntax
 

@@ -33,10 +33,11 @@ final class ComposedVerificationTest extends TestCase
      * @param \Closure(FixerLane, list<SourceFile>): FixerRunResult|null $tool
      * @param list<Diagnostic> $recordDiagnostics
      * @param PhpSyntaxValidator|null $syntax The validation; the real one when null.
+     * @param list<string> $declared The files declared as PHP source (DEC-010).
      *
      * @return array{CheckRun, string, string}
      */
-    private function run(array $tree, array $roots, ?\Closure $tool = null, array $recordDiagnostics = [], ?PhpSyntaxValidator $syntax = null): array
+    private function run(array $tree, array $roots, ?\Closure $tool = null, array $recordDiagnostics = [], ?PhpSyntaxValidator $syntax = null, array $declared = []): array
     {
         $directory = $this->temporaryDirectory();
         foreach ($tree as $path => $contents) {
@@ -48,7 +49,7 @@ final class ComposedVerificationTest extends TestCase
         $previous = getcwd();
         $this->assertTrue(chdir($directory));
         try {
-            $run = (new ComposedVerification($runner, $syntax ?? new PhpSyntaxValidator()))->run($roots, RecordLedger::none(), $recordDiagnostics);
+            $run = (new ComposedVerification($runner, $syntax ?? new PhpSyntaxValidator()))->run($roots, RecordLedger::none(), $recordDiagnostics, $declared);
         } finally {
             chdir($previous === false ? '/' : $previous);
         }
@@ -371,5 +372,123 @@ final class ComposedVerificationTest extends TestCase
         [$second] = $this->run($tree, ['a', 'b']);
         $this->assertSame($first->report->render(), $second->report->render());
         $this->assertSame(['E:PHP_SYNTAX_INVALID@a/one.php', 'E:PHP_SYNTAX_INVALID@b/two.php'], $this->codes($first));
+    }
+
+    private const string MIXED = "<html>\n<?php break; ?>\n</html>\n";
+
+    /**
+     * The findings of the run without the summary finding that a missing check adds.
+     *
+     * @return list<string>
+     */
+    private function findings(CheckRun $run): array
+    {
+        return array_values(array_filter($this->codes($run), static fn(string $code): bool => $code !== 'U:INCOMPLETE_VERIFICATION@'));
+    }
+
+    public function testADeclaredFileThatTheChecksDoNotExamineIsUnresolvedAndNeverAccepted(): void
+    {
+        $tree = ['src/a.php' => self::GOOD, 'views/page.tpl' => self::MIXED, 'views/plain' => "<html>\n<?php break; ?>\n</html>\n", 'views/v.php' => self::GOOD];
+        // No declaration is no blanket claim: nothing mechanical identifies the mixed `.tpl` or the extensionless markup file.
+        [$none] = $this->run($tree, ['src', 'views']);
+        $this->assertSame([], $this->findings($none));
+        $this->assertSame(0, $none->report->exitCode());
+        // The declaration is the scope: each file is reported as not examined, the selected files keep every check.
+        [$run, $before, $after] = $this->run($tree, ['src', 'views'], null, [], null, ['views/page.tpl', 'views/plain']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@views/page.tpl', 'U:PHP_SOURCE_NOT_SELECTED@views/plain'], $this->findings($run));
+        $this->assertSame(3, $run->report->exitCode());
+        $this->assertSame([], $run->report->missingChecks(), 'the eight checks ran over the selected file');
+        $this->assertSame([2, 2, 2], [$run->examined, $run->captured, $run->ignored]);
+        $this->assertSame(true, str_contains($run->report->diagnostics()[0]->message, 'declared as PHP source (--php-source)'));
+        $this->assertSame($before, $after, 'the verified tree is never written');
+        // A flawless declared file is not a success either, and not a violation.
+        [$flawless] = $this->run(['src/a.php' => self::GOOD, 'views/v.php' => self::GOOD, 'views/page.tpl' => self::GOOD, 'views/data.txt' => 'x'], ['src', 'views'], null, [], null, ['views/page.tpl', 'views/data.txt']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@views/data.txt', 'U:PHP_SOURCE_NOT_SELECTED@views/page.tpl'], $this->findings($flawless));
+        $this->assertSame(3, $flawless->report->exitCode());
+    }
+
+    public function testADeclarationNeverDuplicatesOrDowngradesWhatIsAlreadyFound(): void
+    {
+        $tree = ['src/a.php' => self::GOOD, 'src/console' => "#!/usr/bin/env php\n<?php\n\nbreak;\n", 'src/view.phtml' => "<?php echo 1;\n", 'src/b.PHP' => self::GOOD];
+        [$plain] = $this->run($tree, ['src']);
+        [$declared] = $this->run($tree, ['src'], null, [], null, ['src/console', 'src/view.phtml', 'src/b.PHP', 'src/a.php']);
+        $this->assertSame($this->findings($plain), $this->findings($declared));
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/console', 'U:PHP_SUFFIX_NOT_SELECTED@src/view.phtml'], $this->findings($declared));
+        $this->assertSame(array_map(static fn(Diagnostic $d): string => $d->message, $plain->report->diagnostics()), array_map(static fn(Diagnostic $d): string => $d->message, $declared->report->diagnostics()));
+        $this->assertSame([2, 2], [$declared->examined, $declared->captured]);
+    }
+
+    public function testRepeatedAndEquivalentDeclarationsAreOneIdentity(): void
+    {
+        $tree = ['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED];
+        [$run] = $this->run($tree, ['src'], null, [], null, ['src/page.tpl', './src//page.tpl', 'src/page.tpl', 'src/./page.tpl/']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/page.tpl'], $this->findings($run));
+        // The same file with the root `.`.
+        [$dot] = $this->run($tree, ['.'], null, [], null, ['src/page.tpl']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@src/page.tpl'], $this->findings($dot));
+    }
+
+    public function testADeclaredPhpFileKeepsItsRealFindings(): void
+    {
+        $changing = static fn(FixerLane $lane, array $files): FixerRunResult => $lane === FixerLane::ClassDefinition
+            ? self::answer($files, static fn(string $contents): string => str_replace('$value = 1;', "\$value  =  1;", $contents))
+            : self::answer($files);
+        [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], $changing, [], null, ['src/a.php']);
+        [$plain] = $this->run(['src/a.php' => self::GOOD], ['src'], $changing);
+        $this->assertSame($this->findings($plain), $this->findings($run));
+        $this->assertSame(8, $run->report->exitCode(), 'a real style finding stays a violation');
+        [$broken] = $this->run(['src/a.php' => "<?php\n\nbreak;\n"], ['src'], null, [], null, ['src/a.php']);
+        $this->assertSame(['E:PHP_SYNTAX_INVALID@src/a.php'], $this->findings($broken));
+    }
+
+    public function testADeclarationThatNamesNoCapturedRegularFileIsAnErrorNeverDropped(): void
+    {
+        $tree = ['src/a.php' => self::GOOD, 'src/sub/b.php' => self::GOOD, 'other/x.tpl' => 'x'];
+        foreach (['other/x.tpl' => 'outside the roots', 'src/missing.tpl' => 'absent', 'src/sub' => 'a directory', '.' => 'the root itself', 'src' => 'a root'] as $declared => $why) {
+            [$run, $before, $after] = $this->run($tree, ['src'], null, [], null, [$declared]);
+            $this->assertSame(true, count($this->findings($run)) === 1 && str_starts_with($this->findings($run)[0], 'E:PHP_SOURCE_DECLARATION_UNMATCHED@'), $why . ': ' . json_encode($this->findings($run)));
+            $this->assertSame(2, $run->report->exitCode(), $why);
+            $this->assertSame(8, count($run->report->missingChecks()), $why . ': the scope is not established, so no check is counted');
+            $this->assertSame($before, $after);
+        }
+        // The error does not hide a violation, and the other way round: the worst outcome wins, every finding is kept.
+        [$both] = $this->run(['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED], ['src'], null, [], null, ['src/page.tpl', 'src/nope.tpl']);
+        $this->assertSame(['E:PHP_SOURCE_DECLARATION_UNMATCHED@src/nope.tpl', 'U:PHP_SOURCE_NOT_SELECTED@src/page.tpl'], $this->findings($both));
+        $this->assertSame(2, $both->report->exitCode());
+    }
+
+    public function testAnEntryTheInventoryRefusesIsNotReportedTwice(): void
+    {
+        $directory = $this->temporaryDirectory();
+        mkdir($directory . '/src');
+        file_put_contents($directory . '/src/a.php', self::GOOD);
+        file_put_contents($directory . '/src/real.tpl', 'x');
+        $this->assertTrue(symlink('real.tpl', $directory . '/src/link.tpl'));
+        $previous = getcwd();
+        $this->assertTrue(chdir($directory));
+        try {
+            $run = (new ComposedVerification(FakeFixerRunner::rewriting([]), new PhpSyntaxValidator()))->run(['src'], RecordLedger::none(), [], ['src/link.tpl']);
+        } finally {
+            chdir($previous === false ? '/' : $previous);
+        }
+        $this->assertSame(['E:SYMLINK_REFUSED@src/link.tpl'], $this->findings($run));
+    }
+
+    public function testADeclarationThatIsRefusedAsGivenStopsBeforeAnythingIsExamined(): void
+    {
+        foreach (['', "src/a\0.tpl", 'phar://src/a.tpl', 'file://src/a.tpl', 'src/../src/a.tpl'] as $declared) {
+            [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], null, [], null, [$declared]);
+            $this->assertSame(['E:PHP_SOURCE_DECLARATION_REFUSED@'], $this->findings($run), var_export($declared, true));
+            $this->assertSame([2, 8, 0, 0], [$run->report->exitCode(), count($run->report->missingChecks()), $run->examined, $run->captured], var_export($declared, true));
+        }
+    }
+
+    public function testADeclarationBesideAToolFailureAndAViolationKeepsEveryFinding(): void
+    {
+        $failing = static fn(FixerLane $lane, array $files): FixerRunResult => FixerRunResult::failed(new Diagnostic(Outcome::Error, 'STRATEGY_B_TOOL_FAILED', '', 0, 'The base tool (list) ended with exit status 16 (configuration error).'));
+        [$run] = $this->run(['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED], ['src'], $failing, [], null, ['src/page.tpl']);
+        $this->assertSame(true, in_array('U:PHP_SOURCE_NOT_SELECTED@src/page.tpl', $this->findings($run), true));
+        $this->assertSame(true, in_array('E:STRATEGY_B_TOOL_FAILED@', $this->findings($run), true));
+        $this->assertSame(2, $run->report->exitCode());
     }
 }

@@ -32,7 +32,7 @@ check() {
   fi
 }
 
-mkdir -p "$work/rootform/src" "$work/rootform/file:/src" "$work/forms/src" "$work/positions/src" "$work/mixed-tpl/src" "$work/mixed-tpl-ok/src" "$work/ordinary-markup/src" "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
+mkdir -p "$work/declared/src" "$work/declared/views" "$work/declared-ok/src" "$work/declared-ok/views" "$work/rootform/src" "$work/rootform/file:/src" "$work/forms/src" "$work/positions/src" "$work/mixed-tpl/src" "$work/mixed-tpl-ok/src" "$work/ordinary-markup/src" "$work/extless/src" "$work/extless-ok/src" "$work/ordinary/src" "$work/good/src" "$work/bad/src" "$work/compile/src" "$work/mixed/src" "$work/empty/src" "$work/suffix/src" "$work/syntaxerror/src"
 printf '%s' "$GOOD" > "$work/good/src/a.php"
 printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Empty_ extends \\RuntimeException {}\n' > "$work/good/src/Empty.php"
 printf '<?php\n$a=1;\n' > "$work/bad/src/a.php"
@@ -91,6 +91,8 @@ printf '%s' "$GOOD" > "$work/mixed-tpl/src/a.php"; printf '<html>\n<?php break; 
 printf '%s' "$GOOD" > "$work/mixed-tpl-ok/src/a.php"; printf '<ul><?php foreach ([1] as $i): ?><li><?= $i ?></li><?php endforeach; ?></ul>\n' > "$work/mixed-tpl-ok/src/view.html"
 printf '%s' "$GOOD" > "$work/ordinary-markup/src/a.php"; printf '<html><body>text</body></html>\n' > "$work/ordinary-markup/src/plain.html"; printf '<pre>&lt;?php break;</pre>\n' > "$work/ordinary-markup/src/escaped.html"; printf '# N\n\n```php\n<?php break;\n```\n' > "$work/ordinary-markup/src/notes.md"
 printf '%s' "$GOOD" > "$work/ordinary/src/a.php"; printf '#!/bin/sh\nexec php a.php\n' > "$work/ordinary/src/run"; printf '# Notes\n\n```php\n<?php\n```\n' > "$work/ordinary/src/notes.md"; printf '{}\n' > "$work/ordinary/src/data.json"
+printf '%s' "$GOOD" > "$work/declared/src/a.php"; printf '%s' "$GOOD" > "$work/declared/views/v.php"; printf '<html>\n<?php break; ?>\n</html>\n' > "$work/declared/views/page.tpl"; printf '<html>\n<?php break; ?>\n</html>\n' > "$work/declared/views/plain"
+printf '%s' "$GOOD" > "$work/declared-ok/src/a.php"; printf '%s' "$GOOD" > "$work/declared-ok/views/v.php"; printf '%s' "$GOOD" > "$work/declared-ok/views/page.tpl"
 printf '%s' "$GOOD" > "$work/syntaxerror/src/a.php"; printf '<?php\n$x = (;\n' > "$work/syntaxerror/src/b.php"
 
 check 'a conforming tree, with an empty-bodied class, is accepted by all eight checks' 0 'required checks executed: 8 of 8' good -- --tool="$tool" src
@@ -112,6 +114,12 @@ check 'a compliant file beside a maintained HTML/PHP template that does not comp
 check 'a conforming HTML/PHP template is reported too: it was not examined' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED src/view.html' mixed-tpl-ok -- --tool="$tool" src
 check 'ordinary HTML, escaped examples and Markdown with a PHP example are data, not a finding' 0 'required checks executed: 8 of 8' ordinary-markup -- --tool="$tool" src
 check 'ordinary files and prose that mention PHP are data, not a finding' 0 'required checks executed: 8 of 8' ordinary -- --tool="$tool" src
+check 'a mixed template under an unconventional name is not found without a declaration (no blanket claim)' 0 'required checks executed: 8 of 8' declared -- --tool="$tool" src views
+check 'the same files declared with --php-source are reported as not examined, never a success' 3 'UNRESOLVED PHP_SOURCE_NOT_SELECTED views/page.tpl' declared -- --tool="$tool" --php-source=views/page.tpl --php-source=views/plain src views
+grep -q 'UNRESOLVED PHP_SOURCE_NOT_SELECTED views/plain' "$work/out" && ok 'the extensionless declared file is reported too' || bad 'the declared extensionless file is missing from the report'
+check 'a conforming declared file under a name the lanes do not select is unresolved, not accepted' 3 'RESULT UNRESOLVED exit=3 diagnostics=1' declared-ok -- --tool="$tool" --php-source=views/page.tpl src views
+check 'a declaration that names no file of the roots is an error' 2 'ERROR PHP_SOURCE_DECLARATION_UNMATCHED views/gone.tpl' declared-ok -- --tool="$tool" --php-source=views/gone.tpl src views
+check 'declaring a selected .php file removes none of its real findings' 8 'VIOLATION STRATEGY_B_BASE_RULE_DIFFERENCE src/a.php' bad -- --tool="$tool" --php-source=src/a.php src
 printf '#!/bin/sh\nexit 1\n' > "$work/failing-tool"; chmod +x "$work/failing-tool"
 check 'a tool that fails is an error and no lane is counted' 2 'required checks executed: 4 of 8' good -- --tool="$work/failing-tool" src
 check 'a missing tool is an error' 2 'php-cs-fixer executable was not found' good -- --tool="$work/no-such-tool" src

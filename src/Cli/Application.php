@@ -23,7 +23,7 @@ use Maatify\PerCsKit\StrategyB\ProcessFixerRunner;
 final class Application
 {
     private const string USAGE = <<<'TEXT'
-        Usage: per-cs-kit check [--tool=<php-cs-fixer executable>] [--records=<file>] <directory>...
+        Usage: per-cs-kit check [--tool=<php-cs-fixer executable>] [--records=<file>] [--php-source=<file>]... <directory>...
                per-cs-kit --help
 
         check    Verify every PHP source file (suffix .php) below each directory against PER-CS 3.1;
@@ -31,6 +31,9 @@ final class Application
                  Directories are relative to the current directory; none may repeat or contain another.
         --tool   The php-cs-fixer executable. Default: the copy installed next to this package.
         --records  The review records of fall-through claims (one record per line, DEC-008).
+        --php-source  A file, relative to the current directory and below a directory, that you declare as maintained PHP source
+                 (repeatable, exact paths only). It adds to the automatic identification; a declared file whose name is not
+                 .php is not examined by the checks, so it is reported as unresolved (exit 3), even when it is flawless.
         Exit status: 0 verified, 8 violation, 3 incomplete or unresolved, 2 error or usage.
 
         TEXT;
@@ -76,12 +79,15 @@ final class Application
         }
         $tool = null;
         $records = null;
+        $declared = [];
         $roots = [];
         foreach (array_slice($arguments, 1) as $argument) {
             if (str_starts_with($argument, '--tool=')) {
                 $tool = substr($argument, 7);
             } elseif (str_starts_with($argument, '--records=')) {
                 $records = substr($argument, 10);
+            } elseif (str_starts_with($argument, '--php-source=')) {
+                $declared[] = substr($argument, 13);
             } elseif (str_starts_with($argument, '-')) {
                 return $this->usageError('Unknown option "' . $argument . '".');
             } else {
@@ -94,6 +100,11 @@ final class Application
         foreach ($roots as $root) {
             if (str_starts_with($root, '/') || preg_match('#(?:\A|/)\.\.(?:/|\z)#', $root) === 1) {
                 return $this->usageError('The directory "' . $root . '" must be relative to the current directory and must not contain "..".');
+            }
+        }
+        foreach ($declared as $path) {
+            if (str_starts_with($path, '/') || preg_match('#(?:\A|/)\.\.(?:/|\z)#', $path) === 1) {
+                return $this->usageError('The declared PHP source "' . $path . '" must be relative to the current directory and must not contain "..".');
             }
         }
         $tool ??= self::installedTool();
@@ -110,7 +121,7 @@ final class Application
             [$ledger, $recordDiagnostics] = RecordLedger::parse($contents);
         }
 
-        $run = (new ComposedVerification(($this->runnerFor)($tool), $this->syntax))->run($roots, $ledger, $recordDiagnostics);
+        $run = (new ComposedVerification(($this->runnerFor)($tool), $this->syntax))->run($roots, $ledger, $recordDiagnostics, $declared);
         $report = $run->report;
         ($this->out)(sprintf(
             "per-cs-kit check\nroots: %s\nphp files captured: %d\nphp files examined: %d\nother files not examined: %d\nrequired checks executed: %d of %d\n%s",

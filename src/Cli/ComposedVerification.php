@@ -54,8 +54,10 @@ final class ComposedVerification
      * @param list<string> $roots Relative directories, none inside another and none repeated.
      * @param RecordLedger $ledger Review records of the run.
      * @param list<Diagnostic> $recordDiagnostics Findings about the records themselves.
+     * @param list<string> $declared Files the consumer declares as maintained PHP source (DEC-010), relative to the working directory:
+     *                               an addition to the automatic identification, never an exemption.
      */
-    public function run(array $roots, RecordLedger $ledger, array $recordDiagnostics = []): CheckRun
+    public function run(array $roots, RecordLedger $ledger, array $recordDiagnostics = [], array $declared = []): CheckRun
     {
         // The root policy of the inventory judges every root as given, before the lexical normalisation below can turn an
         // empty argument into `.` or a wrapper-shaped one into a different local path. Nothing is traversed on a refusal.
@@ -63,6 +65,11 @@ final class ComposedVerification
         foreach ($roots as $root) {
             if (SourceInventory::refusesRoot($root)) {
                 $refused[] = new Diagnostic(Outcome::Error, 'ROOT_PATH_REFUSED', '', 0, 'The source root ' . json_encode($root, JSON_INVALID_UTF8_SUBSTITUTE) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
+            }
+        }
+        foreach ($declared as $path) {
+            if (SourceInventory::refusesRoot($path)) {
+                $refused[] = new Diagnostic(Outcome::Error, 'PHP_SOURCE_DECLARATION_REFUSED', '', 0, 'The declared PHP source ' . json_encode($path, JSON_INVALID_UTF8_SUBSTITUTE) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
             }
         }
         if ($refused !== []) {
@@ -100,6 +107,7 @@ final class ComposedVerification
         }
         usort($files, static fn(SourceFile $left, SourceFile $right): int => strcmp($left->path, $right->path));
         sort($ignored, SORT_STRING);
+        $declaredScope = $this->declarations($declared, $files, $ignored, $diagnostics);
         // The inventory is executed when every root was traversed to the end; an empty traversal is a completed one, a refused entry is not.
         $executed = $this->traversalCompleted($diagnostics, $recordDiagnostics) ? [RequiredChecks::SOURCE_INVENTORY] : [];
         foreach ($ignored as $path) {
@@ -107,6 +115,8 @@ final class ComposedVerification
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SUFFIX_NOT_SELECTED', $path, 0, 'The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.');
             } elseif (isset($unselected[$path])) {
                 $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SOURCE_NOT_SELECTED', $path, 0, 'The file is PHP source (it starts with a PHP `#!` line or an opening tag, or it is a markup template with a PHP block) but its name is not `.php`, so it was not examined.');
+            } elseif (isset($declaredScope[$path])) {
+                $diagnostics[] = new Diagnostic(Outcome::Unresolved, 'PHP_SOURCE_NOT_SELECTED', $path, 0, 'The file is declared as PHP source (--php-source) but its name is not `.php`, so it was not examined.');
             }
         }
         if ($files === [] || $this->inventoryFailed($diagnostics)) {
@@ -169,6 +179,52 @@ final class ComposedVerification
         }
 
         return new CheckRun(new VerificationReport($diagnostics, $executed), count($files), count($ignored), count($files));
+    }
+
+    /**
+     * Matches the declared files with the identity of the files the roots actually captured. A declaration names an exact file: it
+     * is normalised like a root, so `./views//page.tpl` and `views/page.tpl` are one declaration, and an identical one is idempotent.
+     * A selected `.php` file is already examined and needs nothing; a valid regular file that is not selected by name is returned
+     * (so that it is reported as not examined, whatever its content); a declaration that names no such file is an Error unless the
+     * inventory already refused that very entry.
+     *
+     * @param list<string> $declared
+     * @param list<SourceFile> $files The selected files, with their roots joined.
+     * @param list<string> $ignored The valid regular files that are not selected, with their roots joined.
+     * @param list<Diagnostic> $diagnostics Appended to.
+     *
+     * @return array<string, true> The declared files that are valid, regular and not selected by name.
+     */
+    private function declarations(array $declared, array $files, array $ignored, array &$diagnostics): array
+    {
+        $selected = [];
+        foreach ($files as $file) {
+            $selected[$file->path] = true;
+        }
+        $unselected = array_fill_keys($ignored, true);
+        $refused = [];
+        foreach ($diagnostics as $diagnostic) {
+            $refused[$diagnostic->path] = true;
+        }
+        $names = [];
+        foreach ($declared as $path) {
+            $names[self::normalize($path)] = true;
+        }
+        $names = array_keys($names);
+        sort($names, SORT_STRING);
+        $scope = [];
+        foreach ($names as $name) {
+            if ($name !== '' && isset($selected[$name])) {
+                continue;
+            }
+            if ($name !== '' && isset($unselected[$name])) {
+                $scope[$name] = true;
+            } elseif ($name === '' || !isset($refused[$name])) {
+                $diagnostics[] = new Diagnostic(Outcome::Error, 'PHP_SOURCE_DECLARATION_UNMATCHED', $name, 0, 'The declared PHP source is not a regular file that the roots captured (it is outside the roots, absent, a directory, or an entry the inventory refused), so the declaration cannot be honoured.');
+            }
+        }
+
+        return $scope;
     }
 
     /**

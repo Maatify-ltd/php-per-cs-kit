@@ -227,6 +227,16 @@ $mutants = [
     ["src/StrategyB/ProcessFixerRunner.php", "SourceInventory::quietly(static fn(): string|false => file_get_contents(\$entry->getPathname()))", "file_get_contents(\$entry->getPathname())", "a rewritten file that cannot be read prints PHP's warning"],
     ["src/StrategyB/ProcessFixerRunner.php", "if (\$output === false) {", "if (false) {", "an unreadable tool output is read as an empty success"],
     ["src/Cli/Application.php", "SourceInventory::quietly(static fn(): string|false => file_get_contents(\$records))", "file_get_contents(\$records)", "an unreadable records file prints PHP's warning"],
+    ["src/Cli/ComposedVerification.php", "if (SourceInventory::refusesRoot(\$path)) {", "if (false) {", "a declaration refused as given is read as a path"],
+    ["src/Cli/ComposedVerification.php", "if (\$name !== '' && isset(\$selected[\$name])) {", "if (false) {", "a declared selected .php file is read as an unmatched declaration"],
+    ["src/Cli/ComposedVerification.php", "if (\$name !== '' && isset(\$unselected[\$name])) {", "if (false) {", "a declared unselected file is not reported as not examined"],
+    ["src/Cli/ComposedVerification.php", "} elseif (\$name === '' || !isset(\$refused[\$name])) {", "} else {", "an entry the inventory refused is reported a second time"],
+    ["src/Cli/ComposedVerification.php", "elseif (isset(\$declaredScope[\$path])) {", "elseif (false) {", "a declared file that no heuristic identifies is dropped silently"],
+    ["src/Cli/ComposedVerification.php", "\$names[self::normalize(\$path)] = true;", "\$names[\$path] = true;", "an equivalent spelling of a declaration is another declaration"],
+    ["src/Cli/ComposedVerification.php", "Outcome::Error, 'PHP_SOURCE_DECLARATION_UNMATCHED'", "Outcome::Unresolved, 'PHP_SOURCE_DECLARATION_UNMATCHED'", "an unmatched declaration stops being an error"],
+    ["src/Cli/Application.php", "\$declared[] = substr(\$argument, 13);", "\$declared[] = substr(\$argument, 12);", "the option value is cut at the wrong place"],
+    ["src/Cli/Application.php", "->run(\$roots, \$ledger, \$recordDiagnostics, \$declared);", "->run(\$roots, \$ledger, \$recordDiagnostics);", "the declarations never reach the verification"],
+    ["src/Cli/Application.php", "str_starts_with(\$path, '/') ||", "false ||", "an absolute declaration is accepted"],
 ];
 
 require $root . '/tests/bootstrap.php';
