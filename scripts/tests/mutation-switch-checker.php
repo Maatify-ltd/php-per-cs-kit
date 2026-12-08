@@ -309,40 +309,82 @@ if ($status !== 0 || $baseline === null || $baseline[0] === 0 || $baseline[1] !=
 }
 $expected = $baseline[0];
 
+// The mutants are independent (each has its own disposable copy), so a small fixed number of them run at the same time; the
+// verdict of each is the same as when they run one after the other, and a run counts as a failure exactly as before.
+const MUTATION_PARALLELISM = 3;
+
 $bad = 0;
-foreach ($mutants as $number => [$file, $search, $replace, $why]) {
-    $work = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
-    if (!mkdir($work)) {
-        fwrite(STDERR, "FAIL: cannot create the disposable directory\n");
-        exit(1);
-    }
-    $copy($work);
-    $path = $work . '/' . $file;
-    $original = (string) file_get_contents($path);
-    if (substr_count($original, $search) !== 1) {
-        fwrite(STDERR, sprintf("FAIL mutant %d: the search text no longer matches exactly once in %s (%s)\n", $number + 1, $file, $why));
-        $bad++;
-        exec('rm -rf ' . escapeshellarg($work));
-        continue;
-    }
-    if (file_put_contents($path, str_replace($search, $replace, $original)) === false) {
-        fwrite(STDERR, "FAIL: cannot write mutant $number into $file\n");
-        exit(1);
-    }
-    [$status, $output] = $run($work);
+/** @var array<int, array{resource, string, string, string, string, string}> $running process, work directory, output file, file, why, number */
+$running = [];
+$next = 0;
+$total = count($mutants);
+$settle = static function (int $number, string $work, string $outputFile, string $file, string $why, int $status) use ($expected, &$bad): void {
+    $output = (string) file_get_contents($outputFile);
+    @unlink($outputFile);
     exec('rm -rf ' . escapeshellarg($work));
     $verdict = MutationVerdict::classify($status, $output, $expected);
     if ($verdict === MutationVerdict::SURVIVED) {
         fwrite(STDERR, sprintf("FAIL mutant %d SURVIVED: %s (%s)\n", $number + 1, $why, $file));
         $bad++;
-        continue;
+
+        return;
     }
     if ($verdict === MutationVerdict::INVALID) {
         fwrite(STDERR, sprintf("FAIL mutant %d INVALID: the run is not an ordinary complete assertion failure (an ERROR, a crash, a wrong exit status, a short run or a skip), so it proves nothing (%s, %s)\n", $number + 1, $why, $file));
         $bad++;
-        continue;
+
+        return;
     }
     printf("KILLED mutant %d: %s\n", $number + 1, $why);
+};
+while ($next < $total || $running !== []) {
+    while ($next < $total && count($running) < MUTATION_PARALLELISM) {
+        $number = $next++;
+        [$file, $search, $replace, $why] = $mutants[$number];
+        $work = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
+        if (!mkdir($work)) {
+            fwrite(STDERR, "FAIL: cannot create the disposable directory\n");
+            exit(1);
+        }
+        $copy($work);
+        $path = $work . '/' . $file;
+        $original = (string) file_get_contents($path);
+        if (substr_count($original, $search) !== 1) {
+            fwrite(STDERR, sprintf("FAIL mutant %d: the search text no longer matches exactly once in %s (%s)\n", $number + 1, $file, $why));
+            $bad++;
+            exec('rm -rf ' . escapeshellarg($work));
+            continue;
+        }
+        if (file_put_contents($path, str_replace($search, $replace, $original)) === false) {
+            fwrite(STDERR, "FAIL: cannot write mutant $number into $file\n");
+            exit(1);
+        }
+        $outputFile = $work . '.out';
+        $pipes = [];
+        $process = proc_open(
+            [$php, $work . '/tests/run.php'],
+            [1 => ['file', $outputFile, 'w'], 2 => ['redirect', 1]],
+            $pipes,
+            $work,
+            ['PATH' => (string) getenv('PATH'), 'PER_CS_KIT_REQUIRE_NO_SKIPS' => '1'],
+        );
+        if (!is_resource($process)) {
+            fwrite(STDERR, "FAIL: cannot start php for mutant $number\n");
+            exit(1);
+        }
+        $running[$number] = [$process, $work, $outputFile, $file, $why];
+    }
+    foreach ($running as $number => [$process, $work, $outputFile, $file, $why]) {
+        $state = proc_get_status($process);
+        if ($state['running']) {
+            continue;
+        }
+        $status = $state['exitcode'];
+        proc_close($process);
+        unset($running[$number]);
+        $settle($number, $work, $outputFile, $file, $why, $status);
+    }
+    usleep(100000);
 }
 
 printf("mutants: %d, killed: %d, survived, unmatched or invalid: %d\n", count($mutants), count($mutants) - $bad, $bad);
