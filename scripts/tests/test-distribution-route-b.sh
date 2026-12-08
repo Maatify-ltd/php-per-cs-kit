@@ -30,8 +30,9 @@ bad() { echo "FAIL: $1" >&2; failed=1; }
 command -v composer >/dev/null && command -v jq >/dev/null || { echo 'composer and jq are required' >&2; exit 1; }
 lanes=("$@"); [[ ${#lanes[@]} -gt 0 ]] || lanes=(lowest highest)
 # The names and the bytes of every consumer file; the isolated tool root (tools/) is not part of the consumer.
-listing() { (cd "$1" && find . -path ./tools -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256); }
-# A snapshot is valid only when its producers succeeded and listed something: a failed producer is an error, never an empty snapshot.
+# A tree without a single consumer file is refused before hashing (GNU xargs would hash empty input and print a line for it).
+listing() { (cd "$1" && [[ -n "$(find . -path ./tools -prune -o -type f -print -quit)" ]] && find . -path ./tools -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256); }
+# A snapshot is valid only when its producers succeeded and listed something: a failed producer or a tree without a consumer file is an error, never an empty snapshot.
 fingerprint() { local l; l="$(listing "$1")" || return 1; [[ -n "$l" ]] || return 1; printf '%s\n' "$l" | shasum -a 256; }
 
 for lane in "${lanes[@]}"; do
@@ -113,6 +114,7 @@ for lane in "${lanes[@]}"; do
   cp "$dir/lock.keep" "$project/composer.lock"; printf '\n' >> "$project/composer.json"; consumer_unchanged && bad "$lane: a changed consumer manifest was not detected" || ok "$lane: the preservation check rejects a changed consumer manifest"
   cp "$dir/manifest.keep" "$project/composer.json"; printf '\n' >> "$project/tools/per-cs-kit/composer.lock"; consumer_unchanged && ok "$lane: a change inside the tool root is not read as a change of the consumer" || bad "$lane: the tool root counted as part of the consumer"
   fingerprint "$dir/does-not-exist" >/dev/null 2>&1 && bad "$lane: a failed snapshot producer was accepted" || ok "$lane: a snapshot whose producer fails is an error, not an empty snapshot"
+  mkdir -p "$dir/empty-tree/tools"; fingerprint "$dir/empty-tree" >/dev/null 2>&1 && bad "$lane: an existing tree without a consumer file was fingerprinted" || ok "$lane: an existing tree without a consumer file (only the tool root) is refused, not hashed as empty input"
   consumer_unchanged && ok "$lane: the baseline is restored after the controls" || bad "$lane: the baseline was not restored after the controls"
 done
 
