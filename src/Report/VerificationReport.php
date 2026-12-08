@@ -101,7 +101,8 @@ final readonly class VerificationReport
     {
         $lines = [];
         foreach ($this->diagnostics as $diagnostic) {
-            $location = $diagnostic->path === '' ? '-' : OneLine::escape($diagnostic->path) . ($diagnostic->line > 0 ? ':' . $diagnostic->line : '');
+            // `-` stands for a finding of the run as a whole (an empty path); a real path that is spelled `-` is written `\x2D`, so the two never read alike.
+            $location = $diagnostic->path === '' ? '-' : ($diagnostic->path === '-' ? '\x2D' : OneLine::escape($diagnostic->path)) . ($diagnostic->line > 0 ? ':' . $diagnostic->line : '');
             $lines[] = sprintf('%s %s %s %s', strtoupper($diagnostic->outcome->name), $diagnostic->code, $location, OneLine::escape($diagnostic->message));
         }
         $lines[] = sprintf('RESULT %s exit=%d diagnostics=%d', strtoupper($this->outcome()->name), $this->exitCode(), count($this->diagnostics));

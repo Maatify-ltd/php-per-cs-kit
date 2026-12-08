@@ -15,8 +15,10 @@ use Maatify\PerCsKit\Source\SourceInventory;
  * The engine tokenizer used elsewhere only parses the grammar, so it accepts sources that fail compilation (`break;` outside
  * a loop, a duplicate parameter name). Each source is handed to a separate `php -l` process through standard input, so the
  * bytes that the other checks examined are the bytes that PHP judges (they are written only to a private, disposable file
- * that PHP reads as its standard input, and the caller's tree is never touched) and no source is executed (the lint compiles only). The PHP that judges is the host PHP running this command, with its own ini settings; a source that
- * uses syntax newer than that PHP is rejected, never accepted.
+ * that PHP reads as its standard input, and the caller's tree is never touched) and no source is executed (the lint compiles only). The PHP that judges is the host PHP running this command; a source that uses syntax newer than that PHP is
+ * rejected, never accepted. One parser setting is passed on explicitly because it changes what the bytes mean: the effective
+ * `short_open_tag` of the running PHP (the one the command's own tokenizer used), so that the parser and the lint read a `<?`
+ * the same way. Any other ini setting of the host is not claimed to be carried over.
  *
  * A rejected source is an Error (`PHP_SYNTAX_INVALID`), like an unparsable one: it is not a style violation and it is never
  * a pass. A process that cannot start, that exceeds its time limit or that gives an answer this class does not recognise is
@@ -71,7 +73,7 @@ final class PhpSyntaxValidator
             return $this->failure($file->path, 'The source cannot be handed to PHP for the syntax validation.');
         }
         $process = @proc_open(
-            [$this->phpBinary, '-d', 'display_errors=1', '-d', 'log_errors=0', '-d', 'html_errors=0', '-d', 'error_reporting=-1', '-l'],
+            [$this->phpBinary, '-d', 'display_errors=1', '-d', 'log_errors=0', '-d', 'html_errors=0', '-d', 'error_reporting=-1', '-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), '-l'],
             [0 => ['file', $workdir . '/in', 'r'], 1 => ['file', $workdir . '/out', 'w'], 2 => ['file', $workdir . '/err', 'w']],
             $pipes,
         );

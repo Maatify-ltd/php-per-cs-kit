@@ -27,15 +27,27 @@ if ($repository === '' || !is_dir($repository) || $verified === []) {
     fwrite(STDERR, "usage: find-unverified-php.php <repository root> <excluded prefixes> <verified root>...\n");
     exit(2);
 }
-foreach (['Source/SourceInventory', 'Source/InventoryResult', 'Source/SourceFile', 'Report/Diagnostic', 'Report/Outcome', 'Cli/ComposedVerification'] as $class) {
+foreach (['Source/SourceInventory', 'Source/InventoryResult', 'Source/SourceFile', 'Report/Diagnostic', 'Report/Outcome', 'Report/OneLine', 'Cli/ComposedVerification'] as $class) {
     if (!class_exists('Maatify\\PerCsKit\\' . str_replace('/', '\\', $class), false)) {
         require_once dirname(__DIR__) . '/src/' . $class . '.php';
     }
 }
 
-$listing = [];
-$status = 0;
-exec('git -C ' . escapeshellarg($repository) . ' ls-files -z --stage', $listing, $status);
+// Git's standard output exactly as written (NUL delimiters, trailing white space and line feeds inside names and contents kept)
+// and its exit status. PHP's exec() returns lines with their trailing white space trimmed, so it is not a byte-preserving
+// transport; the standard error is discarded and never mixed into the bytes.
+$git = static function (array $arguments) use ($repository): array {
+    $process = proc_open(['git', '-C', $repository, ...$arguments], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    if (!is_resource($process)) {
+        return [-1, ''];
+    }
+    $bytes = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $exit = proc_close($process);
+
+    return [$bytes === false ? -1 : $exit, $bytes === false ? '' : $bytes];
+};
+[$status, $listing] = $git(['ls-files', '-z', '--stage']);
 if ($status !== 0) {
     fwrite(STDERR, "ERROR: the tracked files cannot be listed (git exited with status $status)\n");
     exit(2);
@@ -68,7 +80,7 @@ $linkedAncestor = static function (string $repository, string $path): ?string {
 $suffixes = ComposedVerification::PHP_ASSOCIATED_SUFFIXES;
 $unverified = [];
 $problems = [];
-foreach (explode("\0", implode("\n", $listing)) as $entry) {
+foreach (explode("\0", $listing) as $entry) {
     if ($entry === '') {
         continue;
     }
@@ -101,10 +113,7 @@ foreach (explode("\0", implode("\n", $listing)) as $entry) {
         // entry is no longer a file or a link (a directory in its place), must not shrink the universe unseen.
         $absent = $actual === false;
         if ($absent || !(is_file($repository . '/' . $path) || is_link($repository . '/' . $path))) {
-            $blob = [];
-            $blobStatus = 0;
-            exec('git -C ' . escapeshellarg($repository) . ' cat-file blob ' . escapeshellarg($object), $blob, $blobStatus);
-            $indexed = implode("\n", $blob);
+            [$blobStatus, $indexed] = $git(['cat-file', 'blob', $object]);
             $state = $absent ? 'is missing from the working tree' : 'has a working tree entry that is not a regular file';
             if ($blobStatus !== 0) {
                 $problems[] = "$path $state and its indexed content cannot be read";
@@ -143,9 +152,9 @@ foreach (explode("\0", implode("\n", $listing)) as $entry) {
     }
 }
 foreach ($problems as $problem) {
-    fwrite(STDERR, "ERROR: $problem\n");
+    fwrite(STDERR, 'ERROR: ' . \Maatify\PerCsKit\Report\OneLine::escape($problem) . "\n");
 }
 foreach ($unverified as $path) {
-    fwrite(STDOUT, "UNVERIFIED $path\n");
+    fwrite(STDOUT, 'UNVERIFIED ' . \Maatify\PerCsKit\Report\OneLine::escape($path) . "\n");
 }
 exit($problems !== [] ? 2 : ($unverified !== [] ? 1 : 0));

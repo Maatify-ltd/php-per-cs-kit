@@ -68,16 +68,17 @@ final class ComposedVerification
         $refused = [];
         foreach ($roots as $root) {
             if (SourceInventory::refusesRoot($root)) {
-                $refused[] = new Diagnostic(Outcome::Error, 'ROOT_PATH_REFUSED', '', 0, 'The source root ' . json_encode($root, JSON_INVALID_UTF8_SUBSTITUTE) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
+                $refused[] = new Diagnostic(Outcome::Error, 'ROOT_PATH_REFUSED', '', 0, 'The source root ' . self::quoted($root) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
             }
         }
         foreach ($declared as $path) {
             if (SourceInventory::refusesRoot($path)) {
-                $refused[] = new Diagnostic(Outcome::Error, 'PHP_SOURCE_DECLARATION_REFUSED', '', 0, 'The declared PHP source ' . json_encode($path, JSON_INVALID_UTF8_SUBSTITUTE) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
+                $refused[] = new Diagnostic(Outcome::Error, 'PHP_SOURCE_DECLARATION_REFUSED', '', 0, 'The declared PHP source ' . self::quoted($path) . ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.');
             }
         }
         if ($refused !== []) {
-            return new CheckRun(new VerificationReport($refused, []), 0, 0);
+            // The findings about the records were made before this run: a refusal does not drop them.
+            return new CheckRun(new VerificationReport([...$recordDiagnostics, ...$refused], []), 0, 0);
         }
 
         $prefixes = [];
@@ -87,7 +88,7 @@ final class ComposedVerification
         $overlap = self::overlap($prefixes);
         if ($overlap !== null) {
             // Nothing was traversed: no check ran, so none is counted as executed.
-            return new CheckRun(new VerificationReport([$overlap], []), 0, 0);
+            return new CheckRun(new VerificationReport([...$recordDiagnostics, $overlap], []), 0, 0);
         }
 
         $files = [];
@@ -229,11 +230,21 @@ final class ComposedVerification
             if ($name !== '' && isset($unselected[$name])) {
                 $scope[$name] = true;
             } elseif ($name === '' || !isset($refused[$name])) {
-                $diagnostics[] = new Diagnostic(Outcome::Error, 'PHP_SOURCE_DECLARATION_UNMATCHED', $name, 0, 'The declared PHP source is not a regular file that the roots captured (it is outside the roots, absent, a directory, or an entry the inventory refused), so the declaration cannot be honoured.');
+                $diagnostics[] = new Diagnostic(Outcome::Error, 'PHP_SOURCE_DECLARATION_UNMATCHED', $name === '' ? '.' : $name, 0, 'The declared PHP source is not a regular file that the roots captured (it is outside the roots, absent, a directory, or an entry the inventory refused), so the declaration cannot be honoured.');
             }
         }
 
         return $scope;
+    }
+
+    /**
+     * The argument as a quoted text for a message. Valid UTF-8 is JSON-encoded as before; an invalid byte is never substituted
+     * (the substitution character would make two different arguments one text): the bytes stay as they are for the single
+     * escape of the report, which names every invalid byte.
+     */
+    private static function quoted(string $value): string
+    {
+        return preg_match('//u', $value) === 1 ? json_encode($value, JSON_THROW_ON_ERROR) : '"' . $value . '"';
     }
 
     /**

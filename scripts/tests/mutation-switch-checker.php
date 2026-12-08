@@ -188,7 +188,7 @@ $mutants = [
     ["src/Source/SourceInventory.php", "return self::identifiesPhp(\$contents) || self::identifiesMixedPhp(\$name, \$contents);", "return self::identifiesMixedPhp(\$name, \$contents);", "a script that starts as PHP is no longer identified beside the templates"],
     ["src/StrategyB/StrategyBLane.php", "\$completed = \$completed && \$finding->outcome !== Outcome::Error;", "\$completed = \$completed && true;", "an unparsable rewrite leaves its lane counted as complete"],
     ["src/StrategyB/StrategyBLane.php", "        \$completed = true;\n        foreach (\$files as \$file) {", "        \$completed = false;\n        foreach (\$files as \$file) {", "a lane over files the tool did not change is never complete"],
-    ["src/Cli/ComposedVerification.php", "new VerificationReport([\$overlap], [])", "new VerificationReport([\$overlap], [RequiredChecks::SOURCE_INVENTORY])", "overlapping roots count the inventory as executed before any traversal"],
+    ["src/Cli/ComposedVerification.php", "new VerificationReport([...\$recordDiagnostics, \$overlap], [])", "new VerificationReport([...\$recordDiagnostics, \$overlap], [RequiredChecks::SOURCE_INVENTORY])", "overlapping roots count the inventory as executed before any traversal"],
     ["src/Cli/ComposedVerification.php", "\$this->traversalCompleted(\$diagnostics, \$recordDiagnostics) ? [RequiredChecks::SOURCE_INVENTORY] : []", "[RequiredChecks::SOURCE_INVENTORY]", "a refused entry still counts the inventory as executed"],
     ["src/Cli/ComposedVerification.php", "if (\$diagnostic->outcome === Outcome::Error) {\n                return false;", "if (\$diagnostic->outcome !== Outcome::Error) {\n                return false;", "an empty traversal is taken for an incomplete one"],
     ["src/Cli/ComposedVerification.php", "array_slice(\$diagnostics, count(\$recordDiagnostics))", "\$diagnostics", "a finding about the review records is read as a refused traversal"],
@@ -240,6 +240,12 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "\$names = array_values(array_unique(\$names, SORT_STRING));", "\$names = array_values(array_unique(\$names, SORT_NUMERIC));", "two different spellings of a numeric name are one identity"],
     ["src/Cli/ComposedVerification.php", "\$diagnostic->outcome === Outcome::Error && \$diagnostic->path !== ''", "\$diagnostic->path !== ''", "a summary Unresolved finding of an empty root counts as a refusal of the declared entry"],
     ["src/Cli/ComposedVerification.php", "\$diagnostic->path !== '' && !str_starts_with(\$diagnostic->code, 'RECORD_')", "\$diagnostic->path !== '' && true", "a finding about the review records counts as a refusal of the declared entry"],
+    ["src/Cli/ComposedVerification.php", "new VerificationReport([...\$recordDiagnostics, ...\$refused], [])", "new VerificationReport(\$refused, [])", "a refusal drops the findings about the records that were made before it"],
+    ["src/Cli/ComposedVerification.php", "\$name === '' ? '.' : \$name", "\$name", "an unmatched declared `.` is reported with the empty path of a run-level finding"],
+    ["src/Cli/ComposedVerification.php", ": '\"' . \$value . '\"';", ": json_encode(\$value, JSON_INVALID_UTF8_SUBSTITUTE);", "two different invalid bytes of a refused argument read the same"],
+    ["src/Report/VerificationReport.php", "(\$diagnostic->path === '-' ? '\\x2D' : OneLine::escape(\$diagnostic->path))", "OneLine::escape(\$diagnostic->path)", "a real path spelled `-` reads like the run-level location"],
+    ["src/Cli/PhpSyntaxValidator.php", "'-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), ", "", "the lint reads a short tag under another setting than the parser"],
+    ["src/StrategyB/ProcessFixerRunner.php", "'-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), ", "", "the base tool reads a short tag under another setting than the parser"],
 ];
 
 require $root . '/tests/bootstrap.php';

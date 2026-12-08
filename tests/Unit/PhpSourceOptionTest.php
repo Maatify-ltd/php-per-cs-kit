@@ -151,6 +151,49 @@ final class PhpSourceOptionTest extends TestCase
         }
     }
 
+    public function testRecordFindingsSurviveEveryEarlyReturn(): void
+    {
+        // The records are parsed before the run: a refusal or an overlap that stops it early must not drop what was already found.
+        $tree = self::TREE + ['records.txt' => "garbage line\n"];
+        $cases = [
+            'a refused declaration' => [['--records=records.txt', '--php-source=phar://x.tpl', 'src'], 'PHP_SOURCE_DECLARATION_REFUSED'],
+            'a refused root' => [['--records=records.txt', 'src', 'phar://x'], 'ROOT_PATH_REFUSED'],
+            'overlapping roots' => [['--records=records.txt', 'src', 'src/sub'], 'ROOT_OVERLAP'],
+        ];
+        foreach ($cases as $label => [$arguments, $code]) {
+            [$status, $out] = $this->cli($tree, $arguments);
+            $this->assertSame(2, $status, $label);
+            $this->assertSame(1, substr_count($out, 'ERROR RECORD_MALFORMED'), $label . ': the record finding is kept once: ' . json_encode($out, JSON_THROW_ON_ERROR));
+            $this->assertSame(1, substr_count($out, 'ERROR ' . $code . ' '), $label . ': the refusal is reported once');
+            $this->assertSame(true, str_contains($out, "php files captured: 0\nphp files examined: 0\n") && str_contains($out, 'required checks executed: 0 of 8'), $label);
+            $this->assertSame(true, str_ends_with($out, 'exit=2 diagnostics=3' . "\n"), $label . ': two errors and the incompleteness finding: ' . json_encode($out, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function testDistinctDeclarationsKeepDistinctIdentitiesInTheReport(): void
+    {
+        // `.` normalises to the empty path and `-` is the report's own location sentinel: three different inputs, three different lines.
+        [$status, $out] = $this->cli(self::TREE, ['--php-source=.', '--php-source=-', '--php-source=views/gone.tpl', 'src', 'views']);
+        $this->assertSame(2, $status);
+        $lines = array_values(array_filter(explode("\n", $out), static fn(string $line): bool => str_starts_with($line, 'ERROR PHP_SOURCE_DECLARATION_UNMATCHED ')));
+        $paths = array_map(static fn(string $line): string => explode(' ', $line, 4)[2], $lines);
+        sort($paths, SORT_STRING);
+        $this->assertSame(['.', '\\x2D', 'views/gone.tpl'], $paths, json_encode($out, JSON_THROW_ON_ERROR));
+        $this->assertSame(3, count(array_unique($lines)));
+    }
+
+    public function testDistinctInvalidBytesInRefusedArgumentsStayDistinct(): void
+    {
+        $message = ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.';
+        [$status, $out] = $this->cli(self::TREE, ["--php-source=phar://\xFF", "--php-source=phar://\xFE", "src\xFF//", 'src', 'views']);
+        $this->assertSame(2, $status);
+        $this->assertSame(true, str_contains($out, 'ERROR PHP_SOURCE_DECLARATION_REFUSED - The declared PHP source "phar://\\xFF"' . $message . "\n"), json_encode($out, JSON_THROW_ON_ERROR));
+        $this->assertSame(true, str_contains($out, 'ERROR PHP_SOURCE_DECLARATION_REFUSED - The declared PHP source "phar://\\xFE"' . $message . "\n"));
+        $this->assertSame(false, str_contains($out, "\u{fffd}") || str_contains($out, 'ufffd'), 'no substitution character');
+        [, $roots] = $this->cli(self::TREE, ["\xFF//", "\xFE//"]);
+        $this->assertSame(false, str_contains($roots, 'ufffd'), 'no substitution in a refused root either');
+    }
+
     public function testTheUsageNamesTheOptionAndItsNonSuccessResult(): void
     {
         [, , $err] = $this->cli([], ['--unknown']);

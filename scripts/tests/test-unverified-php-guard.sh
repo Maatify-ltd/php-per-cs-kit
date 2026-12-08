@@ -135,6 +135,18 @@ printf 'ordinary text\n' > "$repo/tools/console"
 status=0; guard "$repo" || status=$?
 [[ "$status" == 0 && ! -s "$work/out" ]] && ok 'an ordinary file that replaces an indexed link is not a finding' || { bad "an ordinary file replacing an indexed link exited $status"; cat "$work/out" "$work/err" >&2; }
 
+# Byte-preserving names: two distinct tracked names that differ only by a space before a line feed. A line-oriented capture of the
+# NUL-delimited listing trims the first name's trailing space and reads the second one twice, so the PHP file was never seen.
+new_repo names
+mkdir -p "$repo/tools"
+printf '<?php\nbreak;\n' > "$repo/tools/script "$'\n'"plain"
+printf 'ordinary data\n' > "$repo/tools/script"$'\n'"plain"
+track
+status=0; guard "$repo" || status=$?
+[[ "$status" == 1 && "$(wc -l < "$work/out" | tr -d ' ')" == 1 ]] && grep -qxF 'UNVERIFIED tools/script \x0Aplain' "$work/out" && [[ ! -s "$work/err" ]] \
+  && ok 'two tracked names that differ only by a space before a line feed are two entries: the PHP one is found, the data one is not' \
+  || { bad "the names that differ by a space before a line feed exited $status"; cat "$work/out" "$work/err" >&2; }
+
 gitlink() {
   new_repo "gitlink-$1"
   mkdir -p "$repo/$(dirname -- "$2")"

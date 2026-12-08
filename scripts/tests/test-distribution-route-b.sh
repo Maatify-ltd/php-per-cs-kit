@@ -7,7 +7,7 @@ set -euo pipefail
 #   test-distribution-route-b.sh [lowest|highest ...]     (default: lowest highest)
 #
 # For each lane: the example manifest docs/examples/route-b-tool-root/composer.json (only its repository entry is replaced by
-# a copy of this working tree), `composer update` under the manifest's fail-closed policy, `composer check-platform-reqs`
+# a copy of this working tree, and the unbound constraint of the kit bound to its dev version), `composer update` under the manifest's fail-closed policy, `composer check-platform-reqs`
 # on the real interpreter, then the installed command on the project. The scratch project is prepared first, as a consumer
 # would have it: a manifest, a REAL consumer composer.lock that Composer itself generates for that manifest (platform-only,
 # under the same dependency policy; nothing is copied from the isolated tool root, whose own lock lives below tools/ and is
@@ -29,6 +29,12 @@ ok() { echo "PASS: $1"; }
 bad() { echo "FAIL: $1" >&2; failed=1; }
 command -v composer >/dev/null && command -v jq >/dev/null || { echo 'composer and jq are required' >&2; exit 1; }
 lanes=("$@"); [[ ${#lanes[@]} -gt 0 ]] || lanes=(lowest highest)
+# Composer runs from a clean slate: every inherited COMPOSER_* variable is dropped (a weakening override such as COMPOSER_NO_AUDIT,
+# COMPOSER_NO_BLOCKING or COMPOSER_POLICY, or an installation path, must never reach a resolution here) and the home and cache are
+# private to this test, so no global configuration changes the effective policy either. The same stance as scripts/verify-dependency-lane.sh.
+while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep '^COMPOSER' || true)
+mkdir -p "$work/home" "$work/cache"
+export COMPOSER_HOME="$work/home" COMPOSER_CACHE_DIR="$work/cache" COMPOSER_NO_INTERACTION=1
 # The names and the bytes of every consumer file; the isolated tool root (tools/) is not part of the consumer.
 # A tree without a single consumer file is refused before hashing (GNU xargs would hash empty input and print a line for it).
 listing() { (cd "$1" && [[ -n "$(find . -path ./tools -prune -o -type f -print -quit)" ]] && find . -path ./tools -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256); }
@@ -53,7 +59,10 @@ for lane in "${lanes[@]}"; do
   fi
   printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Greeter\n{\n    public function hello(): string\n    {\n        return "hello";\n    }\n}\n' > "$project/src/Greeter.php"
   mkdir -p "$project/tools/per-cs-kit"
-  jq --arg kit "$kit" '.repositories = [{"type": "path", "url": $kit, "options": {"symlink": false}}]' \
+  # Only the repository entry is replaced, and the unbound `*@dev` of the example (a template for a package that has no release yet; `composer
+  # validate --strict`, part of the audit gate below, refuses an unbound constraint) is bound to the one dev version of the checkout copy. The
+  # php and php-cs-fixer constraints, the policy and every other setting are the example's.
+  jq --arg kit "$kit" '.repositories = [{"type": "path", "url": $kit, "options": {"symlink": false}}] | .require["maatify/php-per-cs-kit"] = "dev-main"' \
     "$root/docs/examples/route-b-tool-root/composer.json" > "$project/tools/per-cs-kit/composer.json"
   # The baseline is taken before the tool is installed, independently of anything the installation produces.
   baseline="$(fingerprint "$project")"; listing "$project" > "$dir/baseline.listing"
@@ -63,11 +72,40 @@ for lane in "${lanes[@]}"; do
   consumer_unchanged() { matches "$baseline"; }
   flags=(--no-interaction --no-progress --working-dir="$project/tools/per-cs-kit")
   [[ "$lane" == lowest ]] && flags+=(--prefer-lowest)
+  # The repository's own policy gate (the one the dependency lanes use), run on the tool root: before the resolution the policy must be exact in
+  # the manifest and in Composer's effective configuration with nothing in the environment weakening it; after the installation the lock must be
+  # valid and fresh, the installed set must equal the locked set and that set is audited (advisories, malware, abandoned: all fail closed).
+  mkdir -p "$project/tools/per-cs-kit/scripts"; cp "$root/scripts/verify-dependency-policy.sh" "$project/tools/per-cs-kit/scripts/"
+  if bash "$project/tools/per-cs-kit/scripts/verify-dependency-policy.sh" policy >"$dir/policy.log" 2>&1; then
+    ok "$lane: the tool root's dependency policy is exact in the manifest and in Composer's effective configuration, and nothing in the environment weakens it"
+  else
+    bad "$lane: the tool root's dependency policy check failed before the resolution"; cat "$dir/policy.log" >&2; continue
+  fi
   if composer update "${flags[@]}" >"$dir/composer.log" 2>&1 && composer check-platform-reqs --working-dir="$project/tools/per-cs-kit" >>"$dir/composer.log" 2>&1; then
     ok "$lane: the isolated tool root resolved under the policy and passes the platform check on this interpreter"
   else
     bad "$lane: the tool root did not install"; cat "$dir/composer.log" >&2; continue
   fi
+  if bash "$project/tools/per-cs-kit/scripts/verify-dependency-policy.sh" audit >"$dir/audit.log" 2>&1; then
+    ok "$lane: the tool root's lock is valid and fresh, the installed set equals the locked set and the audit of that set passed"
+  else
+    bad "$lane: the tool root's lock, installed set or audit check failed"; cat "$dir/audit.log" >&2; continue
+  fi
+  # The gate is not vacuous. A weakening override is refused before any resolution; an installed set that differs from the lock, and a stale lock,
+  # are refused after it (on a copy, so the real tool root stays as installed).
+  if COMPOSER_NO_AUDIT=1 bash "$project/tools/per-cs-kit/scripts/verify-dependency-policy.sh" policy >"$dir/weaken.log" 2>&1; then
+    bad "$lane: a weakening COMPOSER_NO_AUDIT reached an accepted policy check"
+  else
+    grep -q 'COMPOSER_NO_AUDIT' "$dir/weaken.log" && ok "$lane: an inherited COMPOSER_NO_AUDIT is refused by the policy check" || bad "$lane: the weakening override was refused for another reason"
+  fi
+  cp -R "$project/tools/per-cs-kit" "$dir/audit-control"
+  jq '.packages |= .[1:]' "$project/tools/per-cs-kit/composer.lock" > "$dir/audit-control/composer.lock"
+  if bash "$dir/audit-control/scripts/verify-dependency-policy.sh" audit >"$dir/mismatch.log" 2>&1; then
+    bad "$lane: a lock that differs from the installed set was accepted by the audit check"
+  else
+    ok "$lane: a lock that does not match the installed set (or is stale) is refused by the audit check, so it cannot give a positive Route B result"
+  fi
+  rm -rf "$dir/audit-control"
   consumer_unchanged && ok "$lane: after the isolated tool resolution and the platform check the consumer's manifest, lock and sources are byte-identical to the baseline" \
     || { bad "$lane: the tool installation changed the consumer"; diff "$dir/baseline.listing" <(listing "$project") >&2 || true; }
   [[ "$(shasum -a 256 < "$project/tools/per-cs-kit/composer.lock" | cut -d' ' -f1)" != "$lock_before" ]] && ok "$lane: the tool root's lock is another file than the consumer's lock" || bad "$lane: the consumer lock and the tool lock are identical"

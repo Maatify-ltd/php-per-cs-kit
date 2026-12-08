@@ -94,7 +94,7 @@ This repository's own verification declares no additional path, because it has n
 
 ## Host and syntax
 
-The PHP that runs the command is the host that judges syntax: the engine parser (`TOKEN_PARSE`) and `php -l` both run on it, so a source that uses syntax newer than the host PHP is an Error, never accepted. `php -l` compiles and never executes the checked code. The base tool runs natively on PHP 8.4 and 8.5 only; on 8.6 and later it refuses, the lanes report an Error and the run is not a pass (no unsupported-version flag exists; native 8.6 qualification is a release blocker, `DEC-005`). The `php-syntax-validation` check proves PHP accepts the bytes; it does not prove style.
+The PHP that runs the command is the host that judges syntax: the engine parser (`TOKEN_PARSE`) and `php -l` both run on it, so a source that uses syntax newer than the host PHP is an Error, never accepted. `php -l` compiles and never executes the checked code. The base tool runs natively on PHP 8.4 and 8.5 only; on 8.6 and later it refuses, the lanes report an Error and the run is not a pass (no unsupported-version flag exists; native 8.6 qualification is a release blocker, `DEC-005`). One parser setting is carried to the child processes explicitly, because it changes what the bytes mean: the effective `short_open_tag` of the PHP that runs the command is passed (`-d short_open_tag=`) to `php -l` and to the base tool, so that the parser, the lint and the tool read `<?` the same way. Other ini settings of the host are not claimed to be carried over. The `php-syntax-validation` check proves PHP accepts the bytes; it does not prove style.
 
 ## Limits
 

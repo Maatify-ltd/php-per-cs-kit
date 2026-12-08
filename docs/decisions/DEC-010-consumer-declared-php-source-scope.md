@@ -8,7 +8,7 @@
 - **Scope / Concern:** Who decides which non-conventional files are maintained PHP source, and what the composed command does with a file that is declared PHP but that its lanes do not examine.
 - **Supersedes:** —
 - **Superseded By:** —
-- **Canonical Contract / Current Owner:** The pinned [PHP Coding Style Standard §§3 to 5](../php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) (normative and unchanged). Tool constraint and distribution: [`DEC-005`](./DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md). Pin: [`DEC-007`](./DEC-007-standards-upgrade-to-14505ab.md). Strategies A, B, B: [`DEC-008`](./DEC-008-mechanical-proof-boundary-for-fall-through-verification.md), unchanged by this record. No central standard changes.
+- **Canonical Contract / Current Owner:** The pinned [PHP Coding Style Standard §§3 to 5](../php-engineering-standards/standards/php/PHP_CODING_STYLE_STANDARD.md) (normative and unchanged). Tool constraint and distribution: [`DEC-005`](./DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md). Pin: [`DEC-007`](./DEC-007-standards-upgrade-to-14505ab.md). Strategies A, B, B: [`DEC-008`](./DEC-008-mechanical-proof-boundary-for-fall-through-verification.md) while it is `ACTIVE`, and [`DEC-009`](./DEC-009-empty-class-body-brace-in-strategy-b.md) from its activation, which supersedes `DEC-008` and carries it forward (there is one owner of the strategies at any time; this record changes neither). No central standard changes.
 
 **Lifecycle.** This record is `PROPOSED`. It becomes `ACTIVE`, together with its `DECISIONS_INDEX.md` row, in the bounded change that the Owner authorizes for the merge of the pull request that carries it, and not before. It supersedes no decision.
 

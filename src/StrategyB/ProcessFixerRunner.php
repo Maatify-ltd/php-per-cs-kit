@@ -33,7 +33,7 @@ final class ProcessFixerRunner implements FixerRunner
      * @param string $toolBinary Executable of the tool.
      * @param int $timeoutSeconds Longest time one tool invocation may take.
      * @param string|null $workspaceRoot Directory that holds the disposable workspace; the system temporary directory when null.
-     * @param string $phpBinary The PHP that runs the tool.
+     * @param string $phpBinary The PHP that runs the tool, started with the effective `short_open_tag` of the running PHP.
      * @param (\Closure(string): void)|null $notice Receives the volatile detail of a failure (what the tool or the file system said)
      *        as one escaped, bounded line. It is never part of a finding: the finding carries only the stable reason.
      */
@@ -175,7 +175,7 @@ final class ProcessFixerRunner implements FixerRunner
         $out = $workdir . '/' . $name . '.out';
         $err = $workdir . '/' . $name . '.err';
         $process = @proc_open(
-            [$this->phpBinary, $this->toolBinary, ...$arguments],
+            [$this->phpBinary, '-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), $this->toolBinary, ...$arguments],
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']],
             $pipes,
             $workdir,
