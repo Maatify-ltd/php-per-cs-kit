@@ -236,4 +236,47 @@ final class PublicReportBoundaryTest extends TestCase
         $this->assertSame(true, str_contains($out, "UNRESOLVED PHP_SUFFIX_NOT_SELECTED src/view.phtml The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.\n"), 'the standard output');
         $this->assertContractLines($out, 'ordinary');
     }
+
+    public function testTwoDifferentPathsNeverPrintTheSameWhenOneHasALiteralEscapeAndTheOtherTheActualByte(): void
+    {
+        $directory = $this->temporaryDirectory();
+        mkdir($directory . '/src');
+        file_put_contents($directory . '/src/a.php', self::SOURCE);
+        file_put_contents($directory . '/src/view\\xFF.phtml', '<p>literal</p>');
+        file_put_contents($directory . '/src/c\\x0Ad.phtml', '<p>literal</p>');
+        file_put_contents($directory . '/src/c' . "\n" . 'd.phtml', '<p>control</p>');
+        if (@file_put_contents($directory . '/src/view' . "\xff" . '.phtml', '<p>invalid</p>') === false) {
+            $this->markSkipped('this file system refuses a name with an invalid byte');
+        }
+        file_put_contents($directory . '/tool', '');
+        $out = '';
+        $application = new Application(
+            static function (string $text) use (&$out): void {
+                $out .= $text;
+            },
+            static function (): void {},
+            static fn(string $executable): FixerRunner => FakeFixerRunner::rewriting([]),
+            new PhpSyntaxValidator(),
+        );
+        $previous = getcwd();
+        $this->assertTrue(chdir($directory));
+        try {
+            $application->run(['check', '--tool=tool', 'src']);
+        } finally {
+            chdir($previous === false ? '/' : $previous);
+        }
+
+        $lines = explode("\n", $out);
+        $paths = [];
+        foreach ($lines as $line) {
+            if (preg_match('/^(?:UNRESOLVED|ERROR) (PHP_SUFFIX_NOT_SELECTED|ENTRY_NAME_REFUSED) (\S+) /', $line, $found) === 1) {
+                $paths[] = $found[1] . ' ' . $found[2];
+            }
+        }
+        $expected = ['ENTRY_NAME_REFUSED src/c\\x0Ad.phtml', 'PHP_SUFFIX_NOT_SELECTED src/c\\x5Cx0Ad.phtml', 'PHP_SUFFIX_NOT_SELECTED src/view\\x5CxFF.phtml', 'PHP_SUFFIX_NOT_SELECTED src/view\\xFF.phtml'];
+        sort($paths);
+        sort($expected);
+        $this->assertSame(true, $paths === $expected, 'the printed identities: ' . json_encode($paths));
+        $this->assertSame(true, str_contains($out, 'ERROR ENTRY_NAME_REFUSED src/c\\x0Ad.phtml The entry name contains a control character.'), 'the refusal text');
+    }
 }

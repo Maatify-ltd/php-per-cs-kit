@@ -7,6 +7,7 @@ namespace Maatify\PerCsKit\Cli;
 use Maatify\PerCsKit\Report\Diagnostic;
 use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Source\SourceFile;
+use Maatify\PerCsKit\Source\SourceInventory;
 
 /**
  * Real PHP syntax and compile validation of the exact captured bytes (`php -l`), the required check `php-syntax-validation`.
@@ -66,7 +67,7 @@ final class PhpSyntaxValidator
 
     private function lint(string $workdir, SourceFile $file): ?Diagnostic
     {
-        if (file_put_contents($workdir . '/in', $file->contents) !== strlen($file->contents)) {
+        if (SourceInventory::quietly(static fn(): int|false => file_put_contents($workdir . '/in', $file->contents)) !== strlen($file->contents)) {
             return $this->failure($file->path, 'The source cannot be handed to PHP for the syntax validation.');
         }
         $process = @proc_open(
@@ -94,7 +95,7 @@ final class PhpSyntaxValidator
             usleep(5000);
         }
         proc_close($process);
-        $output = (string) file_get_contents($workdir . '/out');
+        $output = (string) SourceInventory::quietly(static fn(): string|false => file_get_contents($workdir . '/out'));
 
         if ($status === 0 && str_contains($output, self::OK)) {
             return null;

@@ -97,14 +97,14 @@ final class SourceInventoryTest extends TestCase
         $this->assertSame('NUL_BYTE_REFUSED', $result->diagnostics[0]->code);
     }
 
-    public function testControlCharacterInNameIsRefusedAndEscapedInTheReport(): void
+    public function testControlCharacterInNameIsRefusedAndKeptRawForTheSingleEscapeOfTheReport(): void
     {
         $root = $this->temporaryDirectory();
         file_put_contents("$root/a\nb.php", '<?php');
         file_put_contents("$root/c\td.txt", 'not php, still refused');
         $result = SourceInventory::collect($root);
         $this->assertSame(['ENTRY_NAME_REFUSED', 'ENTRY_NAME_REFUSED'], array_map(static fn($d) => $d->code, $result->diagnostics));
-        $this->assertSame('a\\x0Ab.php', $result->diagnostics[0]->path);
+        $this->assertSame("a\nb.php", $result->diagnostics[0]->path);
     }
 
     public function testOversizedFileIsRefused(): void

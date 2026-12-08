@@ -8,6 +8,7 @@ use Maatify\PerCsKit\Report\Diagnostic;
 use Maatify\PerCsKit\Report\OneLine;
 use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Source\SourceFile;
+use Maatify\PerCsKit\Source\SourceInventory;
 
 /**
  * Runs the real base tool in a disposable directory built from captured bytes.
@@ -114,7 +115,7 @@ final class ProcessFixerRunner implements FixerRunner
             }
             $expected[$file->path] = true;
             $target = $workdir . '/copy/' . $file->path;
-            if ((!is_dir(dirname($target)) && !mkdir(dirname($target), 0700, true)) || file_put_contents($target, $file->contents) !== strlen($file->contents)) {
+            if (SourceInventory::quietly(static fn(): bool => is_dir(dirname($target)) || mkdir(dirname($target), 0700, true)) !== true || SourceInventory::quietly(static fn(): int|false => file_put_contents($target, $file->contents)) !== strlen($file->contents)) {
                 return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'A source copy cannot be written.', $file->path));
             }
         }
@@ -123,7 +124,7 @@ final class ProcessFixerRunner implements FixerRunner
             return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The copy root is not a real directory.'));
         }
         $config = $workdir . '/config.php';
-        if (file_put_contents($config, self::configuration($lane)) === false) {
+        if (SourceInventory::quietly(static fn(): int|false => file_put_contents($config, self::configuration($lane))) === false) {
             return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'The tool configuration cannot be written.'));
         }
 
@@ -206,7 +207,12 @@ final class ProcessFixerRunner implements FixerRunner
             return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).', $name, $exit, self::describeStatus($exit)));
         }
 
-        return (string) file_get_contents($out);
+        $output = SourceInventory::quietly(static fn(): string|false => file_get_contents($out));
+        if ($output === false) {
+            return $this->failure('STRATEGY_B_WORKSPACE_FAILED', sprintf('The output of the base tool (%s) cannot be read.', $name));
+        }
+
+        return $output;
     }
 
     /**
@@ -249,7 +255,7 @@ final class ProcessFixerRunner implements FixerRunner
             if (!$entry->isFile()) {
                 return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The tool left an unsupported entry in the copy.', $relative));
             }
-            $bytes = file_get_contents($entry->getPathname());
+            $bytes = SourceInventory::quietly(static fn(): string|false => file_get_contents($entry->getPathname()));
             if ($bytes === false) {
                 return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'A rewritten file cannot be read.', $relative));
             }

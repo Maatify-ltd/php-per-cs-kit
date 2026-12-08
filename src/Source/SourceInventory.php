@@ -206,7 +206,7 @@ final class SourceInventory
         foreach ($entries as $name) {
             $path = $relative === '' ? $name : $relative . '/' . $name;
             if (preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
-                $diagnostics[] = self::refusal('ENTRY_NAME_REFUSED', self::printable($path), 'The entry name contains a control character.');
+                $diagnostics[] = self::refusal('ENTRY_NAME_REFUSED', $path, 'The entry name contains a control character.');
                 continue;
             }
 
@@ -293,7 +293,7 @@ final class SourceInventory
      *
      * @return T
      */
-    private static function quietly(\Closure $call): mixed
+    public static function quietly(\Closure $call): mixed
     {
         set_error_handler(static fn(): bool => true);
         try {
@@ -301,18 +301,6 @@ final class SourceInventory
         } finally {
             restore_error_handler();
         }
-    }
-
-    /**
-     * Replaces control characters in a path so that a report line stays on one line.
-     */
-    private static function printable(string $path): string
-    {
-        return (string) preg_replace_callback(
-            '/[\x00-\x1F\x7F]/',
-            static fn(array $match): string => sprintf('\\x%02X', ord($match[0])),
-            $path,
-        );
     }
 
     /**

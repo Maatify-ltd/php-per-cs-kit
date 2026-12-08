@@ -7,7 +7,7 @@ declare(strict_types=1);
 // The mutants sit at the boundaries the contract depends on, not at arbitrary lines. A mutant that survives, or a
 // replacement that no longer matches exactly once, fails this script (exit 1). The checkout is never modified.
 //
-// Every run (the baseline and each mutant) is the complete unit suite of a disposable copy of the whole tree (src/, tests/
+// Every run (the baseline and each mutant) is the complete unit suite of a disposable copy of the whole tree (src/, bin/, tests/
 // and the suite fixtures), started with a clean environment, so no source or test selection can be inherited from or
 // leaked to a real qualification run: the real runner reads no override at all. A mutant counts as killed only when
 // the suite finishes with exit status 1, discovers exactly the baseline's tests, skips none, and an ordinary assertion
@@ -220,6 +220,13 @@ $mutants = [
     ["src/StrategyB/ProcessFixerRunner.php", "\$cut = 400;", "\$cut = 399;", "the note is cut at another length"],
     ["src/StrategyB/ProcessFixerRunner.php", "(ord(\$detail[\$cut]) & 0xC0) === 0x80", "false", "the cut can fall inside a UTF-8 character"],
     ["src/StrategyB/ProcessFixerRunner.php", "': ' . OneLine::escape(\$detail)", "': ' . \$detail", "the note is printed raw"],
+    ["src/Report/OneLine.php", "(?=x[0-9A-F]{2}|u\\{", "(?=y[0-9A-F]{2}|u\\{", "a literal introducer of a byte escape is left as it is, so it collides with the real escape"],
+    ["src/Report/OneLine.php", "u\\{[0-9A-F]+\\}))|(?:'", "u\\{[0-9A-F]+z\\}))|(?:'", "a literal introducer of a code point escape is left as it is"],
+    ["src/Report/OneLine.php", "return '\\x5C';", "return '\\\\';", "the escaped introducer is written as the plain backslash"],
+    ["src/Source/SourceInventory.php", "self::refusal('ENTRY_NAME_REFUSED', \$path,", "self::refusal('ENTRY_NAME_REFUSED', str_replace(\"\\n\", '\\x0A', \$path),", "a control name is pre-escaped and then escaped again by the report"],
+    ["src/StrategyB/ProcessFixerRunner.php", "SourceInventory::quietly(static fn(): string|false => file_get_contents(\$entry->getPathname()))", "file_get_contents(\$entry->getPathname())", "a rewritten file that cannot be read prints PHP's warning"],
+    ["src/StrategyB/ProcessFixerRunner.php", "if (\$output === false) {", "if (false) {", "an unreadable tool output is read as an empty success"],
+    ["src/Cli/Application.php", "SourceInventory::quietly(static fn(): string|false => file_get_contents(\$records))", "file_get_contents(\$records)", "an unreadable records file prints PHP's warning"],
 ];
 
 require $root . '/tests/bootstrap.php';
@@ -228,7 +235,7 @@ use Maatify\PerCsKit\Tests\MutationVerdict;
 
 $php = PHP_BINARY;
 $copy = static function (string $work) use ($root): void {
-    foreach (['src', 'tests', 'docs/evidence/phase-3/suite'] as $path) {
+    foreach (['src', 'bin', 'tests', 'docs/evidence/phase-3/suite'] as $path) {
         if (!is_dir($root . '/' . $path)) {
             fwrite(STDERR, "FAIL: missing $path\n");
             exit(1);

@@ -7,6 +7,7 @@ namespace Maatify\PerCsKit\Cli;
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
 use Maatify\PerCsKit\Report\OneLine;
 use Maatify\PerCsKit\Report\RequiredChecks;
+use Maatify\PerCsKit\Source\SourceInventory;
 use Maatify\PerCsKit\StrategyB\FixerRunner;
 use Maatify\PerCsKit\StrategyB\ProcessFixerRunner;
 
@@ -102,7 +103,7 @@ final class Application
         $ledger = RecordLedger::none();
         $recordDiagnostics = [];
         if ($records !== null) {
-            $contents = is_file($records) ? file_get_contents($records) : false;
+            $contents = is_file($records) ? SourceInventory::quietly(static fn(): string|false => file_get_contents($records)) : false;
             if ($contents === false) {
                 return $this->usageError('The review records file "' . $records . '" cannot be read.');
             }

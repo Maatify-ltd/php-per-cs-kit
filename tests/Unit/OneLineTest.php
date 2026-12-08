@@ -50,4 +50,33 @@ final class OneLineTest extends TestCase
             $this->assertSame(0, preg_match('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]|\xE2\x80[\xA8\xA9]/', $escaped), 'no line-ending character, seed ' . $seed);
         }
     }
+
+    public function testALiteralEscapeIntroducerCannotLookLikeAnActualEscape(): void
+    {
+        $this->assertSame('view\\x5CxFF.phtml', OneLine::escape('view\\xFF.phtml'));
+        $this->assertSame('view\\xFF.phtml', OneLine::escape("view\xff.phtml"));
+        $this->assertSame('a\\x5Cx0Ab', OneLine::escape('a\\x0Ab'));
+        $this->assertSame('a\\x0Ab', OneLine::escape("a\nb"));
+        $this->assertSame('a\\x5Cu{2028}b', OneLine::escape('a\\u{2028}b'));
+        $this->assertSame('a\\u{2028}b', OneLine::escape("a\xe2\x80\xa8b"));
+        $this->assertSame('\\x5Cx5Cx5C', OneLine::escape('\\x5Cx5C'), 'an escaped introducer is itself escaped');
+    }
+
+    public function testOtherBackslashesAndLowerCaseTextStayAsTheyAre(): void
+    {
+        foreach (['a\\b', 'a\\n', 'a\\xZZ', 'a\\x0a', 'a\\x0', 'a\\u{zz}', 'a\\u2028', 'trailing\\', 'App\\Service'] as $text) {
+            $this->assertSame($text, OneLine::escape($text));
+        }
+    }
+
+    public function testDifferentInputsNeverGiveTheSameResult(): void
+    {
+        $inputs = ['\\xFF', "\xff", '\\x5CxFF', '\\x5C', '\\', "\n", '\\x0A', '\\x5Cx0A', "\xe2\x80\xa8", '\\u{2028}', '\\u{85}', "\xc2\x85", '\\x', 'x5C'];
+        $seen = [];
+        foreach ($inputs as $input) {
+            $result = OneLine::escape($input);
+            $this->assertSame(false, isset($seen[$result]), 'two inputs collide: ' . $result);
+            $seen[$result] = true;
+        }
+    }
 }
