@@ -92,14 +92,16 @@ final readonly class VerificationReport
     /**
      * Renders the report as stable text, one line per diagnostic followed by a summary line.
      *
-     * The text depends only on the report content, never on time, locale or absolute paths.
+     * The text depends only on the report content, never on time, locale or absolute paths. Paths and messages are escaped by
+     * `OneLine`, so a name or a text that holds a line break, a control character or an invalid byte cannot add, split or
+     * forge a line.
      */
     public function render(): string
     {
         $lines = [];
         foreach ($this->diagnostics as $diagnostic) {
-            $location = $diagnostic->path === '' ? '-' : $diagnostic->path . ($diagnostic->line > 0 ? ':' . $diagnostic->line : '');
-            $lines[] = sprintf('%s %s %s %s', strtoupper($diagnostic->outcome->name), $diagnostic->code, $location, $diagnostic->message);
+            $location = $diagnostic->path === '' ? '-' : OneLine::escape($diagnostic->path) . ($diagnostic->line > 0 ? ':' . $diagnostic->line : '');
+            $lines[] = sprintf('%s %s %s %s', strtoupper($diagnostic->outcome->name), $diagnostic->code, $location, OneLine::escape($diagnostic->message));
         }
         $lines[] = sprintf('RESULT %s exit=%d diagnostics=%d', strtoupper($this->outcome()->name), $this->exitCode(), count($this->diagnostics));
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\StrategyB;
 
 use Maatify\PerCsKit\Report\Diagnostic;
+use Maatify\PerCsKit\Report\OneLine;
 use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Source\SourceFile;
 
@@ -32,8 +33,10 @@ final class ProcessFixerRunner implements FixerRunner
      * @param int $timeoutSeconds Longest time one tool invocation may take.
      * @param string|null $workspaceRoot Directory that holds the disposable workspace; the system temporary directory when null.
      * @param string $phpBinary The PHP that runs the tool.
+     * @param (\Closure(string): void)|null $notice Receives the volatile detail of a failure (what the tool or the file system said)
+     *        as one escaped, bounded line. It is never part of a finding: the finding carries only the stable reason.
      */
-    public function __construct(string $toolBinary, private readonly int $timeoutSeconds = 300, ?string $workspaceRoot = null, private readonly string $phpBinary = PHP_BINARY)
+    public function __construct(string $toolBinary, private readonly int $timeoutSeconds = 300, ?string $workspaceRoot = null, private readonly string $phpBinary = PHP_BINARY, private readonly ?\Closure $notice = null)
     {
         // The tool runs with the disposable workspace as its working directory, so the path must not depend on the caller's.
         $this->toolBinary = realpath($toolBinary) ?: $toolBinary;
@@ -198,9 +201,9 @@ final class ProcessFixerRunner implements FixerRunner
         }
         proc_close($process);
         if ($exit !== 0) {
-            $detail = self::context((string) @file_get_contents($err));
+            $this->note(sprintf('base tool (%s) reported', $name), (string) @file_get_contents($err), $workdir);
 
-            return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).%s', $name, $exit, self::describeStatus($exit), $detail === '' ? '' : ' ' . $detail));
+            return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).', $name, $exit, self::describeStatus($exit)));
         }
 
         return (string) file_get_contents($out);
@@ -216,7 +219,9 @@ final class ProcessFixerRunner implements FixerRunner
         try {
             return $this->collect($copy, $paths);
         } catch (\Throwable $error) {
-            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read: ' . self::context($error->getMessage())));
+            $this->note('the rewritten tree cannot be read', $error->getMessage(), dirname($copy));
+
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read.'));
         }
     }
 
@@ -261,22 +266,27 @@ final class ProcessFixerRunner implements FixerRunner
     }
 
     /**
-     * Returns what a tool or an exception said, fit for a one-line, deterministic finding: the random workspace path (in any
-     * spelling that ends in the workspace name) becomes `<workspace>`, every run of whitespace, line breaks included,
-     * becomes one space, control characters are dropped, bytes that are not valid UTF-8 become `?`, and at most 400 bytes
-     * remain. The wording of the tool itself is kept as is, so the text is as stable as the tool's output.
+     * Hands the volatile detail of a failure to the notice, apart from the finding: the exact workspace path (as given and as
+     * resolved) is named `<workspace>`, at most 400 bytes are kept without cutting a valid UTF-8 character, and the line is
+     * escaped like every line of the report. Nothing happens without a notice; the finding is the same either way.
      */
-    private static function context(string $text): string
+    private function note(string $about, string $detail, string $workdir): void
     {
-        $text = preg_replace('#[^\s\'"()<>]*per-cs-kit-lane-[0-9a-f]{16}#', '<workspace>', $text) ?? '';
-        $text = preg_replace('/\s+/', ' ', $text) ?? '';
-        $text = trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $text));
-        $bounded = substr($text, 0, 400);
-        if (preg_match('//u', $bounded) !== 1) {
-            $bounded = preg_replace('/[^\x20-\x7E]/', '?', $bounded) ?? '';
+        if ($this->notice === null) {
+            return;
         }
-
-        return $bounded;
+        $detail = trim($detail);
+        foreach (array_unique(array_filter([$workdir, realpath($workdir) ?: ''], static fn(string $path): bool => $path !== '')) as $path) {
+            $detail = str_replace($path, '<workspace>', $detail);
+        }
+        if (strlen($detail) > 400) {
+            $cut = 400;
+            while ($cut > 0 && (ord($detail[$cut]) & 0xC0) === 0x80) {
+                $cut--;
+            }
+            $detail = substr($detail, 0, $cut);
+        }
+        ($this->notice)('per-cs-kit: note (not part of the report): ' . $about . ($detail === '' ? '' : ': ' . OneLine::escape($detail)) . "\n");
     }
 
     private static function describeStatus(int $exit): string

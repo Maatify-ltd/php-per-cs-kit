@@ -43,7 +43,7 @@ What "executed" means, per check:
 
 ## Output and exit status
 
-The output is deterministic (no time, no temporary path): five summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line. When the base tool fails, what it printed reaches its finding with the random workspace path replaced by `<workspace>`, whitespace and line breaks collapsed to single spaces, control characters dropped, bytes that are not valid UTF-8 shown as `?` and at most 400 bytes kept (the tool's own wording is kept as it is, so that text is as stable as the tool's output; the exit status and its meaning are always stable).
+The output is deterministic (no time, no temporary path): five summary lines, one line per diagnostic in the total order of path, line, code, severity and message, and one result line. Every path and message printed in the summary and in the findings goes through one escape: valid UTF-8 text is kept exactly, and only what ends or hides a line changes (ASCII control characters and DEL as `\xNN`, C1 controls as `\u{NN}`, the Unicode line and paragraph separators as `\u{2028}` and `\u{2029}`, every byte that is not valid UTF-8 as `\xNN`), so a root, a file name or a text with a line break cannot add, split or forge a line. A finding about the base tool carries only the stable reason (the code, the exit status and its meaning, for example `exit status 16 (configuration error)`); what the tool or the file system said is volatile, so it is written apart, on standard error, as a note beginning `per-cs-kit: note (not part of the report):` (the exact workspace path named `<workspace>`, at most 400 bytes, escaped like the report) and is never part of the deterministic report.
 
 ```text
 per-cs-kit check

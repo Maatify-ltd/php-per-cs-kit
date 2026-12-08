@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\Cli;
 
 use Maatify\PerCsKit\CaseFlow\RecordLedger;
+use Maatify\PerCsKit\Report\OneLine;
 use Maatify\PerCsKit\Report\RequiredChecks;
 use Maatify\PerCsKit\StrategyB\FixerRunner;
 use Maatify\PerCsKit\StrategyB\ProcessFixerRunner;
@@ -54,7 +55,7 @@ final class Application
      */
     public static function native(\Closure $out, \Closure $err): self
     {
-        return new self($out, $err, static fn(string $tool): FixerRunner => new ProcessFixerRunner($tool), new PhpSyntaxValidator());
+        return new self($out, $err, static fn(string $tool): FixerRunner => new ProcessFixerRunner($tool, 300, null, PHP_BINARY, $err), new PhpSyntaxValidator());
     }
 
     /**
@@ -112,7 +113,7 @@ final class Application
         $report = $run->report;
         ($this->out)(sprintf(
             "per-cs-kit check\nroots: %s\nphp files captured: %d\nphp files examined: %d\nother files not examined: %d\nrequired checks executed: %d of %d\n%s",
-            implode(' ', $roots),
+            implode(' ', array_map(OneLine::escape(...), $roots)),
             $run->captured,
             $run->examined,
             $run->ignored,
@@ -142,7 +143,7 @@ final class Application
 
     private function usageError(string $message): int
     {
-        ($this->err)('per-cs-kit: ' . $message . "\n\n" . self::USAGE);
+        ($this->err)('per-cs-kit: ' . OneLine::escape($message) . "\n\n" . self::USAGE);
 
         return 2;
     }
