@@ -155,7 +155,7 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "str_starts_with(\$one, \$two . '/')", "false", "a root that contains a later root is not refused"],
     ["src/Cli/ComposedVerification.php", "strtolower(pathinfo(\$path, PATHINFO_EXTENSION))", "pathinfo(\$path, PATHINFO_EXTENSION)", "an upper-case PHP-associated suffix is dropped silently"],
     ["src/Cli/ComposedVerification.php", "!in_array(\$diagnostic->code, ['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true) && ", "", "a PHP-associated suffix stops the run instead of being reported beside it"],
-    ["src/Cli/ComposedVerification.php", " && !str_starts_with(\$diagnostic->code, 'RECORD_')", "", "a finding about the review records stops the run"],
+    ["src/Cli/ComposedVerification.php", "'PHP_SOURCE_NOT_SELECTED'], true) && !str_starts_with(\$diagnostic->code, 'RECORD_')", "'PHP_SOURCE_NOT_SELECTED'], true)", "a finding about the review records stops the run"],
     ["src/Cli/ComposedVerification.php", "if (\$files === [] && \$diagnostics === []) {", "if (false) {", "no root at all is not reported as an empty inventory"],
     ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output, self::OK)) {", "if (str_contains(\$output, self::OK)) {", "the words of success are accepted with a failing exit status"],
     ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output, self::OK)) {", "if (\$status === 0) {", "a zero exit status is accepted without PHP's own words"],
@@ -232,11 +232,14 @@ $mutants = [
     ["src/Cli/ComposedVerification.php", "if (\$name !== '' && isset(\$unselected[\$name])) {", "if (false) {", "a declared unselected file is not reported as not examined"],
     ["src/Cli/ComposedVerification.php", "} elseif (\$name === '' || !isset(\$refused[\$name])) {", "} else {", "an entry the inventory refused is reported a second time"],
     ["src/Cli/ComposedVerification.php", "elseif (isset(\$declaredScope[\$path])) {", "elseif (false) {", "a declared file that no heuristic identifies is dropped silently"],
-    ["src/Cli/ComposedVerification.php", "\$names[self::normalize(\$path)] = true;", "\$names[\$path] = true;", "an equivalent spelling of a declaration is another declaration"],
+    ["src/Cli/ComposedVerification.php", "\$names[] = self::normalize(\$path);", "\$names[] = \$path;", "an equivalent spelling of a declaration is another declaration"],
     ["src/Cli/ComposedVerification.php", "Outcome::Error, 'PHP_SOURCE_DECLARATION_UNMATCHED'", "Outcome::Unresolved, 'PHP_SOURCE_DECLARATION_UNMATCHED'", "an unmatched declaration stops being an error"],
     ["src/Cli/Application.php", "\$declared[] = substr(\$argument, 13);", "\$declared[] = substr(\$argument, 12);", "the option value is cut at the wrong place"],
     ["src/Cli/Application.php", "->run(\$roots, \$ledger, \$recordDiagnostics, \$declared);", "->run(\$roots, \$ledger, \$recordDiagnostics);", "the declarations never reach the verification"],
     ["src/Cli/Application.php", "str_starts_with(\$path, '/') ||", "false ||", "an absolute declaration is accepted"],
+    ["src/Cli/ComposedVerification.php", "\$names = array_values(array_unique(\$names, SORT_STRING));", "\$names = array_values(array_unique(\$names, SORT_NUMERIC));", "two different spellings of a numeric name are one identity"],
+    ["src/Cli/ComposedVerification.php", "\$diagnostic->outcome === Outcome::Error && \$diagnostic->path !== ''", "\$diagnostic->path !== ''", "a summary Unresolved finding of an empty root counts as a refusal of the declared entry"],
+    ["src/Cli/ComposedVerification.php", "\$diagnostic->path !== '' && !str_starts_with(\$diagnostic->code, 'RECORD_')", "\$diagnostic->path !== '' && true", "a finding about the review records counts as a refusal of the declared entry"],
 ];
 
 require $root . '/tests/bootstrap.php';

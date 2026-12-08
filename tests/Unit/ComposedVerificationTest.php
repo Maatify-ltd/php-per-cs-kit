@@ -41,6 +41,10 @@ final class ComposedVerificationTest extends TestCase
     {
         $directory = $this->temporaryDirectory();
         foreach ($tree as $path => $contents) {
+            if (str_ends_with((string) $path, '/')) {
+                mkdir("$directory/$path", 0777, true);
+                continue;
+            }
             @mkdir(dirname("$directory/$path"), 0777, true);
             file_put_contents("$directory/$path", $contents);
         }
@@ -451,7 +455,7 @@ final class ComposedVerificationTest extends TestCase
             $this->assertSame(8, count($run->report->missingChecks()), $why . ': the scope is not established, so no check is counted');
             $this->assertSame($before, $after);
         }
-        // The error does not hide a violation, and the other way round: the worst outcome wins, every finding is kept.
+        // The error does not hide the Unresolved finding of a declared file that was matched: the worst outcome wins, every finding is kept.
         [$both] = $this->run(['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED], ['src'], null, [], null, ['src/page.tpl', 'src/nope.tpl']);
         $this->assertSame(['E:PHP_SOURCE_DECLARATION_UNMATCHED@src/nope.tpl', 'U:PHP_SOURCE_NOT_SELECTED@src/page.tpl'], $this->findings($both));
         $this->assertSame(2, $both->report->exitCode());
@@ -483,12 +487,68 @@ final class ComposedVerificationTest extends TestCase
         }
     }
 
-    public function testADeclarationBesideAToolFailureAndAViolationKeepsEveryFinding(): void
+    public function testAStyleViolationBesideADeclaredUnsupportedFileKeepsBothFindings(): void
     {
-        $failing = static fn(FixerLane $lane, array $files): FixerRunResult => FixerRunResult::failed(new Diagnostic(Outcome::Error, 'STRATEGY_B_TOOL_FAILED', '', 0, 'The base tool (list) ended with exit status 16 (configuration error).'));
+        $changing = static fn(FixerLane $lane, array $files): FixerRunResult => $lane === FixerLane::ClassDefinition
+            ? self::answer($files, static fn(string $contents): string => str_replace('$value = 1;', "\$value  =  1;", $contents))
+            : self::answer($files);
+        [$run, $before, $after] = $this->run(['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED], ['src'], $changing, [], null, ['src/page.tpl']);
+        $found = $this->findings($run);
+        $violations = array_values(array_filter($found, static fn(string $code): bool => str_starts_with($code, 'V:') && str_ends_with($code, '@src/a.php')));
+        $this->assertSame(true, $violations !== [], 'the real style violation of the selected file: ' . implode(' ', $found));
+        $this->assertSame(true, in_array('U:PHP_SOURCE_NOT_SELECTED@src/page.tpl', $found, true), 'the declared file is still reported');
+        $this->assertSame(count($violations) + 1, count($found), 'nothing else is reported');
+        $this->assertSame(8, $run->report->exitCode());
+        $this->assertSame([], $run->report->missingChecks(), 'every check ran over the selected file');
+        $this->assertSame($before, $after);
+    }
+
+    public function testAFailedLaneBesideADeclaredFileIsAnErrorAndOnlyThatLaneIsNotCounted(): void
+    {
+        $failing = static fn(FixerLane $lane, array $files): FixerRunResult => $lane === FixerLane::ClassDefinition
+            ? FixerRunResult::failed(new Diagnostic(Outcome::Error, 'STRATEGY_B_TOOL_FAILED', '', 0, 'The base tool (list) ended with exit status 16 (configuration error).'))
+            : self::answer($files);
         [$run] = $this->run(['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED], ['src'], $failing, [], null, ['src/page.tpl']);
-        $this->assertSame(true, in_array('U:PHP_SOURCE_NOT_SELECTED@src/page.tpl', $this->findings($run), true));
-        $this->assertSame(true, in_array('E:STRATEGY_B_TOOL_FAILED@', $this->findings($run), true));
+        $this->assertSame(['E:STRATEGY_B_TOOL_FAILED@', 'U:PHP_SOURCE_NOT_SELECTED@src/page.tpl'], $this->findings($run));
         $this->assertSame(2, $run->report->exitCode());
+        $missing = $run->report->missingChecks();
+        $this->assertSame(true, in_array(RequiredChecks::CLASS_DEFINITION_LANE, $missing, true), 'the stopped lane is not counted');
+        $this->assertSame(false, in_array(RequiredChecks::BASE_PRESET_LANE, $missing, true), 'a lane that completed is counted');
+    }
+
+    public function testADeclaredNumericNameKeepsItsStringIdentity(): void
+    {
+        // A canonical integer name must not become an int (an array key would do that) and crash the typed finding.
+        foreach (['123' => '123', './123' => '123', '-1' => '-1', '0123' => '0123', '0' => '0'] as $declared => $path) {
+            [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], null, [], null, [(string) $declared]);
+            $this->assertSame(['E:PHP_SOURCE_DECLARATION_UNMATCHED@' . $path], $this->findings($run), 'declared ' . $declared);
+            $this->assertSame(2, $run->report->exitCode());
+        }
+        // Two spellings of one name are one identity; a different spelling is another one.
+        [$run] = $this->run(['src/a.php' => self::GOOD], ['src'], null, [], null, ['123', './123', '0123']);
+        $this->assertSame(['E:PHP_SOURCE_DECLARATION_UNMATCHED@0123', 'E:PHP_SOURCE_DECLARATION_UNMATCHED@123'], $this->findings($run));
+        // A present numeric regular file under the root `.` is an unsupported declared file: Unresolved, one identity.
+        [$present] = $this->run(['src/a.php' => self::GOOD, './123' => 'x', './-1' => 'y'], ['.'], null, [], null, ['123', './123', '-1']);
+        $this->assertSame(['U:PHP_SOURCE_NOT_SELECTED@-1', 'U:PHP_SOURCE_NOT_SELECTED@123'], $this->findings($present));
+        $this->assertSame(3, $present->report->exitCode());
+        $this->assertSame([], $present->report->missingChecks());
+    }
+
+    public function testADeclarationNamingAnEmptyRootIsUnmatchedAndTheEmptyRootStaysReported(): void
+    {
+        [$run, $before, $after] = $this->run(['src/a.php' => self::GOOD, 'views/' => ''], ['src', 'views'], null, [], null, ['views']);
+        $this->assertSame(['U:EMPTY_INVENTORY@views', 'E:PHP_SOURCE_DECLARATION_UNMATCHED@views'], $this->findings($run));
+        $this->assertSame(2, $run->report->exitCode());
+        $this->assertSame(8, count($run->report->missingChecks()));
+        $this->assertSame([0, 1], [$run->examined, $run->captured]);
+        $this->assertSame($before, $after);
+        // Without the declaration the existing contract stands: the empty root is Unresolved, the other root is examined.
+        [$plain] = $this->run(['src/a.php' => self::GOOD, 'views/' => ''], ['src', 'views']);
+        $this->assertSame(['U:EMPTY_INVENTORY@views'], $this->findings($plain));
+        $this->assertSame(3, $plain->report->exitCode());
+        // A refused entry is reported once, and a finding about the review records is not a refusal of a declared entry.
+        $records = [new Diagnostic(Outcome::Error, 'RECORD_MALFORMED', 'src/page.tpl', 0, 'The record is malformed.')];
+        [$withRecord] = $this->run(['src/a.php' => self::GOOD], ['src'], null, $records, null, ['src/page.tpl']);
+        $this->assertSame(['E:PHP_SOURCE_DECLARATION_UNMATCHED@src/page.tpl', 'E:RECORD_MALFORMED@src/page.tpl'], $this->findings($withRecord));
     }
 }

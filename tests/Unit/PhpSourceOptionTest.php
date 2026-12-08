@@ -31,6 +31,10 @@ final class PhpSourceOptionTest extends TestCase
     {
         $directory = $this->temporaryDirectory();
         foreach ($tree as $path => $contents) {
+            if (str_ends_with((string) $path, '/')) {
+                mkdir("$directory/$path", 0777, true);
+                continue;
+            }
             @mkdir(dirname("$directory/$path"), 0777, true);
             file_put_contents("$directory/$path", $contents);
         }
@@ -101,6 +105,33 @@ final class PhpSourceOptionTest extends TestCase
             . "UNRESOLVED INCOMPLETE_VERIFICATION - Required checks did not run: source-inventory, token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane, php-syntax-validation.\n"
             . "ERROR PHP_SOURCE_DECLARATION_UNMATCHED views/gone.tpl The declared PHP source is not a regular file that the roots captured (it is outside the roots, absent, a directory, or an entry the inventory refused), so the declaration cannot be honoured.\n"
             . "RESULT ERROR exit=2 diagnostics=2\n";
+        $this->assertSame(true, $out === $expected, 'the complete output: ' . json_encode($out, JSON_THROW_ON_ERROR));
+        $this->assertSame([2, '', true], [$status, $err, $unchanged]);
+    }
+
+    private const UNMATCHED = 'The declared PHP source is not a regular file that the roots captured (it is outside the roots, absent, a directory, or an entry the inventory refused), so the declaration cannot be honoured.';
+
+    private const INCOMPLETE = "UNRESOLVED INCOMPLETE_VERIFICATION - Required checks did not run: source-inventory, token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane, php-syntax-validation.\n";
+
+    public function testANumericNameIsAnExplicitErrorNeverACrash(): void
+    {
+        foreach ([['123', '123'], ['./123', '123'], ['-1', '-1'], ['0123', '0123']] as [$declared, $path]) {
+            [$status, $out, $err] = $this->cli(self::TREE, ['--php-source=' . $declared, 'src', 'views']);
+            $expected = "per-cs-kit check\nroots: src views\nphp files captured: 2\nphp files examined: 0\nother files not examined: 1\nrequired checks executed: 0 of 8\n"
+                . self::INCOMPLETE . 'ERROR PHP_SOURCE_DECLARATION_UNMATCHED ' . $path . ' ' . self::UNMATCHED . "\nRESULT ERROR exit=2 diagnostics=2\n";
+            $this->assertSame(true, $out === $expected, $declared . ': ' . json_encode($out, JSON_THROW_ON_ERROR));
+            $this->assertSame([2, ''], [$status, $err], $declared);
+        }
+    }
+
+    public function testADeclarationNamingAnEmptyRootIsAnErrorBesideTheEmptyRootFinding(): void
+    {
+        $tree = ['src/a.php' => self::SOURCE, 'views/' => ''];
+        [$status, $out, $err, $unchanged] = $this->cli($tree, ['--php-source=views', 'src', 'views']);
+        $expected = "per-cs-kit check\nroots: src views\nphp files captured: 1\nphp files examined: 0\nother files not examined: 0\nrequired checks executed: 0 of 8\n"
+            . self::INCOMPLETE
+            . "UNRESOLVED EMPTY_INVENTORY views The root contains no PHP source file, so nothing was examined.\n"
+            . 'ERROR PHP_SOURCE_DECLARATION_UNMATCHED views ' . self::UNMATCHED . "\nRESULT ERROR exit=2 diagnostics=3\n";
         $this->assertSame(true, $out === $expected, 'the complete output: ' . json_encode($out, JSON_THROW_ON_ERROR));
         $this->assertSame([2, '', true], [$status, $err, $unchanged]);
     }

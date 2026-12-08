@@ -39,7 +39,11 @@ use Maatify\PerCsKit\Token\SourceTokenizer;
  * `PHP_SOURCE_NOT_SELECTED`, when its first bytes positively identify PHP (a `#!` line naming a PHP interpreter, or a PHP
  * opening tag at the start, or a PHP block in an `html`, `htm` or `xhtml` template, see
  * {@see SourceInventory::isUnselectedPhp()}): a maintained PHP script or mixed template is never a silent omission. A PHP
- * file that is identifiable by neither its name nor its start is not detected (a stated limit).
+ * file that is identifiable by neither its name nor its start is not detected by itself (a stated limit); the consumer closes
+ * it for the files it knows by declaring them (`--php-source`, DEC-010). A declaration is an exact relative file that is added
+ * to the automatic identification, never an exemption: a declared file the lanes do not examine is Unresolved, a selected
+ * `.php` file keeps its findings, and a declaration that names no regular file captured by the roots is an Error (unless the
+ * inventory already refused that entry) that leaves the scope, and so every check, unestablished. No suffix support is added.
  */
 final class ComposedVerification
 {
@@ -202,15 +206,20 @@ final class ComposedVerification
             $selected[$file->path] = true;
         }
         $unselected = array_fill_keys($ignored, true);
+        // Only an Error of the traversal about an entry is a refusal of that entry: the summary of an empty root (Unresolved, no
+        // entry of its own) and the findings about the review records are not.
         $refused = [];
         foreach ($diagnostics as $diagnostic) {
-            $refused[$diagnostic->path] = true;
+            if ($diagnostic->outcome === Outcome::Error && $diagnostic->path !== '' && !str_starts_with($diagnostic->code, 'RECORD_')) {
+                $refused[$diagnostic->path] = true;
+            }
         }
+        // The identities stay strings: an array key would turn a canonical integer name such as `123` into an int.
         $names = [];
         foreach ($declared as $path) {
-            $names[self::normalize($path)] = true;
+            $names[] = self::normalize($path);
         }
-        $names = array_keys($names);
+        $names = array_values(array_unique($names, SORT_STRING));
         sort($names, SORT_STRING);
         $scope = [];
         foreach ($names as $name) {
