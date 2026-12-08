@@ -314,7 +314,7 @@ $expected = $baseline[0];
 const MUTATION_PARALLELISM = 3;
 
 $bad = 0;
-/** @var array<int, array{resource, string, string, string, string, string}> $running process, work directory, output file, file, why, number */
+/** @var array<int, array{resource, string, string, string, string}> $running by mutant index: process, work directory, output file, mutated file, why */
 $running = [];
 $next = 0;
 $total = count($mutants);

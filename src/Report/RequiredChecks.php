@@ -7,8 +7,9 @@ namespace Maatify\PerCsKit\Report;
 /**
  * Identifiers of the checks a complete PER-CS 3.1 verification must run.
  *
- * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A check that did not
- * run to completion keeps the report incomplete, so no run can end as compliant while any identifier is missing.
+ * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A report refuses an
+ * identifier that is not in this list, and a check that did not run to completion keeps the report incomplete (a non-success), so no run can end
+ * as compliant while any identifier is missing.
  * See docs/implementation/PHASE4_OBLIGATION_LEDGER.md for the obligation behind each identifier.
  */
 final class RequiredChecks
@@ -28,13 +29,13 @@ final class RequiredChecks
 
     /**
      * Strategy B lane for `class_definition` with exact structural edits and complete accounting (implemented in P4-03 as
-     * `StrategyBLane` over `FixerLane::ClassDefinition`; the composed command that wires it to the verdict is P4-04).
+     * `StrategyBLane` over `FixerLane::ClassDefinition`; counted by the composed command `per-cs-kit check` since P4-04).
      */
     public const string CLASS_DEFINITION_LANE = 'class-definition-lane';
 
     /**
      * Strategy B lane for `method_argument_space` with exact structural edits and complete accounting (implemented in P4-03
-     * as `StrategyBLane` over `FixerLane::MethodArgumentSpace`; the composed command is P4-04).
+     * as `StrategyBLane` over `FixerLane::MethodArgumentSpace`; counted by the composed command since P4-04).
      */
     public const string METHOD_ARGUMENT_SPACE_LANE = 'method-argument-space-lane';
 
@@ -50,16 +51,17 @@ final class RequiredChecks
 
     /**
      * Every remaining rule of the unmodified `@PER-CS3x0` base preset, run through the composed command so that the
-     * rules this kit does not override still count toward the verdict. P4-03 delivers the internal component
-     * (`FixerLane::OtherRules`: the preset without the three displaced rules must make no change); this check stays open
-     * until the composed command wires it (planned P4-04).
+     * rules this kit does not override still count toward the verdict. P4-03 delivered the internal component
+     * (`FixerLane::OtherRules`: the preset without the three displaced rules must make no change); since P4-04 the composed
+     * command counts it as this public check (`FixerLane::OtherRules` itself has no required check: its `requiredCheck()` is null).
      */
     public const string BASE_PRESET_LANE = 'base-preset-lane';
 
     /**
      * Real PHP syntax and compile validation of every source at the composed boundary. TOKEN_PARSE is only the
      * engine's grammar parse: it accepts sources that fail compilation (`break;` outside a loop, a duplicate
-     * parameter), so it cannot stand in for this check (planned P4-04).
+     * parameter), so it cannot stand in for this check. Implemented in P4-04 by `Cli\PhpSyntaxValidator` (`php -l` of the
+     * exact captured bytes, on the host PHP, never executing the code).
      */
     public const string PHP_SYNTAX_VALIDATION = 'php-syntax-validation';
 

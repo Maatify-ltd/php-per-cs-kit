@@ -24,7 +24,8 @@ case "$installed" in
 esac
 
 # Every tracked file that is PHP source by the composed command's own predicates (a `.php` name in any letter case, a
-# PHP-associated suffix, an extensionless script with a PHP `#!` line, a file that starts with a PHP opening tag) must be under a
+# PHP-associated suffix, an extensionless script with a PHP `#!` line, a file that starts with a PHP opening tag, an `html`, `htm` or
+# `xhtml` template with a real PHP block) must be under a
 # verified root: the Phase 3 specimens are the only deliberate exception (they are inputs of the studies, some non-conforming by
 # design). The guard fails closed when the tracked universe cannot be read, so a new directory or script of PHP can never be left
 # out of the composed check without this step failing.

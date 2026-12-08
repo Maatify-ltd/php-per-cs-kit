@@ -34,7 +34,7 @@ This repository makes no claim of full PER Coding Style conformance or of a supp
 
 ## Usage
 
-Route B of [DEC-005](docs/decisions/DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md), an isolated tool root, is the primary way to run the command: the tool and its dependencies live in a directory of their own, and the consuming project's `composer.json` and `composer.lock` are never read or written. The example manifest [docs/examples/route-b-tool-root/composer.json](docs/examples/route-b-tool-root/composer.json) carries the exact dependency policy; `scripts/tests/test-distribution-route-b.sh` installs the kit that way, at the lowest and the highest resolution, and runs it on a scratch project.
+Route B of [DEC-005](docs/decisions/DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md), an isolated tool root, is the primary way to run the command: the tool and its dependencies live in a directory of their own, and the isolated Composer resolves only the tool's dependencies: the command reads the files under the roots you choose, and it never modifies the verified tree or resolves the consuming project's dependencies (the install test proves the project's `composer.lock` unchanged). The example manifest [docs/examples/route-b-tool-root/composer.json](docs/examples/route-b-tool-root/composer.json) carries the exact dependency policy; `scripts/tests/test-distribution-route-b.sh` installs the kit that way, at the lowest and the highest resolution, and runs it on a scratch project.
 
 ```bash
 composer install --working-dir=tools/per-cs-kit

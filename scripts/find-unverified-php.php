@@ -6,9 +6,11 @@ use Maatify\PerCsKit\Cli\ComposedVerification;
 use Maatify\PerCsKit\Source\SourceInventory;
 
 // Own-source completeness guard: lists every tracked file outside the verified roots that is PHP source by the same
-// predicates the composed command uses (a selected `.php` name in any letter case, a PHP-associated suffix, or bytes
-// that start as PHP: a `#!` line naming a PHP interpreter or a PHP opening tag), so that PHP kept outside the roots can
-// never be left out of the verdict. The deliberately unmaintained inputs (the Phase 3 specimens) are the only exception.
+// predicates the composed command uses to identify PHP by itself (a selected `.php` name in any letter case, a PHP-associated
+// suffix, bytes that start as PHP: a `#!` line naming a PHP interpreter or a PHP opening tag, or an `html`, `htm` or `xhtml`
+// template with a real PHP block), so that PHP kept outside the roots can never be left out of the verdict. It knows nothing
+// of the files a consumer would declare with `--php-source` (this repository declares none). The deliberately unmaintained
+// inputs (the Phase 3 specimens, the one excluded prefix the caller names) are the only exception.
 // The check fails closed: a tracked entry it cannot read exactly, a submodule, an entry reached through a directory that is
 // a symbolic link in the working tree, a tracked PHP source that is missing beneath a verified root or whose working entry is
 // no longer a file (a directory in its place), or a failing `git` is an error, never a smaller universe. The index mode and

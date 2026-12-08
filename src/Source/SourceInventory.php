@@ -19,7 +19,9 @@ use Maatify\PerCsKit\Report\Outcome;
  * so the caller can never count it as data: PHP kept under another name is reported, not silently omitted. Identification
  * reads only the start of the file, plus the real PHP blocks (opening tokens of the engine's tokenizer) of markup templates named `html`,
  * `htm` or `xhtml`; prose or data that merely contains an example of PHP further in is not PHP. A PHP
- * file with neither a selected name nor such a start is not identifiable, a stated limit. An inventory that captures no
+ * file with neither a selected name nor such a start is not identifiable by the inventory, a stated limit that the consumer closes
+ * for the files it knows by declaring them (`--php-source`, DEC-010, matched by the composed verification against the files and ignored
+ * paths this inventory returns). An inventory that captures no
  * PHP file and has no refusal is reported as `EMPTY_INVENTORY` (Unresolved), never as a clean pass.
  *
  * Refusals: anything that cannot be read exactly is refused with an Error diagnostic instead of being skipped: a

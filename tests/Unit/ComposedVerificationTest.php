@@ -511,9 +511,10 @@ final class ComposedVerificationTest extends TestCase
         [$run] = $this->run(['src/a.php' => self::GOOD, 'src/page.tpl' => self::MIXED], ['src'], $failing, [], null, ['src/page.tpl']);
         $this->assertSame(['E:STRATEGY_B_TOOL_FAILED@', 'U:PHP_SOURCE_NOT_SELECTED@src/page.tpl'], $this->findings($run));
         $this->assertSame(2, $run->report->exitCode());
+        // The stopped lane and the token comparison (which needs all three lanes) are missing; every independent check is counted.
         $missing = $run->report->missingChecks();
-        $this->assertSame(true, in_array(RequiredChecks::CLASS_DEFINITION_LANE, $missing, true), 'the stopped lane is not counted');
-        $this->assertSame(false, in_array(RequiredChecks::BASE_PRESET_LANE, $missing, true), 'a lane that completed is counted');
+        sort($missing);
+        $this->assertSame([RequiredChecks::CLASS_DEFINITION_LANE, RequiredChecks::TOKEN_COMPARISON], $missing);
     }
 
     public function testADeclaredNumericNameKeepsItsStringIdentity(): void
@@ -546,6 +547,12 @@ final class ComposedVerificationTest extends TestCase
         [$plain] = $this->run(['src/a.php' => self::GOOD, 'views/' => ''], ['src', 'views']);
         $this->assertSame(['U:EMPTY_INVENTORY@views'], $this->findings($plain));
         $this->assertSame(3, $plain->report->exitCode());
+        // An empty root stops the run after the traversal (the inventory alone is executed): the file of the other root is
+        // captured, not examined, and the seven checks that need files are missing.
+        $this->assertSame([0, 1], [$plain->examined, $plain->captured]);
+        $missing = $plain->report->missingChecks();
+        sort($missing);
+        $this->assertSame(['base-preset-lane', 'class-definition-lane', 'method-argument-space-lane', 'php-syntax-validation', 'supplemental-baseline-gaps', 'switch-case-verification', 'token-comparison'], $missing);
         // A refused entry is reported once, and a finding about the review records is not a refusal of a declared entry.
         $records = [new Diagnostic(Outcome::Error, 'RECORD_MALFORMED', 'src/page.tpl', 0, 'The record is malformed.')];
         [$withRecord] = $this->run(['src/a.php' => self::GOOD], ['src'], null, $records, null, ['src/page.tpl']);
