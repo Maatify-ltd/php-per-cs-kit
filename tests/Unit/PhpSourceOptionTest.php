@@ -187,7 +187,7 @@ final class PhpSourceOptionTest extends TestCase
         $message = ' is empty, contains a NUL byte or a parent segment, or is a stream-wrapper path.';
         [$status, $out] = $this->cli(self::TREE, ["--php-source=phar://\xFF", "--php-source=phar://\xFE", "src\xFF//", 'src', 'views']);
         $this->assertSame(2, $status);
-        $this->assertSame(true, str_contains($out, 'ERROR PHP_SOURCE_DECLARATION_REFUSED - The declared PHP source "phar://\\xFF"' . $message . "\n"), json_encode($out, JSON_THROW_ON_ERROR));
+        $this->assertSame(true, str_contains($out, 'ERROR PHP_SOURCE_DECLARATION_REFUSED - The declared PHP source "phar://\\xFF"' . $message . "\n"), json_encode($out, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
         $this->assertSame(true, str_contains($out, 'ERROR PHP_SOURCE_DECLARATION_REFUSED - The declared PHP source "phar://\\xFE"' . $message . "\n"));
         $this->assertSame(false, str_contains($out, "\u{fffd}") || str_contains($out, 'ufffd'), 'no substitution character');
         [, $roots] = $this->cli(self::TREE, ["\xFF//", "\xFE//"]);
