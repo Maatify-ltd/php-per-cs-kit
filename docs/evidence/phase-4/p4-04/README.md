@@ -196,4 +196,3 @@ One cumulative correction at head `523fd7a`; each item with its actual RED and G
 Local checks: own-source composed verification 97 captured, 97 examined, 8 of 8, ACCEPTED (real tool, PHP 8.5.13); guard controls, Route B and whitespace pass; the dependency lanes are in the handoff.
 
 CI note: the first run on `91ca791` (48128662154) failed only in the Static mutation step: five existing mutants of `OneLine` and of the raw printing of a message and of the roots (181, 182, 183, 187, 188) were INVALID, not survivors, because the new invalid-byte test built its failure message with `JSON_THROW_ON_ERROR` from the mutant's raw invalid bytes, so the run crashed instead of failing an assertion. The message now substitutes invalid bytes (it is not an assertion of the test); the five mutants are killed 5 of 5 in a local Linux run, and all other jobs of that run were green.
-
