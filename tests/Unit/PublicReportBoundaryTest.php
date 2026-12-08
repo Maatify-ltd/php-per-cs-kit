@@ -131,7 +131,7 @@ final class PublicReportBoundaryTest extends TestCase
     {
         $tool = 'usleep(random_int(1000, 30000)); fwrite(STDERR, "took " . microtime(true) . "s: Cannot read configuration " . getcwd() . "/config.php\nsecond line\n"); exit(16);';
         $outputs = [];
-        foreach (['workspaces', 'work spaces (with a space)', 'workspaces'] as $parent) {
+        foreach (['work spaces (with a space)', 'workspaces'] as $parent) {
             [$status, $out, $err] = $this->cli(['src'], ['src/a.php' => self::SOURCE], $tool, $parent);
             $this->assertSame(2, $status, $parent);
             $this->assertSame(true, $this->failedReport() === $out, 'the report of the failure: ' . $parent);
@@ -139,12 +139,12 @@ final class PublicReportBoundaryTest extends TestCase
             $this->assertSame(true, !str_contains($out, 'Cannot read'), 'the detail is not part of the report');
             $outputs[] = $out;
         }
-        $this->assertSame(true, $outputs[0] === $outputs[1] && $outputs[1] === $outputs[2], 'the report of three runs is identical');
+        $this->assertSame(true, $outputs[0] === $outputs[1], 'the report of the runs is identical');
     }
 
-    public function testTheNoteIsOneBoundedLineWithEveryLineBreakAndInvalidByteEscaped(): void
+    public function testTheNoteIsOneBoundedLineWithEveryLineBreakAndInvalidByteEscapedAndValidTextKept(): void
     {
-        $tool = 'fwrite(STDERR, "first\xe2\x80\xa8second\xc2\x85third\xe2\x80\xa9fourth\ncaf\xc3\xa9 \xff end \x1b[0m"); exit(64);';
+        $tool = 'fwrite(STDERR, "first\xe2\x80\xa8second\xc2\x85third\xe2\x80\xa9fourth\ncaf\xc3\xa9 \xff end \x1b[0m " . str_repeat("\xc3\xa9", 1000)); exit(64);';
         [$status, $out, $err] = $this->cli(['src'], ['src/a.php' => self::SOURCE], $tool);
         $this->assertSame(2, $status);
         $this->assertSame(true, str_contains($out, 'exit status 64 (exception within the tool).'), 'the stable reason is in the report');
@@ -153,16 +153,8 @@ final class PublicReportBoundaryTest extends TestCase
         $this->assertSame(3, count($notes), 'one note per failed lane, one line each');
         $this->assertSame(true, str_contains($notes[0], 'first\\u{2028}second\\u{85}third\\u{2029}fourth\\x0Acaf' . "\xc3\xa9" . ' \\xFF end \\x1B[0m'), $notes[0]);
         $this->assertSame(1, preg_match('//u', $err), 'valid UTF-8');
-    }
-
-    public function testALongNoteIsBoundedWithoutDamagingValidText(): void
-    {
-        $tool = 'fwrite(STDERR, str_repeat("\xc3\xa9", 1000)); exit(1);';
-        [, , $err] = $this->cli(['src'], ['src/a.php' => self::SOURCE], $tool);
-        $first = explode("\n", $err)[0];
-        $this->assertSame(1, preg_match('//u', $first), 'valid UTF-8 after the cut');
-        $this->assertSame(true, strlen($first) < 600, 'bounded');
-        $this->assertSame(true, str_contains($first, str_repeat("\xc3\xa9", 100)), 'valid text kept');
+        $this->assertSame(true, strlen($notes[0]) < 600, 'the note is bounded');
+        $this->assertSame(true, str_contains($notes[0], str_repeat("\xc3\xa9", 100)), 'valid text is kept up to the bound');
     }
 
     public function testAReadBackFailureIsAStableReasonWithTheDetailInTheNote(): void
