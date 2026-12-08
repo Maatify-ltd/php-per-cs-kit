@@ -237,17 +237,16 @@ final class PublicReportBoundaryTest extends TestCase
         $this->assertContractLines($out, 'ordinary');
     }
 
-    public function testTwoDifferentPathsNeverPrintTheSameWhenOneHasALiteralEscapeAndTheOtherTheActualByte(): void
+    public function testTwoDifferentPathsNeverPrintTheSameWhenOneHasALiteralEscapeAndTheOtherTheActualCharacter(): void
     {
         $directory = $this->temporaryDirectory();
         mkdir($directory . '/src');
         file_put_contents($directory . '/src/a.php', self::SOURCE);
-        file_put_contents($directory . '/src/view\\xFF.phtml', '<p>literal</p>');
+        // Valid UTF-8 names only, so that every file system can hold them: the invalid-byte pair is proved by OneLineTest.
         file_put_contents($directory . '/src/c\\x0Ad.phtml', '<p>literal</p>');
         file_put_contents($directory . '/src/c' . "\n" . 'd.phtml', '<p>control</p>');
-        if (@file_put_contents($directory . '/src/view' . "\xff" . '.phtml', '<p>invalid</p>') === false) {
-            $this->markSkipped('this file system refuses a name with an invalid byte');
-        }
+        file_put_contents($directory . '/src/s\\u{2028}t.phtml', '<p>literal</p>');
+        file_put_contents($directory . '/src/s' . "\xe2\x80\xa8" . 't.phtml', '<p>separator</p>');
         file_put_contents($directory . '/tool', '');
         $out = '';
         $application = new Application(
@@ -266,14 +265,13 @@ final class PublicReportBoundaryTest extends TestCase
             chdir($previous === false ? '/' : $previous);
         }
 
-        $lines = explode("\n", $out);
         $paths = [];
-        foreach ($lines as $line) {
+        foreach (explode("\n", $out) as $line) {
             if (preg_match('/^(?:UNRESOLVED|ERROR) (PHP_SUFFIX_NOT_SELECTED|ENTRY_NAME_REFUSED) (\S+) /', $line, $found) === 1) {
                 $paths[] = $found[1] . ' ' . $found[2];
             }
         }
-        $expected = ['ENTRY_NAME_REFUSED src/c\\x0Ad.phtml', 'PHP_SUFFIX_NOT_SELECTED src/c\\x5Cx0Ad.phtml', 'PHP_SUFFIX_NOT_SELECTED src/view\\x5CxFF.phtml', 'PHP_SUFFIX_NOT_SELECTED src/view\\xFF.phtml'];
+        $expected = ['ENTRY_NAME_REFUSED src/c\\x0Ad.phtml', 'PHP_SUFFIX_NOT_SELECTED src/c\\x5Cx0Ad.phtml', 'PHP_SUFFIX_NOT_SELECTED src/s\\x5Cu{2028}t.phtml', 'PHP_SUFFIX_NOT_SELECTED src/s\\u{2028}t.phtml'];
         sort($paths);
         sort($expected);
         $this->assertSame(true, $paths === $expected, 'the printed identities: ' . json_encode($paths));

@@ -73,10 +73,8 @@ final class EntrypointFilesystemWarningTest extends TestCase
     public function testAnUnreadableToolOutputIsAFailureAndNeverAnEmptySuccess(): void
     {
         $this->requireNonRoot();
-        if (PHP_OS_FAMILY !== 'Linux') {
-            $this->markSkipped('the tool can only remove the permission of its own output file through /dev/stdout on Linux');
-        }
-        $tool = 'if ($argv[1] === "list-files") { echo "\'./copy/src/a.php\'\n"; chmod((string) realpath("/dev/stdout"), 0); } exit(0);';
+        // The runner opens the output of the `list` call as `<workspace>/list.out`, which is the tool's working directory.
+        $tool = 'if ($argv[1] === "list-files") { echo "\'./copy/src/a.php\'\n"; if (!chmod(getcwd() . "/list.out", 0)) { exit(1); } } exit(0);';
         [$status, $out, $err] = $this->entrypoint($tool, '1');
         $this->assertSame(2, $status);
         $this->assertSame(true, str_contains($out, "ERROR STRATEGY_B_WORKSPACE_FAILED - The output of the base tool (list) cannot be read.\n"), 'the stable finding: ' . json_encode($out));
