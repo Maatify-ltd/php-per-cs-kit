@@ -24,21 +24,21 @@ final class EntrypointFilesystemWarningTest extends TestCase
         mkdir($directory . '/src');
         file_put_contents($directory . '/src/a.php', self::SOURCE);
         file_put_contents($directory . '/tool.php', "<?php\n" . $toolBody);
+        if ($records !== null) {
+            $this->assertTrue(touch($directory . '/' . $records) && chmod($directory . '/' . $records, 0));
+        }
         $process = proc_open(
             [PHP_BINARY, '-d', 'display_errors=' . $display, '-d', 'log_errors=0', '-d', 'html_errors=0', '-d', 'error_reporting=-1', dirname(__DIR__, 2) . '/bin/per-cs-kit.php', 'check', '--tool=' . $directory . '/tool.php', ...($records === null ? [] : ['--records=' . $directory . '/' . $records]), 'src'],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            [1 => ['file', $directory . '/stdout.txt', 'w'], 2 => ['file', $directory . '/stderr.txt', 'w']],
             $pipes,
             $directory,
         );
         if (!is_resource($process)) {
             throw new AssertionFailed('the entry point process cannot be started');
         }
-        if ($records !== null) {
-            $this->assertTrue(touch($directory . '/' . $records) && chmod($directory . '/' . $records, 0));
-        }
-        $out = (string) stream_get_contents($pipes[1]);
-        $err = (string) stream_get_contents($pipes[2]);
         $status = proc_close($process);
+        $out = (string) file_get_contents($directory . '/stdout.txt');
+        $err = (string) file_get_contents($directory . '/stderr.txt');
 
         return [$status, $out, $err];
     }
