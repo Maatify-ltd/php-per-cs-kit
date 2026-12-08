@@ -134,7 +134,7 @@ final class PublicReportBoundaryTest extends TestCase
         foreach (['workspaces', 'work spaces (with a space)', 'workspaces'] as $parent) {
             [$status, $out, $err] = $this->cli(['src'], ['src/a.php' => self::SOURCE], $tool, $parent);
             $this->assertSame(2, $status, $parent);
-            $this->assertSame($this->failedReport(), $out, $parent);
+            $this->assertSame(true, $this->failedReport() === $out, 'the report of the failure: ' . $parent);
             $this->assertSame(true, str_contains($err, 'Cannot read configuration'), 'the tool detail stays available as a note: ' . $parent);
             $this->assertSame(true, !str_contains($out, 'Cannot read'), 'the detail is not part of the report');
             $outputs[] = $out;
@@ -171,7 +171,7 @@ final class PublicReportBoundaryTest extends TestCase
         $tool = 'if ($argv[1] === "list-files") { echo "\'./copy/src/a.php\'\n"; exit(0); } $c = getcwd(); mkdir($c . "/copy/locked"); chmod($c . "/copy/locked", 0); exit(0);';
         [$status, $out, $err] = $this->cli(['src'], ['src/a.php' => self::SOURCE], $tool, 'work spaces');
         $this->assertSame(2, $status);
-        $this->assertSame(true, str_contains($out, "ERROR STRATEGY_B_TREE_UNREADABLE - The rewritten tree cannot be read.\n"), $out);
+        $this->assertSame(true, str_contains($out, "ERROR STRATEGY_B_TREE_UNREADABLE - The rewritten tree cannot be read.\n"), 'the standard output');
         $this->assertSame(true, !str_contains($out, 'per-cs-kit-lane-') && !str_contains($out, 'work spaces'), 'no workspace path in the report');
         $this->assertSame(true, str_contains($err, 'Permission denied'), 'the detail is in the note');
         $this->assertContractLines($out, 'read-back');
@@ -183,11 +183,11 @@ final class PublicReportBoundaryTest extends TestCase
         [$status, $out] = $this->cliWithFake([$root], [$root . '/a.php' => self::SOURCE]);
         $this->assertSame(0, $status);
         $expected = "per-cs-kit check\nroots: src\\x0ARESULT ACCEPTED exit=0 diagnostics=0\nphp files captured: 1\nphp files examined: 1\nother files not examined: 0\nrequired checks executed: 8 of 8\nRESULT ACCEPTED exit=0 diagnostics=0\n";
-        $this->assertSame($expected, $out);
+        $this->assertSame(true, $expected === $out, 'the summary of the accepted run');
         [$status, $overlap] = $this->cliWithFake([$root, $root . '/sub'], [$root . '/a.php' => self::SOURCE]);
         $this->assertSame(2, $status);
         $this->assertContractLines($overlap, 'overlap');
-        $this->assertSame(true, str_contains($overlap, 'ERROR ROOT_OVERLAP - The roots "src\\x0ARESULT ACCEPTED exit=0 diagnostics=0" and "src\\x0ARESULT ACCEPTED exit=0 diagnostics=0/sub" overlap,'), $overlap);
+        $this->assertSame(true, str_contains($overlap, 'ERROR ROOT_OVERLAP - The roots "src\\x0ARESULT ACCEPTED exit=0 diagnostics=0" and "src\\x0ARESULT ACCEPTED exit=0 diagnostics=0/sub" overlap,'), 'the standard output');
     }
 
     public function testAnEntryTheToolCreatedWithALineBreakInItsNameCannotForgeALine(): void
@@ -197,7 +197,7 @@ final class PublicReportBoundaryTest extends TestCase
         [$status, $out] = $this->cli(['src'], ['src/a.php' => self::SOURCE], $tool);
         $this->assertSame(2, $status);
         $this->assertContractLines($out, 'tool-created entry');
-        $this->assertSame(true, str_contains($out, 'ERROR STRATEGY_B_TREE_CHANGED l\\x0ARESULT ACCEPTED exit=0 diagnostics=0 The tool left a symbolic link in the copy.'), $out);
+        $this->assertSame(true, str_contains($out, 'ERROR STRATEGY_B_TREE_CHANGED l\\x0ARESULT ACCEPTED exit=0 diagnostics=0 The tool left a symbolic link in the copy.'), 'the standard output');
         $this->assertSame(false, str_contains($out, $name));
     }
 
@@ -205,8 +205,8 @@ final class PublicReportBoundaryTest extends TestCase
     {
         [$status, $out, $err] = $this->cliWithFake(['src', "--records=nope\nper-cs-kit: forged"], ['src/a.php' => self::SOURCE]);
         $this->assertSame(2, $status);
-        $this->assertSame('', $out);
-        $this->assertSame(true, str_starts_with($err, 'per-cs-kit: The review records file "nope\\x0Aper-cs-kit: forged" cannot be read.' . "\n\n"), $err);
+        $this->assertSame(true, $out === '', 'a usage error prints no report');
+        $this->assertSame(true, str_starts_with($err, 'per-cs-kit: The review records file "nope\\x0Aper-cs-kit: forged" cannot be read.' . "\n\n"), 'the standard error');
         $this->assertSame(1, substr_count($err, "\nper-cs-kit:") + (str_starts_with($err, 'per-cs-kit:') ? 1 : 0));
     }
 
@@ -233,15 +233,15 @@ final class PublicReportBoundaryTest extends TestCase
             chdir($previous === false ? '/' : $previous);
         }
         $this->assertSame(2, $status);
-        $this->assertSame($this->failedReport(), $out);
-        $this->assertSame(1, preg_match('/^per-cs-kit: note \(not part of the report\): base tool \(list\) reported: Cannot read <workspace>\/config\.php$/m', $err), $err);
+        $this->assertSame(true, $this->failedReport() === $out, 'the report of the native run');
+        $this->assertSame(1, preg_match('/^per-cs-kit: note \(not part of the report\): base tool \(list\) reported: Cannot read <workspace>\/config\.php$/m', $err), 'the standard error');
     }
 
     public function testOrdinaryFindingsKeepTheirPathsAndMessagesUnchanged(): void
     {
         [$status, $out] = $this->cliWithFake(['src'], ['src/a.php' => self::SOURCE, 'src/view.phtml' => '<?php echo 1;']);
         $this->assertSame(3, $status);
-        $this->assertSame(true, str_contains($out, "UNRESOLVED PHP_SUFFIX_NOT_SELECTED src/view.phtml The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.\n"), $out);
+        $this->assertSame(true, str_contains($out, "UNRESOLVED PHP_SUFFIX_NOT_SELECTED src/view.phtml The name has a PHP-associated suffix but only `.php` is selected as PHP source, so this file was not examined.\n"), 'the standard output');
         $this->assertContractLines($out, 'ordinary');
     }
 }
