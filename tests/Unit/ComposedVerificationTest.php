@@ -503,7 +503,7 @@ final class ComposedVerificationTest extends TestCase
         $this->assertSame($before, $after);
     }
 
-    public function testAFailedLaneBesideADeclaredFileIsAnErrorAndOnlyThatLaneIsNotCounted(): void
+    public function testAFailedLaneBesideADeclaredFileIsAnErrorAndTheLaneAndTheTokenComparisonAreNotCounted(): void
     {
         $failing = static fn(FixerLane $lane, array $files): FixerRunResult => $lane === FixerLane::ClassDefinition
             ? FixerRunResult::failed(new Diagnostic(Outcome::Error, 'STRATEGY_B_TOOL_FAILED', '', 0, 'The base tool (list) ended with exit status 16 (configuration error).'))

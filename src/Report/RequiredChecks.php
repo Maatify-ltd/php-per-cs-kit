@@ -9,12 +9,12 @@ namespace Maatify\PerCsKit\Report;
  *
  * The list is the single place that states what "complete" means for the composed command; callers cannot supply their own. A report refuses an
  * identifier that is not in this list, and a check that did not run to completion keeps the report incomplete (a non-success), so no run can end
- * as compliant while any identifier is missing.
+ * as compliant while any identifier is missing (the verdict is then the worst outcome of the findings plus an Unresolved incompleteness finding).
  * See docs/implementation/PHASE4_OBLIGATION_LEDGER.md for the obligation behind each identifier.
  */
 final class RequiredChecks
 {
-    /** Source inventory and tokenization of every PHP file (implemented). */
+    /** Source inventory: capture of the PHP files below the roots, which establishes the scope; parsing belongs to the other checks (implemented). */
     public const string SOURCE_INVENTORY = 'source-inventory';
 
     /** Exact non-whitespace token comparison used to prove a rewrite is whitespace only (implemented). */

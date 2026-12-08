@@ -9,7 +9,8 @@ namespace Maatify\PerCsKit\Report;
  *
  * The set of required checks is the canonical {@see RequiredChecks::all()} and cannot be replaced by the caller. A
  * run is compliant only when it holds no diagnostic and every required check has been executed. While any required
- * check is missing the verdict is {@see Outcome::Unresolved} with an explicit `INCOMPLETE_VERIFICATION` diagnostic. Partial aggregation
+ * check is missing the report adds an Unresolved `INCOMPLETE_VERIFICATION` diagnostic and the verdict is the worst outcome of all
+ * diagnostics (Error over Violation over Unresolved): it may be an Error or a Violation, never Accepted. Partial aggregation
  * without a verdict is {@see DiagnosticList}.
  */
 final readonly class VerificationReport

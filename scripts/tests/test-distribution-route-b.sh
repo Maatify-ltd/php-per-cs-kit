@@ -13,8 +13,10 @@ set -euo pipefail
 # under the same dependency policy; nothing is copied from the isolated tool root, whose own lock lives below tools/ and is
 # excluded), and a source file. That preparation is part of the test, not behaviour of the kit. A baseline of the manifest,
 # the lock and the sources (names and bytes) is taken before the tool is installed. Assertions: the baseline is unchanged
-# after the isolated tool resolution and platform check, and after the installed command ran (the deliberately added
-# violating file is a test mutation, removed before the last comparison); the comparison itself is shown to reject a changed
+# after the isolated tool resolution and platform check, and each installed command run (checked immediately after the accepting run; for the
+# violating run against a snapshot taken just before it that includes the deliberately added violating file, compared before that
+# file is removed; a changed or deleted violating file is shown to be detected) and, after the test's own file was removed, once more
+# against the original baseline; a snapshot whose producers fail is an error, never an equal snapshot; the comparison itself is shown to reject a changed
 # lock, a deleted lock and a changed manifest, and to ignore the tool root; the command works after the source checkout, the
 # installed tests, scripts and docs are deleted (no dependency on a checkout, on test files or on a global tool); the exit
 # statuses are 0 and 8; the installed php-cs-fixer satisfies ^3.95.32 (exactly 3.95.32 at the lowest resolution).
@@ -29,7 +31,8 @@ command -v composer >/dev/null && command -v jq >/dev/null || { echo 'composer a
 lanes=("$@"); [[ ${#lanes[@]} -gt 0 ]] || lanes=(lowest highest)
 # The names and the bytes of every consumer file; the isolated tool root (tools/) is not part of the consumer.
 listing() { (cd "$1" && find . -path ./tools -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256); }
-fingerprint() { listing "$1" | shasum -a 256; }
+# A snapshot is valid only when its producers succeeded and listed something: a failed producer is an error, never an empty snapshot.
+fingerprint() { local l; l="$(listing "$1")" || return 1; [[ -n "$l" ]] || return 1; printf '%s\n' "$l" | shasum -a 256; }
 
 for lane in "${lanes[@]}"; do
   case "$lane" in lowest | highest) ;; *) echo "unknown lane $lane" >&2; exit 2 ;; esac
@@ -54,7 +57,9 @@ for lane in "${lanes[@]}"; do
   # The baseline is taken before the tool is installed, independently of anything the installation produces.
   baseline="$(fingerprint "$project")"; listing "$project" > "$dir/baseline.listing"
   lock_before="$(shasum -a 256 < "$project/composer.lock" | cut -d' ' -f1)"; manifest_before="$(shasum -a 256 < "$project/composer.json" | cut -d' ' -f1)"
-  consumer_unchanged() { [[ "$baseline" == "$(fingerprint "$project")" ]]; }
+  # Equality with a given snapshot; a snapshot that cannot be taken counts as a mismatch (status 2), never as equal.
+  matches() { local now; now="$(fingerprint "$project")" || return 2; [[ "$1" == "$now" ]]; }
+  consumer_unchanged() { matches "$baseline"; }
   flags=(--no-interaction --no-progress --working-dir="$project/tools/per-cs-kit")
   [[ "$lane" == lowest ]] && flags+=(--prefer-lowest)
   if composer update "${flags[@]}" >"$dir/composer.log" 2>&1 && composer check-platform-reqs --working-dir="$project/tools/per-cs-kit" >>"$dir/composer.log" 2>&1; then
@@ -78,11 +83,22 @@ for lane in "${lanes[@]}"; do
   (cd "$project" && tools/per-cs-kit/vendor/bin/per-cs-kit check src) >"$dir/good.out" 2>"$dir/good.err" || status=$?
   [[ "$status" == 0 ]] && grep -q 'required checks executed: 8 of 8' "$dir/good.out" && ok "$lane: the installed command accepts the project with all eight required checks" \
     || { bad "$lane: the installed command exited $status"; cat "$dir/good.out" "$dir/good.err" >&2; }
+  consumer_unchanged && ok "$lane: immediately after the accepting run the consumer's manifest, lock and sources are byte-identical to the baseline" \
+    || { bad "$lane: the accepting run changed the consumer"; diff "$dir/baseline.listing" <(listing "$project") >&2 || true; }
   printf '<?php\n$a=1;\n' > "$project/src/Bad.php"
+  # The snapshot that includes the test's own violating file, taken before the violating run: that run must leave it, and everything else, as it was.
+  negative="$(fingerprint "$project")"
   status=0
   (cd "$project" && tools/per-cs-kit/vendor/bin/per-cs-kit check src) >"$dir/bad.out" 2>"$dir/bad.err" || status=$?
   [[ "$status" == 8 ]] && grep -q 'VIOLATION STRATEGY_B_BASE_RULE_DIFFERENCE src/Bad.php' "$dir/bad.out" && ok "$lane: a violating file is exit 8" \
     || { bad "$lane: the violating project exited $status"; cat "$dir/bad.out" "$dir/bad.err" >&2; }
+  matches "$negative" && ok "$lane: immediately after the violating run (the test's violating file still in place) the consumer is byte-identical to its pre-run snapshot" \
+    || { bad "$lane: the violating run changed the consumer or its violating file"; diff "$dir/baseline.listing" <(listing "$project") >&2 || true; }
+  # Controls of that comparison, before the violating file is removed: a changed and a deleted violating file are detected.
+  cp "$project/src/Bad.php" "$dir/bad.keep"
+  printf '// changed\n' >> "$project/src/Bad.php"; matches "$negative" && bad "$lane: a changed violating file was not detected" || ok "$lane: the pre-run snapshot of the violating file rejects a changed file"
+  rm -f "$project/src/Bad.php"; matches "$negative" && bad "$lane: a deleted violating file was not detected" || ok "$lane: the pre-run snapshot of the violating file rejects a deleted file"
+  cp "$dir/bad.keep" "$project/src/Bad.php"; matches "$negative" && ok "$lane: the violating file restored, the snapshot matches again" || bad "$lane: the violating file was not restored"
   rm -f "$project/src/Bad.php"
   if consumer_unchanged && [[ "$(shasum -a 256 < "$project/composer.lock" | cut -d' ' -f1)" == "$lock_before" && "$(shasum -a 256 < "$project/composer.json" | cut -d' ' -f1)" == "$manifest_before" ]]; then
     ok "$lane: after the installed command ran (and the test's own violating file was removed) the consumer's manifest, lock and sources are byte-identical to the baseline (lock sha256 $lock_before, manifest sha256 $manifest_before)"
@@ -96,6 +112,7 @@ for lane in "${lanes[@]}"; do
   cp "$dir/lock.keep" "$project/composer.lock"; rm -f "$project/composer.lock"; consumer_unchanged && bad "$lane: a deleted consumer lock was not detected" || ok "$lane: the preservation check rejects a deleted consumer lock"
   cp "$dir/lock.keep" "$project/composer.lock"; printf '\n' >> "$project/composer.json"; consumer_unchanged && bad "$lane: a changed consumer manifest was not detected" || ok "$lane: the preservation check rejects a changed consumer manifest"
   cp "$dir/manifest.keep" "$project/composer.json"; printf '\n' >> "$project/tools/per-cs-kit/composer.lock"; consumer_unchanged && ok "$lane: a change inside the tool root is not read as a change of the consumer" || bad "$lane: the tool root counted as part of the consumer"
+  fingerprint "$dir/does-not-exist" >/dev/null 2>&1 && bad "$lane: a failed snapshot producer was accepted" || ok "$lane: a snapshot whose producer fails is an error, not an empty snapshot"
   consumer_unchanged && ok "$lane: the baseline is restored after the controls" || bad "$lane: the baseline was not restored after the controls"
 done
 
