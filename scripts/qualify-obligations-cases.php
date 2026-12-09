@@ -12,7 +12,8 @@ declare(strict_types=1);
 //                checks and of the switch checker, so that every code is reconciled one by one (the table of the evidence).
 //
 // A case: [outcome, obligation, expected findings, source, lowest PHP that parses it, records].
-//   outcome   'accept' (exit 0, no finding), 'violation' (exit 8) or 'unresolved' (exit 3, no Violation and no Error).
+//   outcome   'accept' (exit 0, no finding), 'violation' (exit 8), 'unresolved' (exit 3, no Violation and no Error), 'error' (exit 2) or
+//             'parse-error' (source the PHP of the run cannot parse: a coherent Error with the run marked incomplete, never Accepted).
 //   expected findings: a list of `V:CODE` / `U:CODE` / `E:CODE` entries, optionally `V:CODE~text` where the message must also
 //             contain text. All of them must be present; additional legitimate findings (the retained base rule, a second
 //             obligation of the same source) are allowed and recorded, and never replace the expected ones.
@@ -23,6 +24,7 @@ declare(strict_types=1);
 $file = static fn(string $body): string => "<?php\n\ndeclare(strict_types=1);\n\n" . $body . "\n";
 $class = "\nfinal class C\n{\n    public int \$p = 1;\n}";
 $sw = static fn(string $body): string => $file("switch (\$v) {\n" . $body . '}');
+$lines = static fn(string ...$line): string => implode("\n", $line);
 $rec = static fn(int $line, string ...$fields): string => implode("\t", ['src/case.php', (string) $line, ...$fields]) . "\n";
 
 $specimens = [
@@ -83,8 +85,8 @@ $gaps = [
     'attribute-parameter-inline-spacing' => ['violation', '§12.2 one space after an inline parameter attribute', ['V:ATTRIBUTE_PARAMETER_INLINE_SPACING'], $file("function f(#[A]  int \$a): void\n{\n    echo \$a;\n}")],
     'attribute-parameter-not-own-line' => ['violation', '§12.2 parameter attribute on its own line in a split list', ['V:ATTRIBUTE_PARAMETER_NOT_OWN_LINE'], $file("function f(\n    #[A] int \$a,\n    int \$b,\n): void {\n    echo \$a, \$b;\n}")],
     'attribute-parameter-indent' => ['violation', '§12.2 parameter attribute indentation', ['V:ATTRIBUTE_PARAMETER_INDENT'], $file("function f(\n    #[A]\n        int \$a,\n): void {\n    echo \$a;\n}")],
-    'attribute-parameter-undecided' => ['violation', '§12.2 an indentation that begins inside a comment is undecided, never proven', ['U:ATTRIBUTE_INDENT_UNDECIDED'], $file("function f(\n    #[A]\n    /* a\n b */ int \$a,\n): void {\n    echo \$a;\n}")],
-    'attribute-unsupported' => ['violation', '§12 a docblock in the constructor arguments of an anonymous class is Unresolved (the retained base rule reports the layout beside it)', ['U:ATTRIBUTE_UNSUPPORTED'], $file("/** Doc. */\n\n\$o = new\n    #[A]\n    class(/** Own. */ 1) {\n    };")],
+    'attribute-parameter-undecided' => ['violation', '§12.2 an indentation that begins inside a comment is undecided, never proven', ['U:ATTRIBUTE_INDENT_UNDECIDED', 'V:STRATEGY_B_UNCLASSIFIED_EDIT~The method_argument_space rule'], $file("function f(\n    #[A]\n    /* a\n b */ int \$a,\n): void {\n    echo \$a;\n}")],
+    'attribute-unsupported' => ['violation', '§12 a docblock in the constructor arguments of an anonymous class is Unresolved (the retained base rule reports the layout beside it)', ['U:ATTRIBUTE_UNSUPPORTED', 'V:STRATEGY_B_UNCLASSIFIED_EDIT~The class_definition rule', 'V:STRATEGY_B_BASE_RULE_DIFFERENCE'], $file("/** Doc. */\n\n\$o = new\n    #[A]\n    class(/** Own. */ 1) {\n    };")],
     // ---- anonymous classes (§8, §12.2) ----
     'anonymous-valid' => ['accept', '§8 attribute on the line after new, declaration on its own line', [], $file("\$o = new\n    #[Marker]\n    class {};")],
     'anonymous-attribute-on-new-line' => ['violation', '§8 the attribute does not share the line of new', ['V:ANONYMOUS_CLASS_ATTRIBUTE_ON_NEW_LINE'], $file("\$o = new #[Marker]\n    #[Other]\n    class {};")],
@@ -95,7 +97,7 @@ $gaps = [
     'anonymous-attribute-shared-line' => ['violation', '§12.2 separate attribute blocks on separate lines', ['V:ANONYMOUS_CLASS_ATTRIBUTE_SHARED_LINE'], $file("\$o = new\n    #[A] #[B]\n    class {};")],
     'anonymous-attribute-blank-line' => ['violation', '§12.2 no blank line between attribute blocks', ['V:ANONYMOUS_CLASS_ATTRIBUTE_BLANK_LINE'], $file("\$o = new\n    #[A]\n\n    #[B]\n    class {};")],
     'anonymous-docblock-blank-line' => ['violation', '§12.2 no blank line between the docblock and the attributes of an anonymous class', ['V:ATTRIBUTE_BLANK_LINE'], $file("/** Attached. */\n\n\$o = new\n    #[A]\n    class {\n    };")],
-    'anonymous-indent-undecided' => ['violation', '§8 an indentation that begins inside a comment is undecided, never proven', ['U:ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED'], $file("\$o = new\n    #[A]\n    /* a\n b */ #[B]\n    class {};")],
+    'anonymous-indent-undecided' => ['violation', '§8 an indentation that begins inside a comment is undecided, never proven', ['U:ANONYMOUS_CLASS_ATTRIBUTE_INDENT_UNDECIDED', 'V:ATTRIBUTE_NOT_OWN_LINE'], $file("\$o = new\n    #[A]\n    /* a\n b */ #[B]\n    class {};")],
     'anonymous-declaration-undecided' => ['unresolved', '§8 a declaration indentation that begins inside a comment is undecided, never proven', ['U:ANONYMOUS_CLASS_DECLARATION_INDENT_UNDECIDED'], $file("\$x = new\n    #[A]\n    /* comment\n     */ class {};")],
     // ---- pipe (§6, PHP 8.5 syntax) ----
     'pipe-valid' => ['accept', '§6 pipe: spaces around the operator and leading placement', [], $file("\$r = \$a\n    |> strtoupper(...)\n    |> trim(...);"), '8.5.0'],
@@ -125,6 +127,49 @@ $gaps = [
     'switch-unsupported-syntax' => ['unresolved', '§5.2 a goto label is never turned into success by a claim', ['U:SWITCH_UNSUPPORTED_SYNTAX'], $sw("    case 1:\n        done:\n        echo 'x';\n        // Deliberate fall-through.\n    case 2:\n        break;\n")],
     'switch-final-case-unterminated' => ['violation', '§5.2 the final non-empty case terminates', ['V:SWITCH_FINAL_CASE_UNTERMINATED'], $sw("    case 1:\n        break;\n    case 2:\n        echo 'x';\n")],
     'switch-claim-on-final-case' => ['violation', '§5.2 no fall-through claim on the final case', ['V:SWITCH_CLAIM_ON_FINAL_CASE'], $sw("    case 1:\n        break;\n    case 2:\n        echo 'x';\n        break;\n        // no break\n")],
+    // ---- the surfaces P4-04 left not examined (F11-04): each is a conforming case that is Accepted and nonconforming cases that are
+    //      rejected, through the actual command. The cause is the rule that the retained preset configuration applies, observed here and
+    //      not assumed: the strategy B lane reports a rejected layout either as a difference of the base preset (STRATEGY_B_BASE_RULE_DIFFERENCE,
+    //      whitespace only) or, for an argument list, as the method_argument_space rule or a token difference (a comma or the array form). ----
+    // §11 arrays: each subsequent line is indented once; the closing bracket on the next line after the last value.
+    'array-indent-valid' => ['accept', '§11 nested multi-line array, each line indented once', [], $file($lines('$list = [', '    1,', '    [', '        2,', '    ],', '];'))],
+    'array-indent-spec-example' => ['accept', '§11 the example of the specification', [], $file($lines('$arr1 = [\'single\', \'line\', \'declaration\'];', '', '$arr2 = [', '    \'multi\',', '    \'line\',', '    \'declaration\',', '    [\'values\' => 1, 5, 7],', '    [', '        \'nested\',', '        \'array\',', '    ],', '];'))],
+    'array-indent-too-deep' => ['violation', '§11 a subsequent line indented more than once', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('$list = [', '        1,', '        2,', '];'))],
+    'array-indent-too-shallow' => ['violation', '§11 a subsequent line not indented', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('$list = [', '1,', '2,', '];'))],
+    'array-indent-closer' => ['violation', '§11 the closing bracket indented with the values', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('$list = [', '    1,', '    2,', '    ];'))],
+    'array-indent-nested' => ['violation', '§11 a nested array not indented once more', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('$list = [', '    1,', '    [', '    2,', '    ],', '];'))],
+    // §11 arrays MUST be declared using the short array syntax.
+    'array-short-syntax-valid' => ['accept', '§11 the short array syntax', [], $file('$list = [1, 2];')],
+    'array-long-form' => ['violation', '§11 the long array( form is rejected', ['V:STRATEGY_B_TOKEN_DIFFERENCE~T_ARRAY "array" became'], $file('$list = array(1, 2);')],
+    'array-long-form-multiline' => ['violation', '§11 the long array( form split across lines is rejected', ['V:STRATEGY_B_TOKEN_DIFFERENCE~T_ARRAY "array" became'], $file($lines('$list = array(', '    1,', '    2,', ');'))],
+    // §12.3 the arguments of an attribute split across lines follow the rules of multi-line function calls (§4.7).
+    'attribute-arguments-valid' => ['accept', '§12.3 a multi-line attribute argument list: one argument per line, trailing comma, closer on its own line', [], $file($lines('#[Complex(', "    prop: 'val',", '    other: 5,', ')]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-arguments-method-valid' => ['accept', '§12.3 the same on a method, beside two further blocks (the specification example)', [], $file($lines('final class T', '{', '    #[Complex(', "        prop: 'val',", '        other: 5,', '    )]', '    #[Other, Stuff]', '    public function f(): int', '    {', '        return 1;', '    }', '}'))],
+    'attribute-arguments-two-per-line' => ['violation', '§12.3 two arguments on one line of a split list', ['V:STRATEGY_B_UNCLASSIFIED_EDIT~The method_argument_space rule'], $file($lines('#[Complex(', "    prop: 'val', other: 5,", ')]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-arguments-closer-same-line' => ['violation', '§12.3 the closing parenthesis on the line of the last argument', ['V:STRATEGY_B_UNCLASSIFIED_EDIT~The method_argument_space rule'], $file($lines('#[Complex(', "    prop: 'val',", '    other: 5,)]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-arguments-first-on-opener' => ['violation', '§12.3 the first argument on the line of the opening parenthesis', ['V:STRATEGY_B_UNCLASSIFIED_EDIT~The method_argument_space rule'], $file($lines("#[Complex(prop: 'val',", '    other: 5,', ')]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-arguments-no-trailing-comma' => ['violation', '§12.3 and §2.6 a split list without the trailing comma', ['V:STRATEGY_B_TOKEN_DIFFERENCE~became ,'], $file($lines('#[Complex(', "    prop: 'val',", '    other: 5', ')]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-arguments-indent' => ['violation', '§12.3 the arguments of a split list indented more than once', ['V:STRATEGY_B_UNCLASSIFIED_EDIT~The method_argument_space rule'], $file($lines('#[Complex(', "        prop: 'val',", '        other: 5,', ')]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    // §12.1 the name follows `#[` with no space; `]` follows the last character with no preceding space.
+    'attribute-delimiters-valid' => ['accept', '§12.1 no space inside the attribute block delimiters', [], $file($lines('#[Foo, Bar(1)]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-space-after-opener' => ['violation', '§12.1 a space after #[', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('#[ Foo]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-space-before-closer' => ['violation', '§12.1 a space before ] after the name', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('#[Foo ]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-space-before-closer-arguments' => ['violation', '§12.1 a space before ] after the closing parenthesis', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('#[Foo(1) ]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    'attribute-space-inside-parentheses' => ['violation', '§12.1 and §4.7 spaces inside the argument parentheses', ['V:STRATEGY_B_BASE_RULE_DIFFERENCE~whitespace edits'], $file($lines('#[Foo( 1 )]', 'final class T', '{', '    public int $p = 1;', '}'))],
+    // ---- the codes that need source the engine cannot parse (§5.3 of the evidence): the grammar-rejected specimens of the component
+    //      tests, through the command. The command stops at the parse failure with the run marked incomplete and never Accepted; the
+    //      component diagnostics (ARRAY_UNSUPPORTED, ENUM_UNSUPPORTED, ANONYMOUS_CLASS_ATTRIBUTE_UNSUPPORTED, PIPE_UNBALANCED_STRUCTURE,
+    //      YIELD_FROM_UNSUPPORTED) are proved by the component tests alone. ----
+    'grammar-array-unestablished-owner' => ['parse-error', 'a brace the structure does not establish before a multi-line bracket group', [], $file($lines('$x = 1 {', '}', '[1,', '    2];'))],
+    'grammar-enum-without-body' => ['parse-error', 'an enum whose body does not open', [], $file('enum Suit')],
+    'grammar-anonymous-attribute-unclosed' => ['parse-error', 'an unclosed attribute block after new', [], $file($lines('$o = new', '    #[Marker', '    class {};'))],
+    'grammar-anonymous-attribute-dangling' => ['parse-error', 'attributes after new that no class declaration follows', [], $file($lines('$o = new', '    #[Marker]', '    Foo;'))],
+    'grammar-pipe-unbalanced' => ['parse-error', 'a pipe after an unbalanced closing parenthesis', [], $file($lines('$r = $a', '    )', '    |> f(...);'))],
+    'grammar-yield-from-without-operand' => ['parse-error', 'yield from without an operand', [], $file('yield from')],
+    'grammar-yield-from-array-unclosed' => ['parse-error', 'yield from with an array literal that is not closed', [], $file($lines('yield from [', '    1,'))],
+    // RECORD_AMBIGUOUS is reachable on parsable source: one record cannot attest two occurrences on one source line (the layout of the
+    // line is also a base preset difference, kept beside the Unresolved result).
+    'record-ambiguous' => ['violation', '§5.2 one record cannot authorize two distinct occurrences on one line', ['U:RECORD_AMBIGUOUS', 'V:STRATEGY_B_BASE_RULE_DIFFERENCE'], $file("switch (\$a) { case 1: echo 'x'; /* Left out on purpose so the next case handles it. */ case 2: break; } switch (\$b) { case 1: echo 'x'; /* Left out on purpose so the next case handles it. */ case 2: break; }"), '', $rec(5, 'case 1:', 'Left out on purpose so the next case handles it.')],
 ];
 
 return ['specimens' => $specimens, 'gaps' => $gaps];

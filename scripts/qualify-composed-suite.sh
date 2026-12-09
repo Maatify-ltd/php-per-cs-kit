@@ -15,7 +15,7 @@ set -euo pipefail
 # 14505abd4e3790a02c0e0830aa3bd273ebbc0e70, kept in docs/evidence/phase-5/p5-01/suite-2.0.0.tar (an archive, so that no PHP
 # file outside the verified roots exists) and verified here against the Git blob ids of that commit before use. Nothing in them is
 # edited. The review records come from the `review` metadata of fixtures.php (every marked case, negative controls included).
-# The verification command that the runner starts is repository-owned `tools/suite-command.sh` of the scratch run: it executes the
+# The verification command that the runner starts is repository-owned `scripts/qualify-composed-suite-command.sh`: it executes the
 # real `per-cs-kit check --records=<the record of the fixture present> src` unchanged, preserves its exit status and keeps its output per fixture, so that the
 # complete result (diagnostics, executed checks) can be judged and not the exit status alone.
 # Prerequisites: php, composer, jq, git, tar, network access to Packagist. It never uses --ignore-platform-reqs.
@@ -33,6 +33,9 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
+# An earlier record at the evidence path never stands for a later attempt: it is removed before anything else can fail, and a record is
+# written (atomically) only by a run in which everything held.
+[[ -z "$evidence" ]] || rm -f -- "$evidence"
 case "$expect" in full | partial) ;; *) echo "unknown expectation $expect" >&2; exit 2 ;; esac
 [[ -x "$php_bin" ]] || { echo "not executable: $php_bin" >&2; exit 2; }
 for tool in composer jq git tar shasum; do command -v "$tool" >/dev/null || { echo "Missing prerequisite: $tool" >&2; exit 1; }; done
@@ -41,12 +44,14 @@ central_commit=14505abd4e3790a02c0e0830aa3bd273ebbc0e70
 blob_id() { case "$1" in README.md) echo 3b1849f4c41fd746e6121b4e34b4c4fa8049f6c8 ;; check.php) echo 2c57168daaca5c907be396d85a85a36e8ef89e60 ;; fixtures.php) echo 648a66b8066b57d466dee60dd2e967daebd8662e ;; esac; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/per-cs-kit-suite.XXXXXXXX")"
 work="$(cd -- "$work" && pwd -P)"
-trap 'rm -rf -- "$work"' EXIT
+evidence_tmp=
+trap 'rm -rf -- "$work" "${evidence_tmp:-}"' EXIT
 failed=0
 ok() { echo "PASS: $1"; }
 bad() { echo "FAIL: $1" >&2; failed=1; }
 # The PHP under test is the first one on the path, for Composer, the runner and the command alike.
-export PATH="$(dirname -- "$php_bin"):$PATH"
+php_dir="$(dirname -- "$php_bin")"
+export PATH="$php_dir:$PATH"
 [[ "$(command -v php)" == "$php_bin" ]] || { echo "the requested PHP is not the first on the path" >&2; exit 2; }
 # The interpreter must be a native stable CLI at or above the canonical security patch floor of the pinned Runtime Security Standard
 # (CI Workflow Standard 7.1), established by the existing check before anything resolves or runs. A below-floor interpreter
@@ -101,26 +106,7 @@ printf '<?php\n\ndeclare(strict_types=1);\n\nfinal class Greeter\n{\n    public 
 php -r '$f = require $argv[1]; foreach ($f as $id => $x) { if (isset($x["review"])) { echo "src/per-cs-fixture-$id.php\t{$x["review"]["line"]}\t{$x["review"]["case"]}\t{$x["review"]["comment"]}\n"; } }' "$work/suite/fixtures.php" > "$checkout/records.txt"
 records="$(wc -l < "$checkout/records.txt" | tr -d ' ')"
 [[ "$records" == 4 ]] && ok "four review records prepared from the review metadata of the marked fixtures (negative controls included)" || { bad "unexpected number of review records: $records"; exit 1; }
-cat > "$work/suite-command.sh" <<'COMMAND'
-#!/usr/bin/env bash
-# The verification command of the suite run: the real command, unchanged, plus a per-fixture copy of its output, standard error and
-# status, and the proof that THIS invocation left the checkout and the records it was given byte-identical (the same fingerprint
-# as scripts/tests/integration-composed-command.sh). A changed tree is a failed invocation (exit 99, which the runner rejects).
-fingerprint() { find . -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256; }
-fixture="$(cd src && ls per-cs-fixture-*.php 2>/dev/null | head -n1 || true)"; name="${fixture:-baseline}"; name="${name%.php}"
-# The records of the marked fixtures, exactly as prepared, but only the one of the fixture that is present: the command reports a record
-# that matches no occurrence as Unresolved (RECORD_UNUSED), so a records file that names a file that is not there would fail the
-# baseline run that the runner makes before injecting anything (finding F-P5-01-1 of the evidence).
-awk -F'\t' -v target="src/$fixture" '$1 == target' records.txt > "$LOGS/$name.records"
-before="$(fingerprint)$(shasum -a 256 < "$LOGS/$name.records")"
-status=0
-"$KIT_CLI" check --records="$LOGS/$name.records" src >"$LOGS/$name.out" 2>"$LOGS/$name.err" || status=$?
-after="$(fingerprint)$(shasum -a 256 < "$LOGS/$name.records")"
-echo "$status" > "$LOGS/$name.status"
-if [[ "$before" == "$after" ]]; then echo ok > "$LOGS/$name.preserved"; else echo changed > "$LOGS/$name.preserved"; status=99; fi
-cat "$LOGS/$name.out"
-exit "$status"
-COMMAND
+cp "$root/scripts/qualify-composed-suite-command.sh" "$work/suite-command.sh"
 export KIT_CLI="$cli" LOGS="$work/logs"
 fingerprint() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256 | shasum -a 256); }
 tree_before="$(fingerprint "$checkout")"
@@ -158,30 +144,45 @@ php "$root/scripts/qualify-composed-obligations.php" "$cli" "$root/docs/evidence
 tail -n 40 "$work/obligations.log"
 [[ "$obligations_status" == 0 ]] && ok "$lane: every obligation case has its expected complete result through the composed command" || bad "$lane: an obligation case is not the expected complete result"
 
-# 6. The identity of the run, written only when everything above held (a failed run leaves no record that could pass for a result).
-if [[ -n "$evidence" ]]; then
-  rm -f -- "$evidence"
-  if [[ "$failed" == 0 ]]; then
-    {
-      echo "evidence source: $evidence_source"
-      echo "candidate: commit $candidate_commit, tree $candidate_tree, working tree $candidate_state"
-      echo "candidate content digest (scripts/candidate-digest.sh, without docs/evidence/phase-5/p5-01/run-*.txt): $candidate_digest"
-      echo "lane: $lane"
-      echo "host: $(uname -srm); php $("$php_bin" -r 'echo PHP_VERSION;') ($php_bin), short_open_tag $("$php_bin" -r 'echo ini_get("short_open_tag") === "" ? "Off" : ini_get("short_open_tag");'); runner mode: $expect"
-      echo "PHP floor check: $(tr '\n' ' ' <<<"$floor_text")"
-      echo "central commit: $central_commit; suite files: $(for n in README.md check.php fixtures.php; do printf '%s=%s ' "$n" "$(git hash-object "$work/suite/$n")"; done)"
-      echo "php-cs-fixer: $fixer_version; tool lock sha256: $(shasum -a 256 < "$tool/composer.lock" | cut -d' ' -f1); tool composer.json sha256: $(shasum -a 256 < "$tool/composer.json" | cut -d' ' -f1)"
-      echo "composer: $(composer --version | head -n1); effective policy: $(composer config policy --working-dir="$tool" --json 2>/dev/null | tr -d '\n ' || echo unavailable)"
-      echo "installed dependency graph (locked = installed): $(jq -r '[.packages[] | "\(.name) \(.version)"] | sort | join("; ")' "$tool/composer.lock")"
-      echo "installed kit package: $(jq -r '.packages[] | select(.name == "maatify/php-per-cs-kit") | "\(.name) \(.version)"' "$tool/composer.lock")"
-      echo "obligation cases: scripts/qualify-composed-obligations.php over docs/evidence/phase-3 probes and mixed plus scripts/qualify-obligations-cases.php, each through the installed command"
-      echo "command: php check.php$([[ "$expect" == full ]] && echo ' --strict') <checkout> src 8 -- bash suite-command.sh  (suite-command.sh runs: vendor/bin/per-cs-kit check --records=<the record of the fixture present> src, and proves per invocation that the checkout and the record are byte-identical)"
-      echo "runner result: $(tail -n1 "$work/runner.out")"
-      echo "checkout fingerprint before: $tree_before; after: $tree_after"
-      cat "$work/analysis.out"
-      cat "$work/obligations.out"
-    } | sed 's/[[:space:]]*$//' > "$evidence"
-  fi
+# 6. The identity of the run, written only when everything above held and atomically (a temporary file next to the evidence path, moved
+#    into place only when every part was produced: a failed run, an early exit or a failed producer leaves no record that could pass for a
+#    result, and the path was already cleared at the start).
+if [[ -n "$evidence" && "$failed" == 0 ]]; then
+  composer_version="$(composer --version 2>/dev/null | sed -n 1p)"
+  composer_policy="$(composer config policy --working-dir="$tool" --json 2>/dev/null | tr -d '\n ')"
+  lock_sha="$(shasum -a 256 < "$tool/composer.lock" | cut -d' ' -f1)"
+  manifest_sha="$(shasum -a 256 < "$tool/composer.json" | cut -d' ' -f1)"
+  dependency_graph="$(jq -r '[.packages[] | "\(.name) \(.version)"] | sort | join("; ")' "$tool/composer.lock")"
+  kit_package="$(jq -r '.packages[] | select(.name == "maatify/php-per-cs-kit") | "\(.name) \(.version)"' "$tool/composer.lock")"
+  php_version="$("$php_bin" -r 'echo PHP_VERSION;')"
+  short_open_tag="$("$php_bin" -r 'echo ini_get("short_open_tag") === "" ? "Off" : ini_get("short_open_tag");')"
+  suite_blobs="$(for n in README.md check.php fixtures.php; do printf '%s=%s ' "$n" "$(git hash-object "$work/suite/$n")"; done)"
+  runner_line="$(tail -n1 "$work/runner.out")"
+  for value in "$composer_version" "$composer_policy" "$lock_sha" "$manifest_sha" "$dependency_graph" "$kit_package" "$php_version" "$short_open_tag" "$suite_blobs" "$runner_line"; do
+    [[ -n "$value" ]] || { echo "FAIL: a part of the run record could not be produced; no record is written" >&2; exit 1; }
+  done
+  evidence_tmp="$(mktemp "${evidence}.XXXXXX")"
+  {
+    echo "evidence source: $evidence_source"
+    echo "candidate: commit $candidate_commit, tree $candidate_tree, working tree $candidate_state"
+    echo "candidate content digest (scripts/candidate-digest.sh, without docs/evidence/phase-5/p5-01/run-*.txt): $candidate_digest"
+    echo "lane: $lane"
+    echo "host: $(uname -srm); php $php_version ($php_bin), short_open_tag $short_open_tag; runner mode: $expect"
+    echo "PHP floor check: $(tr '\n' ' ' <<<"$floor_text")"
+    echo "central commit: $central_commit; suite files: $suite_blobs"
+    echo "php-cs-fixer: $fixer_version; tool lock sha256: $lock_sha; tool composer.json sha256: $manifest_sha"
+    echo "composer: $composer_version; effective policy: $composer_policy"
+    echo "installed dependency graph (locked = installed): $dependency_graph"
+    echo "installed kit package: $kit_package"
+    echo "obligation cases: scripts/qualify-composed-obligations.php over docs/evidence/phase-3 probes and mixed plus scripts/qualify-obligations-cases.php, each through the installed command"
+    echo "command: php check.php$([[ "$expect" == full ]] && echo ' --strict') <checkout> src 8 -- bash suite-command.sh  (suite-command.sh runs: vendor/bin/per-cs-kit check --records=<the record of the fixture present> src, and proves per invocation that the checkout and the record are byte-identical)"
+    echo "runner result: $runner_line"
+    echo "checkout fingerprint before: $tree_before; after: $tree_after"
+    cat "$work/analysis.out"
+    cat "$work/obligations.out"
+  } | sed 's/[[:space:]]*$//' > "$evidence_tmp"
+  mv -f -- "$evidence_tmp" "$evidence"
+  evidence_tmp=
 fi
 [[ "$failed" == 0 ]] || exit 1
 echo "PASS: composed suite qualification ($lane, $expect)"

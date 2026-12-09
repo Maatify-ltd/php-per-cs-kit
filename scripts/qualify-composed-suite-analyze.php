@@ -41,7 +41,68 @@ function expectedObligations(): array
 }
 
 /**
+ * The summary of a report as numbers; a missing or malformed line is null, never zero.
+ *
+ * @return array<string, ?int>
+ */
+function summaryOf(string $output): array
+{
+    $number = static fn(string $label): ?int => preg_match('/^' . $label . ': (\d+)$/m', $output, $found) === 1 ? (int) $found[1] : null;
+    $checks = preg_match('/^required checks executed: (\d+) of (\d+)$/m', $output, $found) === 1 ? [(int) $found[1], (int) $found[2]] : [null, null];
+
+    return ['captured' => $number('php files captured'), 'examined' => $number('php files examined'), 'other' => $number('other files not examined'), 'executed' => $checks[0], 'required' => $checks[1]];
+}
+
+/**
+ * The findings of a report: kind, code, location and message.
+ *
+ * @return list<array{0: string, 1: string, 2: string, 3: string}>
+ */
+function findingsOf(string $output): array
+{
+    $findings = [];
+    foreach (explode("\n", rtrim($output, "\n")) as $line) {
+        if (preg_match('/^(ERROR|VIOLATION|UNRESOLVED) (\S+) (\S+) ?(.*)$/', $line, $found) === 1) {
+            $findings[] = [$found[1], $found[2], $found[3], $found[4]];
+        }
+    }
+
+    return $findings;
+}
+
+/**
+ * The saved files of one invocation: every one must be present and readable (an unreadable file is not an empty one), the status
+ * must be a plain integer, and the preservation marker one of its two values.
+ *
+ * @param array<string, ?string> $logs suffix (out, err, status, preserved) => contents, null when the file could not be read
+ * @return list<string>
+ */
+function judgeLogFiles(array $logs): array
+{
+    $problems = [];
+    foreach (['out', 'err', 'status', 'preserved'] as $suffix) {
+        if (!array_key_exists($suffix, $logs) || $logs[$suffix] === null) {
+            $problems[] = "the saved $suffix of the invocation is missing or unreadable";
+        }
+    }
+    if (isset($logs['status']) && preg_match('/^\d+$/', trim($logs['status'])) !== 1) {
+        $problems[] = 'the saved status is not an integer';
+    }
+    if (isset($logs['preserved']) && !in_array(trim($logs['preserved']), ['ok', 'changed'], true)) {
+        $problems[] = 'the preservation marker is neither ok nor changed';
+    }
+
+    return $problems;
+}
+
+/**
  * Judges one exercised fixture from its saved invocation. Pure, so that the controls can exercise it without a command.
+ *
+ * What it must establish: both sources captured and examined (the baseline and the fixture, nothing else), all eight checks, the
+ * exit status, the RESULT kind and the diagnostics count agreeing with the findings, an empty standard error, a preserved tree;
+ * an accepted fixture is exactly an ACCEPTED result without a finding; a rejected fixture is exit 8 with a VIOLATION result that
+ * carries every expected obligation finding about the fixture. Legitimate additional findings (the retained base rule, a
+ * run-level Unresolved) are kept; an Error is never a rejection.
  *
  * @param list<string> $expected `V:CODE[~text]` entries of a rejected fixture
  * @return list<string> The problems; empty when the result is the complete expected one.
@@ -55,23 +116,17 @@ function judgeFixture(bool $passes, array $expected, string $target, int $status
     if ($preserved !== 'ok') {
         $problems[] = 'the tree was not preserved by this invocation';
     }
-    $summary = [];
-    $findings = [];
-    foreach (explode("\n", rtrim($output, "\n")) as $line) {
-        if (preg_match('/^(php files captured|php files examined|other files not examined|required checks executed): (.+)$/', $line, $found) === 1) {
-            $summary[$found[1]] = $found[2];
-        } elseif (preg_match('/^(ERROR|VIOLATION|UNRESOLVED) (\S+) (\S+) ?(.*)$/', $line, $found) === 1) {
-            $findings[] = [$found[1], $found[2], $found[3], $found[4]];
-        }
-    }
-    if (($summary['required checks executed'] ?? '') !== '8 of 8') {
+    $summary = summaryOf($output);
+    $findings = findingsOf($output);
+    if ($summary['executed'] !== 8 || $summary['required'] !== 8) {
         $problems[] = 'not all eight required checks executed';
     }
-    if (($summary['php files captured'] ?? '') !== '2' || ($summary['php files examined'] ?? '') !== '2' || ($summary['other files not examined'] ?? '') !== '0') {
+    if ($summary['captured'] !== 2 || $summary['examined'] !== 2 || $summary['other'] !== 0) {
         $problems[] = 'the baseline and the fixture were not both captured and examined';
     }
     if (preg_match('/^RESULT (\S+) exit=(\d+) diagnostics=(\d+)$/m', $output, $result) !== 1) {
         $problems[] = 'no RESULT line';
+        $result = ['', '', '', ''];
     } else {
         if ((int) $result[2] !== $status) {
             $problems[] = 'the RESULT line and the exit status disagree';
@@ -80,22 +135,27 @@ function judgeFixture(bool $passes, array $expected, string $target, int $status
             $problems[] = 'the diagnostics count and the finding lines disagree';
         }
     }
+    foreach ($findings as $finding) {
+        if (!str_starts_with($finding[2], $target . ':') && $finding[2] !== '-') {
+            $problems[] = "a finding is about another target ({$finding[1]} at {$finding[2]}), not $target";
+        }
+    }
     if ($passes) {
-        if ($status !== 0 || $findings !== [] || !str_contains($output, "RESULT ACCEPTED exit=0 diagnostics=0\n")) {
+        if ($status !== 0 || $findings !== [] || $result[1] !== 'ACCEPTED' || !str_contains($output, "RESULT ACCEPTED exit=0 diagnostics=0\n")) {
             $problems[] = 'an accepted fixture is not an ACCEPTED result without a finding';
         }
 
         return $problems;
     }
-    if ($status !== 8 || array_filter($findings, static fn(array $finding): bool => $finding[0] !== 'VIOLATION') !== []) {
-        $problems[] = 'a rejected fixture is not exit 8 with Violations only (an Error or an Unresolved finding is not a proof of rejection)';
+    if ($status !== 8 || $result[1] !== 'VIOLATION' || array_filter($findings, static fn(array $finding): bool => $finding[0] === 'ERROR') !== []) {
+        $problems[] = 'a rejected fixture is not exit 8 with a VIOLATION result and no Error (an Error or an Unresolved result alone is not a proof of rejection)';
     }
     foreach ($expected as $entry) {
         [, $rest] = explode(':', $entry, 2);
         [$code, $needle] = array_pad(explode('~', $rest, 2), 2, '');
         $present = false;
         foreach ($findings as $finding) {
-            if ($finding[0] === 'VIOLATION' && $finding[1] === $code && str_contains($finding[2], $target . ':') && ($needle === '' || str_contains($finding[3], $needle))) {
+            if ($finding[0] === 'VIOLATION' && $finding[1] === $code && str_starts_with($finding[2], $target . ':') && ($needle === '' || str_contains($finding[3], $needle))) {
                 $present = true;
             }
         }
@@ -105,6 +165,35 @@ function judgeFixture(bool $passes, array $expected, string $target, int $status
     }
     if ($expected === []) {
         $problems[] = 'no expected obligation is declared for this rejected fixture';
+    }
+
+    return $problems;
+}
+
+/**
+ * The conforming checkout without any fixture: the one baseline source captured and examined, all eight checks, an ACCEPTED result
+ * with no finding line, an empty standard error and a preserved tree.
+ *
+ * @return list<string>
+ */
+function judgeBaseline(int $status, string $output, string $errors, string $preserved): array
+{
+    $problems = [];
+    $summary = summaryOf($output);
+    if ($status !== 0 || preg_match('/^RESULT ACCEPTED exit=0 diagnostics=0$/m', $output) !== 1 || findingsOf($output) !== []) {
+        $problems[] = 'the conforming checkout is not an ACCEPTED result with no finding';
+    }
+    if ($summary['captured'] !== 1 || $summary['examined'] !== 1 || $summary['other'] !== 0) {
+        $problems[] = 'the baseline was not the one source captured and examined';
+    }
+    if ($summary['executed'] !== 8 || $summary['required'] !== 8) {
+        $problems[] = 'not all eight required checks executed on the baseline';
+    }
+    if ($errors !== '') {
+        $problems[] = 'standard error is not empty on the baseline';
+    }
+    if ($preserved !== 'ok') {
+        $problems[] = 'the baseline invocation did not preserve the tree';
     }
 
     return $problems;
@@ -179,24 +268,31 @@ foreach ($fixtures as $id => $fixture) {
         continue;
     }
     $exercised++;
-    $statuses[$id] = (int) trim((string) @file_get_contents("$logs/$name.status"));
-    $read = static fn(string $suffix): string => (string) @file_get_contents("$logs/$name.$suffix");
-    $problems = judgeFixture($fixture['passes'], $obligations[$id] ?? [], 'src/' . $name . '.php', (int) trim($read('status')), $read('out'), $read('err'), trim($read('preserved')));
-    $codes = [];
-    foreach (explode("\n", $read('out')) as $line) {
-        if (preg_match('/^(ERROR|VIOLATION|UNRESOLVED) (\S+) /', $line, $found) === 1) {
-            $codes[] = $found[1][0] . ':' . $found[2];
-        }
+    $contents = [];
+    foreach (['out', 'err', 'status', 'preserved'] as $suffix) {
+        $text = @file_get_contents("$logs/$name.$suffix");
+        $contents[$suffix] = $text === false ? null : $text;
     }
-    $rows[] = sprintf('%-40s %-8s exit %d checks 8 of 8 findings [%s]%s', $id, $fixture['passes'] ? 'accepted' : 'rejected', (int) trim($read('status')), implode('; ', $codes), $problems === [] ? '' : '  <-- ' . implode('; ', $problems));
+    $problems = judgeLogFiles($contents);
+    if ($problems === []) {
+        $statuses[$id] = (int) trim((string) $contents['status']);
+        $problems = judgeFixture($fixture['passes'], $obligations[$id] ?? [], 'src/' . $name . '.php', $statuses[$id], (string) $contents['out'], (string) $contents['err'], trim((string) $contents['preserved']));
+    }
+    $codes = array_map(static fn(array $finding): string => $finding[0][0] . ':' . $finding[1], findingsOf((string) $contents['out']));
+    $rows[] = sprintf('%-40s %-8s exit %s checks 8 of 8 findings [%s]%s', $id, $fixture['passes'] ? 'accepted' : 'rejected', isset($statuses[$id]) ? (string) $statuses[$id] : '?', implode('; ', $codes), $problems === [] ? '' : '  <-- ' . implode('; ', $problems));
     $failures += $problems === [] ? 0 : 1;
 }
-$baselineOutput = (string) @file_get_contents("$logs/baseline.out");
-if (trim((string) @file_get_contents("$logs/baseline.status")) !== '0' || !str_contains($baselineOutput, "RESULT ACCEPTED exit=0 diagnostics=0\n")
-    || trim((string) @file_get_contents("$logs/baseline.preserved")) !== 'ok' || (string) @file_get_contents("$logs/baseline.err") !== ''
-    || !str_contains($baselineOutput, 'required checks executed: 8 of 8')
-) {
-    fwrite(STDERR, "FAIL baseline: the conforming checkout is not an ACCEPTED, preserved, complete result\n");
+$baseline = [];
+foreach (['out', 'err', 'status', 'preserved'] as $suffix) {
+    $text = @file_get_contents("$logs/baseline.$suffix");
+    $baseline[$suffix] = $text === false ? null : $text;
+}
+$baselineProblems = judgeLogFiles($baseline);
+if ($baselineProblems === []) {
+    $baselineProblems = judgeBaseline((int) trim((string) $baseline['status']), (string) $baseline['out'], (string) $baseline['err'], trim((string) $baseline['preserved']));
+}
+if ($baselineProblems !== []) {
+    fwrite(STDERR, 'FAIL baseline: ' . implode('; ', $baselineProblems) . "\n");
     $failures++;
 }
 if ($runnerFile !== '') {
