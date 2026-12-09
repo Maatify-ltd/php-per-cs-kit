@@ -1,11 +1,11 @@
 evidence source: local run (not CI)
-candidate: commit e3d4c9fc113a50741a3f37073816e3854593204a, tree 25a4b1214bd185cda6d72efb0d007185621c90e3, working tree clean
-candidate content digest (scripts/candidate-digest.sh, without docs/evidence/phase-5/p5-01/run-*.txt): 7193d19be44aaa3f58c34141ffbd8540f6bc996dc1da007ff80529c3605b0073
+candidate: commit a601c7be9ca9e86a5dc5de69a5125e9727748c41, tree 1d834f8e8b9afcf1658d5f276f4519267f2d70dd, working tree clean
+candidate content digest (scripts/candidate-digest.sh, without docs/evidence/phase-5/p5-01/run-*.txt): 665d17594c1e3b29f134941cbd92a5f48dc70ccc89afebe14791098d9761572e
 lane: highest
 host: Linux 7.0.14-linuxkit aarch64; php 8.4.28 (/usr/local/bin/php), short_open_tag 1; runner mode: partial
 PHP floor check: PHP_VERSION=8.4.28 PHP_VERSION_ID=80428 SAPI=cli ZTS= machine=aarch64 Security policy snapshot: std-php-runtime-security 1.0.0 (blob f2fb9dad7eae16c0192944abd7b9cd44353490c3) PASS: PHP 8.4.28 meets the canonical 8.4 floor 8.4.28
 central commit: 14505abd4e3790a02c0e0830aa3bd273ebbc0e70; suite files: README.md=3b1849f4c41fd746e6121b4e34b4c4fa8049f6c8 check.php=2c57168daaca5c907be396d85a85a36e8ef89e60 fixtures.php=648a66b8066b57d466dee60dd2e967daebd8662e
-php-cs-fixer: 3.95.33; tool lock sha256: 6be1c2cd10e711a7a05a3a3a5a24a8609be943256e2a2e5d276339bbe8fbff6f; tool composer.json sha256: 9deb2782eaa862bd574cebabbcfad7e30f0b4727fea30c11e71658f6f17d810c
+php-cs-fixer: 3.95.33; tool lock sha256: e07394950d1e80172e84fd3a6e45f00240b2a32d52bc779a9bc88faa8a921617; tool composer.json sha256: e9c6f9acf18dab417dc1bd6529e07ecd258e0de6d527d24750efe0ae64f9da43
 composer: Composer version 2.10.2 2026-07-01 11:24:45; effective policy: {"advisories":{"block":true,"audit":"fail"},"malware":{"block":true,"block-scope":"all","audit":"fail"},"abandoned":{"audit":"fail"}}
 installed dependency graph (locked = installed): clue/ndjson-react v1.3.0; composer/pcre 3.4.0; composer/semver 3.6.0; composer/xdebug-handler 3.1.0; ergebnis/agent-detector 3.0.0; evenement/evenement v3.0.2; fidry/cpu-core-counter 1.5.0; friendsofphp/php-cs-fixer v3.95.33; maatify/php-per-cs-kit dev-main; psr/container 2.0.2; psr/event-dispatcher 1.0.0; psr/log 3.0.2; react/cache v1.2.0; react/child-process v0.6.7; react/dns v1.14.0; react/event-loop v1.6.0; react/promise v3.3.0; react/socket v1.17.0; react/stream v1.4.0; sebastian/diff 9.0.1; symfony/console v8.2.0; symfony/deprecation-contracts v3.8.1; symfony/event-dispatcher v8.2.0; symfony/event-dispatcher-contracts v3.8.1; symfony/filesystem v8.2.0; symfony/finder v8.2.0; symfony/options-resolver v8.2.0; symfony/polyfill-ctype v1.37.0; symfony/polyfill-intl-grapheme v1.44.1; symfony/polyfill-intl-normalizer v1.43.0; symfony/polyfill-mbstring v1.44.1; symfony/polyfill-php80 v1.43.0; symfony/polyfill-php81 v1.38.1; symfony/polyfill-php84 v1.43.0; symfony/polyfill-php85 v1.44.0; symfony/process v8.2.0; symfony/service-contracts v3.8.1; symfony/stopwatch v8.2.0; symfony/string v8.2.0
 installed kit package: maatify/php-per-cs-kit dev-main
@@ -128,4 +128,33 @@ gap/switch-unsupported-comment-form                              unresolved     
 gap/switch-unsupported-syntax                                    unresolved                         exit 3 captured 1 examined 1 [U:SWITCH_UNSUPPORTED_SYNTAX]
 gap/switch-final-case-unterminated                               violation                          exit 8 captured 1 examined 1 [V:SWITCH_FINAL_CASE_UNTERMINATED]
 gap/switch-claim-on-final-case                                   violation                          exit 8 captured 1 examined 1 [V:SWITCH_CLAIM_ON_FINAL_CASE]
-obligation cases through the composed command: 86 (phase 3 specimens 25, supplemental cases 61; not applicable on this PHP 6); failures 0
+gap/array-indent-valid                                           accept                             exit 0 captured 1 examined 1 []
+gap/array-indent-spec-example                                    accept                             exit 0 captured 1 examined 1 []
+gap/array-indent-too-deep                                        violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/array-indent-too-shallow                                     violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/array-indent-closer                                          violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/array-indent-nested                                          violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/array-short-syntax-valid                                     accept                             exit 0 captured 1 examined 1 []
+gap/array-long-form                                              violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_TOKEN_DIFFERENCE]
+gap/array-long-form-multiline                                    violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_TOKEN_DIFFERENCE]
+gap/attribute-arguments-valid                                    accept                             exit 0 captured 1 examined 1 []
+gap/attribute-arguments-method-valid                             accept                             exit 0 captured 1 examined 1 []
+gap/attribute-arguments-two-per-line                             violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_UNCLASSIFIED_EDIT]
+gap/attribute-arguments-closer-same-line                         violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_UNCLASSIFIED_EDIT]
+gap/attribute-arguments-first-on-opener                          violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_UNCLASSIFIED_EDIT]
+gap/attribute-arguments-no-trailing-comma                        violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_TOKEN_DIFFERENCE]
+gap/attribute-arguments-indent                                   violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE; V:STRATEGY_B_UNCLASSIFIED_EDIT; V:STRATEGY_B_UNCLASSIFIED_EDIT]
+gap/attribute-delimiters-valid                                   accept                             exit 0 captured 1 examined 1 []
+gap/attribute-space-after-opener                                 violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/attribute-space-before-closer                                violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/attribute-space-before-closer-arguments                      violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/attribute-space-inside-parentheses                           violation                          exit 8 captured 1 examined 1 [V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+gap/grammar-array-unestablished-owner                            grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/grammar-enum-without-body                                    grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/grammar-anonymous-attribute-unclosed                         grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/grammar-anonymous-attribute-dangling                         grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/grammar-pipe-unbalanced                                      grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/grammar-yield-from-without-operand                           grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/grammar-yield-from-array-unclosed                            grammar-rejected: Error PARSE_FAILURE, never Accepted exit 2 captured 1 examined 1 [U:INCOMPLETE_VERIFICATION; E:PARSE_FAILURE; E:PHP_SYNTAX_INVALID]
+gap/record-ambiguous                                             violation                          exit 8 captured 1 examined 1 [U:RECORD_AMBIGUOUS; V:STRATEGY_B_BASE_RULE_DIFFERENCE]
+obligation cases through the composed command: 115 (phase 3 specimens 25, supplemental cases 90; not applicable on this PHP 6); failures 0
