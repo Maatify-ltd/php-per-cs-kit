@@ -26,7 +26,7 @@ A development-only verification command for PHP-FIG PER Coding Style 3.1, under 
 
 ## Status
 
-This repository is in development. It contains the composed command `per-cs-kit check` and the components it wires (source inventory, token parsing and exact token comparison, the strategy A switch/case checker, the strategy B lanes, the supplemental checks, real PHP syntax validation and the result model), with tests, static analysis and the repository's own verification. It is not released, has no tag and is not published, and Phase 5 (the suite, the host matrix and the external consumer harness) has not run.
+This repository is in development. It contains the composed command `per-cs-kit check` and the components it wires (source inventory, token parsing and exact token comparison, the strategy A switch/case checker, the strategy B lanes, the supplemental checks, real PHP syntax validation and the result model), with tests, static analysis and the repository's own verification. It is not released, has no tag and is not published, and Phase 5 is in progress: the shared conformance suite 2.0.0 and the displaced obligations have been run through the composed command ([P5-01 evidence](docs/evidence/phase-5/p5-01/README.md)), while the host matrix completion (native PHP 8.6) and the external consumer harness have not run.
 
 The command checks PHP source against [PER Coding Style 3.1](https://www.php-fig.org/per/coding-style/) with one composed, non-mutating command for local and CI use. The scope, phases, and open decisions are tracked in [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1).
 

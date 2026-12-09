@@ -145,10 +145,40 @@ jobs:
       - name: Route B distribution of the command (isolated tool root installed at the lowest and the highest resolution, run on a scratch project)
         run: bash scripts/tests/test-distribution-route-b.sh
 
+  suite-qualification:
+    name: Composed suite qualification PHP ${{ matrix.php }} (${{ matrix.dependencies }}, ${{ matrix.expect }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Shared suite 2.0.0 through the installed `per-cs-kit check` (Route B tool root): FULL 28 of 28 with --strict on PHP 8.5 at the
+        # lowest and the highest resolution; on PHP 8.4 the applicable PARTIAL 20 of 28 (the eight pipe fixtures are skipped by the
+        # runner itself), which is not a release qualification. No strict run is forced on 8.4 and no bypass exists.
+        include:
+          - {php: "8.5", dependencies: lowest, expect: full}
+          - {php: "8.5", dependencies: highest, expect: full}
+          - {php: "8.4", dependencies: highest, expect: partial}
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: ${{ matrix.php }}
+      - name: Suite 2.0.0 and the displaced and supplemental obligations through the actual composed command
+        env:
+          DEPENDENCIES: ${{ matrix.dependencies }}
+          EXPECT: ${{ matrix.expect }}
+        run: bash scripts/qualify-composed-suite.sh "$DEPENDENCIES" --expect "$EXPECT" --evidence "$RUNNER_TEMP/suite-qualification.txt"
+      - name: Record of the run (runner, host, tool, lock, command and result of every fixture)
+        run: cat "$RUNNER_TEMP/suite-qualification.txt"
+
   ci-gate:
     name: CI gate
     if: always()
-    needs: [workflow-lint, static, compat, own-source]
+    needs: [workflow-lint, static, compat, own-source, suite-qualification]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
