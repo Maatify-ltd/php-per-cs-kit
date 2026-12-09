@@ -73,6 +73,8 @@ jobs:
         run: composer test:runner-integrity
       - name: Mutation controls for the switch checker (every valid mutant must be killed)
         run: composer test:mutation
+      - name: Controls of the suite qualification evidence predicates (a wrong rule, a lost line, a modified tree and an empty corpus are never proof)
+        run: composer test:qualification-evidence
       - name: Dependency lane controls with a disposable specimen
         run: composer test:lanes
       - name: PHP lint of the repository-owned source and tests
