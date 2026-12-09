@@ -23,7 +23,7 @@ final class RequiredChecks
     /**
      * Strategy A: the mechanical part of switch, termination and fall-through claim verification replacing `no_break_comment`
      * (implemented in P4-02). It proves structure, termination, position, a required clear or exactly reviewed claim and the
-     * contradictions its closed tests establish; the meaning of free prose stays with ordinary code review (DEC-008).
+     * contradictions its closed tests establish; the meaning of free prose stays with ordinary code review (DEC-009, carried forward from DEC-008).
      */
     public const string SWITCH_CASE_VERIFICATION = 'switch-case-verification';
 

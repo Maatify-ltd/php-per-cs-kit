@@ -7,7 +7,7 @@ namespace Maatify\PerCsKit\StrategyB;
 use Maatify\PerCsKit\Report\RequiredChecks;
 
 /**
- * One isolated run of the base tool over a disposable copy of the unchanged source (DEC-008, strategy B).
+ * One isolated run of the base tool over a disposable copy of the unchanged source (DEC-009, strategy B).
  *
  * Each case names the rule set of exactly one run. The two displaced rules run alone, each on its own copy of the same
  * original bytes, so one rule's rewrite never feeds another's. The third case is the internal base component: the
@@ -20,7 +20,7 @@ enum FixerLane: string
     case MethodArgumentSpace = 'method_argument_space';
     case OtherRules = 'other_rules';
 
-    /** The three rules of the preset that the composed command does not run in the base lane (DEC-008). */
+    /** The three rules of the preset that the composed command does not run in the base lane (DEC-009). */
     public const array DISPLACED_RULES = ['class_definition', 'method_argument_space', 'no_break_comment'];
 
     /**

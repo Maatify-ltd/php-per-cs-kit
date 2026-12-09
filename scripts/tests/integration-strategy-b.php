@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Real-tool integration of strategy B (DEC-008). Run by scripts/lane-checks/php-cs-fixer.sh with the isolated tool's
+// Real-tool integration of strategy B (DEC-009). Run by scripts/lane-checks/php-cs-fixer.sh with the isolated tool's
 // executable as the only argument; there is no environment override. It proves what the scripted-tool unit tests cannot:
 // the generated per-lane configuration selects the preset's own resolved rules, the real tool's rewrites of the two displaced
 // rules are accounted exactly, the original bytes and the tool root are never written, results are deterministic, and every

@@ -30,7 +30,7 @@ final class Application
                  a file that starts as PHP under another name is reported as unresolved, never skipped.
                  Directories are relative to the current directory; none may repeat or contain another.
         --tool   The php-cs-fixer executable. Default: the copy installed next to this package.
-        --records  The review records of fall-through claims (one record per line, DEC-008).
+        --records  The review records of fall-through claims (one record per line, DEC-009).
         --php-source  A file, relative to the current directory and below a directory, that you declare as maintained PHP source
                  (repeatable, exact paths only). It adds to the automatic identification; a declared file whose name is not
                  .php is not examined by the checks, so it is reported as unresolved (exit 3), even when it is flawless.

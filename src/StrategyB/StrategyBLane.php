@@ -13,7 +13,7 @@ use Maatify\PerCsKit\Token\SourceTokenizer;
 use Maatify\PerCsKit\Token\TokenComparison;
 
 /**
- * Strategy B (DEC-008): runs one rule, or the rest of the preset, on a disposable copy of the unchanged source and
+ * Strategy B (DEC-009, which carries DEC-008 forward): runs one rule, or the rest of the preset, on a disposable copy of the unchanged source and
  * accounts for every change the tool made.
  *
  * A lane is complete when the tool ran and every changed file could be judged; a violation is a completed negative judgement, while an
@@ -22,8 +22,8 @@ use Maatify\PerCsKit\Token\TokenComparison;
  * Accounting, per file: the rewritten bytes are tokenized; the non-whitespace tokens must equal the original's (kind
  * and exact bytes); every whitespace gap that differs is one edit, and each edit must be attributed to exactly one
  * permitted pattern of the lane by its structural context. The method_argument_space lane has one permitted pattern (the parameter-attribute blank line). The class_definition lane has
- * the anonymous-class attribute join of DEC-008 and the empty class body brace, which the Owner approved in concept and
- * which is recorded as the PROPOSED DEC-009 (DEC-008 stays ACTIVE and enumerates only the first until DEC-009 is activated by the authorized merge). The internal
+ * the anonymous-class attribute join (from DEC-008) and the empty class body brace (added by DEC-009), both permitted by the ACTIVE
+ * DEC-009, which is the single current owner of the strategy. The internal
  * base component permits none: any change is a violation. A change that is not a whitespace gap, an edit with no
  * pattern, a pattern that cannot read a balanced structure, an unparsable rewrite, or any tool, tree or coverage
  * problem is never an accept. The original bytes are never written: the runner receives bytes only.

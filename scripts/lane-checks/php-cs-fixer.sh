@@ -48,7 +48,7 @@ echo 'Composed command real-tool integration (outcomes, exit statuses, tree neve
 bash "$root/scripts/tests/integration-composed-command.sh" "$workspace/vendor/bin/php-cs-fixer"
 [[ "$before" == "$(fingerprint)" ]] || { echo 'FAIL: the composed command integration modified the checkout' >&2; exit 1; }
 
-echo 'Strategy B real-tool integration (class_definition, method_argument_space and the base component, DEC-008)'
+echo 'Strategy B real-tool integration (class_definition, method_argument_space and the base component, DEC-009)'
 php "$root/scripts/tests/integration-strategy-b.php" "$workspace/vendor/bin/php-cs-fixer"
 [[ "$before" == "$(fingerprint)" ]] || { echo 'FAIL: the strategy B integration modified the checkout' >&2; exit 1; }
 

@@ -17,8 +17,8 @@ namespace Maatify\PerCsKit\StrategyB;
  * a keyword with no name after it, an anonymous class with any comment, attribute or `readonly` after `new` included, is
  * never claimed; a gap elsewhere in the header, or in a non-empty body, stays unclaimed.
  * The pattern accepts the edit as superseded; that the preset keeps the empty body on the declaration line is established
- * by the base-preset lane of the same composed run, not by this pattern. Concept approved by the Owner; recorded as the
- * PROPOSED DEC-009.
+ * by the base-preset lane of the same composed run, not by this pattern. Approved by the Owner and recorded as the ACTIVE
+ * DEC-009 (the concept was approved first; the activation was authorized on 2026-12-09).
  */
 final class EmptyClassBodyBrace implements EditPattern
 {

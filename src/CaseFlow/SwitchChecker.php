@@ -11,7 +11,7 @@ use Maatify\PerCsKit\Token\ParsedSource;
 
 /**
  * Strategy A for PER-CS 3.1 section 5.2: the checker that owns the mechanical part of the `switch`/`case` obligation
- * that the upstream `no_break_comment` rule is disabled for (DEC-008, which carries DEC-006's strategy forward).
+ * that the upstream `no_break_comment` rule is disabled for (DEC-009, which carries forward DEC-008 and, through it, DEC-006's strategy).
  *
  * **What this check proves, and what it does not.** It proves, from real tokens: which switch and label own which code,
  * whether each case ends with a terminating statement, where a comment sits, that a required claim is present and is
@@ -51,7 +51,7 @@ use Maatify\PerCsKit\Token\ParsedSource;
  * - **Case conditions.** A case condition that spans lines, anywhere inside it, must be wrapped in one pair of
  *   parentheses; a newline that belongs to a string literal is not a line break of the layout.
  *
- * Outcomes follow DEC-006 and DEC-008: a proven violation is Violation, a genuine ambiguity or unsupported shape is
+ * Outcomes follow DEC-009 (carried forward from DEC-008 and DEC-006): a proven violation is Violation, a genuine ambiguity or unsupported shape is
  * Unresolved, and nothing here is ever an Accept for the whole verification. {@see RequiredChecks::SWITCH_CASE_VERIFICATION}
  * is the only check this class completes, and it completes the mechanical part only.
  */
