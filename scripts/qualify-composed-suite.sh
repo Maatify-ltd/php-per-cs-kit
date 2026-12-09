@@ -149,7 +149,7 @@ if [[ -n "$evidence" ]]; then
     echo "tree fingerprint before = after: $tree_before"
     cat "$work/analysis.out"
     cat "$work/obligations.out"
-  } > "$evidence"
+  } | sed 's/[[:space:]]*$//' > "$evidence"
 fi
 [[ "$failed" == 0 ]] || exit 1
 echo "PASS: composed suite qualification ($lane, $expect)"
