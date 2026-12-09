@@ -22,7 +22,7 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 lane="${1:-}"
 case "$lane" in lowest | highest) shift ;; *) echo "Usage: $0 <lowest|highest> [--php <php>] [--expect full|partial] [--evidence <file>]" >&2; exit 2 ;; esac
-php_bin="$(command -v php)"
+php_bin="$(command -v php || true)"
 expect=full
 evidence=
 while [[ $# -gt 0 ]]; do
@@ -33,9 +33,18 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
-# An earlier record at the evidence path never stands for a later attempt: it is removed before anything else can fail, and a record is
-# written (atomically) only by a run in which everything held.
-[[ -z "$evidence" ]] || rm -f -- "$evidence"
+# An earlier record at the evidence path never stands for a later attempt, and a path that is an INPUT of this run is never a record: the
+# path is validated with the established result lifecycle (scripts/evidence-output.php, through scripts/evidence-output-prepare.php)
+# BEFORE anything is removed. The inputs are every file the run copies (tracked and not ignored, except the recorded runs of this unit, which are its outputs) and the interpreter; a link, a directory,
+# an alias or hard link of an input is refused with exit 2 and the file left untouched. From a safe path on, the earlier record is removed
+# before anything else can fail, and a record is written (atomically) only by a run in which everything held. When the path cannot be
+# validated at all (no PHP to do it), it is left untouched and the run is refused.
+if [[ -n "$evidence" ]]; then
+  guard_php="$php_bin"
+  [[ -x "$guard_php" ]] || guard_php="$(command -v php || true)"
+  [[ -n "$guard_php" && -x "$guard_php" ]] || { echo "the evidence path cannot be validated without a PHP; $evidence was not changed" >&2; exit 2; }
+  git -C "$root" ls-files -z --cached --others --exclude-standard | "$guard_php" "$root/scripts/evidence-output-prepare.php" "$evidence" "$root" "$php_bin"
+fi
 case "$expect" in full | partial) ;; *) echo "unknown expectation $expect" >&2; exit 2 ;; esac
 [[ -x "$php_bin" ]] || { echo "not executable: $php_bin" >&2; exit 2; }
 for tool in composer jq git tar shasum; do command -v "$tool" >/dev/null || { echo "Missing prerequisite: $tool" >&2; exit 1; }; done

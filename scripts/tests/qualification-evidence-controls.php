@@ -119,7 +119,7 @@ $check('a missing summary line fails (never read as zero)', $judge('accept', [],
 $check('a diagnostics count that disagrees with the finding lines fails', judgeCase('violation', ['V:A'], 8, str_replace('diagnostics=1', 'diagnostics=3', $outputOf([$find('V', 'A')], 'VIOLATION', 8)), '', true, [$find('V', 'A')], 'src/case.php') !== []);
 $check('an error case needs an expected Error', $judge('error', ['U:A'], 2, 'ERROR', [$find('E', 'B'), $find('U', 'A')]) !== []);
 // the unsupported-host branch
-$incomplete = $find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset');
+$incomplete = $find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane.');
 $parse = [$find('E', 'PARSE_FAILURE', 'src/case.php:6', 'cannot parse'), $find('E', 'PHP_SYNTAX_INVALID', 'src/case.php:6', 'rejects')];
 $unsupported = [$incomplete, ...$parse];
 $summaryTwo = "php files captured: 1\nphp files examined: 1\nother files not examined: 0\nrequired checks executed: 2 of 8\n";
@@ -133,8 +133,27 @@ $check('an unsupported source whose PARSE_FAILURE is about ANOTHER FILE fails (c
 $check('an unsupported source with zero files captured and examined fails', $unsup($unsupported, ['output' => $outputOf($unsupported, 'ERROR', 2, "php files captured: 0\nphp files examined: 0\nother files not examined: 0\nrequired checks executed: 2 of 8\n")]) !== []);
 $check('an unsupported source whose run is not marked incomplete (8 of 8 checks) fails', $unsup($unsupported, ['output' => $outputOf($unsupported, 'ERROR', 2, $summaryOne)]) !== []);
 $check('an unsupported source without the INCOMPLETE_VERIFICATION finding fails', $unsup($parse) !== []);
-$check('an unsupported source whose incomplete finding names the wrong number of checks fails', $unsup([$find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: base-preset'), ...$parse]) !== []);
+$check('an unsupported source whose incomplete finding names the wrong number of checks fails', $unsup([$find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: base-preset-lane.'), ...$parse]) !== []);
 $check('an unsupported source with a status that is not 2 fails', $unsup($unsupported, ['status' => 3]) !== []);
+
+// F11-03 residual: a location exception never substitutes for the expected source finding
+foreach (['-', 'records.txt:1', 'records.txt.other:1', 'src/case.php.bak:5', 'src/case.phpx:5', 'xsrc/case.php:5'] as $location) {
+    $check("the expected source code reported at '$location' is not the proof for the case file", $judge('violation', ['V:ARRAY_CLOSER_NOT_ON_NEXT_LINE'], 8, 'VIOLATION', [$find('V', 'ARRAY_CLOSER_NOT_ON_NEXT_LINE', $location)]) !== []);
+}
+$check('the expected source code at the case file without a line holds', $judge('violation', ['V:A'], 8, 'VIOLATION', [$find('V', 'A', 'src/case.php')]) === []);
+$check('a record-wide Error expected at the run-level location holds', $judge('error', ['E:RECORD_MALFORMED'], 2, 'ERROR', [$find('E', 'RECORD_MALFORMED', '-', 'x')]) === []);
+$check('a record-wide Error reported at a source location is not the run-level obligation', $judge('error', ['E:RECORD_DUPLICATE'], 2, 'ERROR', [$find('E', 'RECORD_DUPLICATE', 'src/case.php:5', 'x')]) !== []);
+$check('a record-wide Error reported at records.txt is not the run-level obligation', $judge('error', ['E:RECORD_MALFORMED'], 2, 'ERROR', [$find('E', 'RECORD_MALFORMED', 'records.txt:1', 'x')]) !== []);
+$check('RECORD_UNUSED and RECORD_AMBIGUOUS must carry the case source path (run-level is refused)', $judge('violation', ['U:RECORD_UNUSED', 'V:A'], 8, 'VIOLATION', [$find('U', 'RECORD_UNUSED', '-', 'x'), $find('V', 'A')]) !== []);
+$check('RECORD_UNUSED at the case source beside a Violation holds', $judge('violation', ['U:RECORD_UNUSED', 'V:A'], 8, 'VIOLATION', [$find('U', 'RECORD_UNUSED', 'src/case.php:7', 'x'), $find('V', 'A')]) === []);
+$check('an operational Error beside a rejection is refused, even at the run-level location', $judge('violation', ['V:A'], 8, 'VIOLATION', [$find('V', 'A'), $find('E', 'RECORD_MALFORMED', '-', 'x')]) !== [] /* an Error beside a rejection is refused as before */);
+$check('an additional source-bound finding at a run-level location is refused', $judge('violation', ['V:A'], 8, 'VIOLATION', [$find('V', 'A'), $find('U', 'RECORD_UNUSED', '-', 'x')]) !== []);
+$check('an incomplete verification in a run that executed 8 of 8 is refused', $judge('violation', ['V:A'], 8, 'VIOLATION', [$find('V', 'A'), $find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: base-preset-lane.')]) !== []);
+$check('an unsupported source whose incomplete finding is at a source location fails', $unsup([$find('U', 'INCOMPLETE_VERIFICATION', 'src/case.php:1', 'Required checks did not run: token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane.'), ...$parse]) !== []);
+$check('an unsupported source whose missing checks are not required check identities fails (six arbitrary strings)', $unsup([$find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: a, b, c, d, e, f.'), ...$parse]) !== []);
+$check('an unsupported source whose missing checks repeat one identity fails', $unsup([$find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: token-comparison, token-comparison, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane.'), ...$parse]) !== []);
+$check('an unsupported source whose missing checks are out of canonical order fails', $unsup([$find('U', 'INCOMPLETE_VERIFICATION', '-', 'Required checks did not run: switch-case-verification, token-comparison, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane.'), ...$parse]) !== []);
+$check('an unsupported source whose PARSE_FAILURE is at the run-level location fails', $unsup([$incomplete, $find('E', 'PARSE_FAILURE', '-', 'x'), $find('E', 'PHP_SYNTAX_INVALID', 'src/case.php:6', 'y')]) !== []);
 
 // ---- the driver, as a process, with a fake launcher ----
 $work = sys_get_temp_dir() . '/qualification-controls.' . bin2hex(random_bytes(4));
@@ -155,8 +174,8 @@ if grep -q NEWPHP src/case.php; then
   [[ "$mode" == new-mutate ]] && echo changed >> src/case.php
   [[ "$mode" == new-stderr ]] && echo oops >&2
   [[ "$mode" == new-accept ]] && { printf "${counts}required checks executed: 8 of 8\nRESULT ACCEPTED exit=0 diagnostics=0\n"; exit 0; }
-  [[ "$mode" == new-elsewhere ]] && { printf "${counts}required checks executed: 2 of 8\nUNRESOLVED INCOMPLETE_VERIFICATION - Required checks did not run: a, b, c, d, e, f\nERROR PARSE_FAILURE src/other.php:2 x\nRESULT ERROR exit=2 diagnostics=2\n"; exit 2; }
-  printf "${counts}required checks executed: 2 of 8\nUNRESOLVED INCOMPLETE_VERIFICATION - Required checks did not run: a, b, c, d, e, f\nERROR PARSE_FAILURE src/case.php:2 x\nRESULT ERROR exit=2 diagnostics=2\n"
+  [[ "$mode" == new-elsewhere ]] && { printf "${counts}required checks executed: 2 of 8\nUNRESOLVED INCOMPLETE_VERIFICATION - Required checks did not run: token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane.\nERROR PARSE_FAILURE src/other.php:2 x\nRESULT ERROR exit=2 diagnostics=2\n"; exit 2; }
+  printf "${counts}required checks executed: 2 of 8\nUNRESOLVED INCOMPLETE_VERIFICATION - Required checks did not run: token-comparison, switch-case-verification, class-definition-lane, method-argument-space-lane, supplemental-baseline-gaps, base-preset-lane.\nERROR PARSE_FAILURE src/case.php:2 x\nRESULT ERROR exit=2 diagnostics=2\n"
   exit 2
 fi
 [[ "$mode" == mutate ]] && echo changed >> src/case.php
@@ -184,7 +203,7 @@ $check('the driver fails when the command modifies the tree', $run('mutate') ===
 $check('the driver fails on standard error', $run('stderr') === 1);
 $check('the driver fails when the expected code is reported on another file', $run('elsewhere') === 1);
 $check('the driver fails when no file was captured or examined although eight checks are claimed', $run('zero') === 1);
-$check('the driver fails when the report cannot be written', $run('ok', ['out' => $work . '/missing-directory/out.txt']) === 1);
+$check('the driver refuses a report path whose directory does not exist (exit 2)', $run('ok', ['out' => $work . '/missing-directory/out.txt']) === 2);
 $check('the unsupported-host branch holds when the source is an Error and nothing else', $run('ok') === 0);
 $check('the unsupported-host branch fails when the tree is modified', $run('new-mutate') === 1);
 $check('the unsupported-host branch fails on standard error', $run('new-stderr') === 1);
@@ -192,6 +211,31 @@ $check('the unsupported-host branch fails when the source is Accepted', $run('ne
 $check('the unsupported-host branch fails when the parse failure is about another file', $run('new-elsewhere') === 1);
 $check('a missing launcher is refused (exit 2)', $run('ok', ['launcher' => $work . '/no-such-launcher']) === 2);
 $check('a missing cases file is refused (exit 2)', $run('ok', ['cases' => $work . '/no-cases.php']) === 2);
+// F11-05: the report path is an output, never an input; an unsafe path is refused with the file untouched
+$digestOf = static fn(string $path): string|false => is_file($path) ? hash_file('sha256', $path) : false;
+$untouched = static function (array $overrides, string $protectedFile) use ($run, $digestOf): bool {
+    $before = $digestOf($protectedFile);
+
+    return $run('ok', $overrides) === 2 && $before !== false && $digestOf($protectedFile) === $before;
+};
+$check('the driver refuses the cases file as its report path and leaves it untouched', $untouched(['out' => $work . '/cases.php'], $work . '/cases.php'));
+$check('the driver refuses a specimen as its report path and leaves it untouched', $untouched(['out' => $work . '/phase3/probes/a-valid.php'], $work . '/phase3/probes/a-valid.php'));
+$check('the driver refuses the recorded expectation as its report path and leaves it untouched', $untouched(['out' => $work . '/phase3/mixed/b-invalid.expect'], $work . '/phase3/mixed/b-invalid.expect'));
+$check('the driver refuses the launcher as its report path and leaves it untouched', $untouched(['out' => $work . '/launcher.sh'], $work . '/launcher.sh'));
+$check('the driver refuses an alias of an input (./ and ..) and leaves it untouched', $untouched(['out' => $work . '/phase3/../cases.php'], $work . '/cases.php') && $untouched(['out' => $work . '/./cases.php'], $work . '/cases.php'));
+link($work . '/cases.php', $work . '/cases-hard.php');
+$check('the driver refuses a hard link of an input and leaves the input untouched', $untouched(['out' => $work . '/cases-hard.php'], $work . '/cases.php'));
+unlink($work . '/cases-hard.php');
+symlink($work . '/cases.php', $work . '/cases-link.php');
+$check('the driver refuses a symbolic link as its report path and leaves link and input untouched', $untouched(['out' => $work . '/cases-link.php'], $work . '/cases.php') && is_link($work . '/cases-link.php'));
+unlink($work . '/cases-link.php');
+$check('the driver refuses a directory as its report path (exit 2)', $run('ok', ['out' => $work . '/phase3']) === 2 && is_dir($work . '/phase3'));
+file_put_contents($work . '/old-report.txt', "old success\n");
+$check('a stale report is removed when a later attempt is refused for another reason (missing launcher)', $run('ok', ['out' => $work . '/old-report.txt', 'launcher' => $work . '/no-such-launcher']) === 2 && !file_exists($work . '/old-report.txt'));
+file_put_contents($work . '/old-report.txt', "old success\n");
+$check('a stale report is replaced by the new complete report of a successful attempt', $run('ok', ['out' => $work . '/old-report.txt']) === 0 && str_contains((string) file_get_contents($work . '/old-report.txt'), 'failures 0') && glob($work . '/old-report.txt.partial-*') === []);
+file_put_contents($work . '/old-report.txt', "old success\n");
+$check('a stale report does not survive a failed attempt (a case fails)', $run('wrongcode', ['out' => $work . '/old-report.txt']) === 1 && is_file($work . '/old-report.txt') && !str_contains((string) file_get_contents($work . '/old-report.txt'), 'old success'));
 unlink($work . '/phase3/probes/a-valid.php');
 $check('a specimen of the cases file that is not on disk is refused (exit 2)', $run('ok') === 2);
 file_put_contents($work . '/phase3/probes/a-valid.php', "<?php\n\$a = 1;\n");
@@ -263,7 +307,8 @@ file_put_contents($stale, "old success\n");
 $status = $shell('bash ' . escapeshellarg($wrapper) . ' lowest --expect bogus --evidence ' . escapeshellarg($stale));
 $check('a run with an unknown expectation removes the earlier record at the evidence path', $status === 2 && !file_exists($stale));
 mkdir($work2 . '/bare', 0777, true);
-foreach (['php', 'composer', 'git', 'tar', 'shasum'] as $tool) {
+symlink(trim((string) shell_exec('command -v php')), $work2 . '/bare/php');
+foreach (['composer', 'git', 'tar', 'shasum'] as $tool) {
     file_put_contents($work2 . '/bare/' . $tool, "#!/bin/sh\nexit 0\n");
     chmod($work2 . '/bare/' . $tool, 0755);
 }
@@ -273,6 +318,54 @@ foreach (['dirname', 'rm'] as $tool) {
 file_put_contents($stale, "old success\n");
 $status = $shell(escapeshellarg(trim((string) shell_exec('command -v bash'))) . ' ' . escapeshellarg($wrapper) . ' lowest --evidence ' . escapeshellarg($stale), ['PATH' => $work2 . '/bare']);
 $check('a run that fails on a missing prerequisite (jq) removes the earlier record at the evidence path', $status === 1 && !file_exists($stale));
+// F11-05: the evidence path of the wrapper is validated as an output BEFORE anything is removed. A disposable repository holds the
+// wrapper, the lifecycle scripts and a tracked input; the same refusal paths as the Lead's reproduction (a nonexistent interpreter).
+$repo = $work2 . '/repo';
+mkdir($repo . '/scripts', 0777, true);
+foreach (['qualify-composed-suite.sh', 'evidence-output.php', 'evidence-output-prepare.php'] as $name) {
+    copy($root . '/scripts/' . $name, $repo . '/scripts/' . $name);
+}
+file_put_contents($repo . '/composer.json', "{\"name\": \"tracked/input\"}\n");
+$shell('git -C ' . escapeshellarg($repo) . ' init -q && git -C ' . escapeshellarg($repo) . ' add -A');
+$repoWrapper = 'bash ' . escapeshellarg($repo . '/scripts/qualify-composed-suite.sh') . ' lowest --php /no/such/php --evidence ';
+$tracked = $repo . '/composer.json';
+$trackedHash = hash_file('sha256', $tracked);
+$status = $shell($repoWrapper . escapeshellarg($tracked));
+$check('a tracked input given as the evidence path is refused (exit 2) and left untouched, before the interpreter check', $status === 2 && hash_file('sha256', $tracked) === $trackedHash);
+$status = $shell($repoWrapper . escapeshellarg($repo . '/scripts/../composer.json'));
+$check('an alias of the tracked input (..) is refused and the input stays', $status === 2 && is_file($tracked) && hash_file('sha256', $tracked) === $trackedHash);
+link($tracked, $repo . '/hard.json');
+$status = $shell($repoWrapper . escapeshellarg($repo . '/hard.json'));
+$check('a hard link of the tracked input is refused and the input stays', $status === 2 && is_file($tracked) && hash_file('sha256', $tracked) === $trackedHash && is_file($repo . '/hard.json'));
+unlink($repo . '/hard.json');
+symlink($tracked, $repo . '/soft.json');
+$status = $shell($repoWrapper . escapeshellarg($repo . '/soft.json'));
+$check('a symbolic link to the tracked input is refused and both stay', $status === 2 && is_link($repo . '/soft.json') && hash_file('sha256', $tracked) === $trackedHash);
+unlink($repo . '/soft.json');
+$status = $shell($repoWrapper . escapeshellarg($repo . '/scripts'));
+$check('a directory as the evidence path is refused and stays', $status === 2 && is_dir($repo . '/scripts'));
+$status = $shell($repoWrapper . escapeshellarg($repo . '/scripts/qualify-composed-suite.sh'));
+$check('the wrapper itself as the evidence path is refused and stays', $status === 2 && is_file($repo . '/scripts/qualify-composed-suite.sh'));
+$status = $shell($repoWrapper . escapeshellarg($repo . '/no-such-dir/record.txt'));
+$check('an evidence path in a directory that does not exist is refused (exit 2)', $status === 2);
+mkdir($repo . '/docs/evidence/phase-5/p5-01', 0777, true);
+file_put_contents($repo . '/docs/evidence/phase-5/p5-01/run-x.txt', "old success\n");
+$shell('git -C ' . escapeshellarg($repo) . ' add -A');
+$status = $shell($repoWrapper . escapeshellarg($repo . '/docs/evidence/phase-5/p5-01/run-x.txt'));
+$check('a legitimate stale record (a recorded run, tracked) is still removed by an early refusal', $status === 2 && !file_exists($repo . '/docs/evidence/phase-5/p5-01/run-x.txt'));
+// the interpreter is an input too, and a path that cannot be validated (no PHP at all) is left untouched
+$fakeInterpreter = $work2 . '/interpreter-copy';
+copy(trim((string) shell_exec('command -v php')), $fakeInterpreter);
+chmod($fakeInterpreter, 0755);
+$status = $shell('bash ' . escapeshellarg($repo . '/scripts/qualify-composed-suite.sh') . ' lowest --php ' . escapeshellarg($fakeInterpreter) . ' --evidence ' . escapeshellarg($fakeInterpreter));
+$check('the interpreter given as the evidence path is refused and stays', $status === 2 && is_file($fakeInterpreter));
+file_put_contents($work2 . '/untouched.txt', "old success\n");
+mkdir($work2 . '/nophp', 0777, true);
+foreach (['dirname', 'rm', 'git'] as $tool) {
+    symlink(trim((string) shell_exec('command -v ' . $tool)), $work2 . '/nophp/' . $tool);
+}
+$status = $shell(escapeshellarg(trim((string) shell_exec('command -v bash'))) . ' ' . escapeshellarg($repo . '/scripts/qualify-composed-suite.sh') . ' lowest --php /no/such/php --evidence ' . escapeshellarg($work2 . '/untouched.txt'), ['PATH' => $work2 . '/nophp']);
+$check('an evidence path that cannot be validated (no PHP) is refused and left untouched', $status === 2 && is_file($work2 . '/untouched.txt'));
 exec('rm -rf ' . escapeshellarg($work2));
 
 printf("qualification evidence controls: %d passed, %d failed\n", $passed, $failures);

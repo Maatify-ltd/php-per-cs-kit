@@ -136,7 +136,7 @@ function judgeFixture(bool $passes, array $expected, string $target, int $status
         }
     }
     foreach ($findings as $finding) {
-        if (!str_starts_with($finding[2], $target . ':') && $finding[2] !== '-') {
+        if (!str_starts_with($finding[2], $target . ':') && !($finding[2] === '-' && in_array($finding[1], ['RECORD_MALFORMED', 'RECORD_DUPLICATE', 'INCOMPLETE_VERIFICATION'], true))) {
             $problems[] = "a finding is about another target ({$finding[1]} at {$finding[2]}), not $target";
         }
     }

@@ -21,7 +21,8 @@ declare(strict_types=1);
 //     the case file), never Accepted, and the preservation and standard error checks apply to it too;
 //   - the report is written and read back; a write failure is a failure.
 // Usage: php qualify-composed-obligations.php <per-cs-kit launcher> <phase 3 evidence directory> <cases file> <output file>
-// Exit: 0 every case and the accounting hold; 1 a case or the accounting failed; 2 the inputs are unusable.
+// Exit: 0 every case and the accounting hold; 1 a case or the accounting failed; 2 the inputs or the report path are unusable (an unsafe
+// report path is refused and the file there is left untouched).
 
 /**
  * Fails closed on unusable input: nothing is written and nothing counts.
@@ -68,10 +69,29 @@ function parseSummary(string $output): array
     ];
 }
 
-/** A finding is about the case when it names the case file, or is a run-level finding (`-`) or about the records file. */
+/** Findings the production contract reports for the run as a whole, with an empty path (rendered as `-`). */
+const RUN_LEVEL_CODES = ['RECORD_MALFORMED', 'RECORD_DUPLICATE', 'INCOMPLETE_VERIFICATION'];
+
+/**
+ * A finding is about the case in exactly one way, decided by its code: a run-level code (RUN_LEVEL_CODES) is located at `-` and
+ * nowhere else; every other code is located at the case file itself (`src/case.php`, with or without a line). `-`, `records.txt` or a
+ * prefix of the path never stands for a source occurrence.
+ */
 function aboutCase(array $finding, string $path): bool
 {
-    return str_starts_with($finding[2], $path . ':') || $finding[2] === '-' || str_starts_with($finding[2], 'records.txt');
+    if (in_array($finding[1], RUN_LEVEL_CODES, true)) {
+        return $finding[2] === '-';
+    }
+
+    return $finding[2] === $path || preg_match('/\A' . preg_quote($path, '/') . ':\d+\z/', $finding[2]) === 1;
+}
+
+/** @return list<string> The required checks, in the canonical order of the production list. */
+function requiredChecks(): array
+{
+    require_once dirname(__DIR__) . '/src/Report/RequiredChecks.php';
+
+    return \Maatify\PerCsKit\Report\RequiredChecks::all();
 }
 
 /**
@@ -140,6 +160,9 @@ function judgeCase(string $outcome, array $expected, int $status, string $output
     if ($status !== ($statusOf[$outcome] ?? -1)) {
         $problems[] = "exit status $status, not the expected " . ($statusOf[$outcome] ?? '?');
     }
+    if (array_filter($findings, static fn(array $finding): bool => $finding[1] === 'INCOMPLETE_VERIFICATION') !== []) {
+        $problems[] = 'a run with all eight checks executed reports an incomplete verification';
+    }
     if ($outcome === 'accept' && $findings !== []) {
         $problems[] = 'an accepted case has a finding';
     }
@@ -191,15 +214,22 @@ function judgeUnparsable(int $status, string $output, string $errors, bool $pres
     if ($summary['required'] !== 8 || $summary['executed'] === null || $summary['executed'] >= 8) {
         $problems[] = 'the run is not marked incomplete by the checks executed';
     }
-    $parse = array_filter($findings, static fn(array $finding): bool => $finding[0] === 'E' && $finding[1] === 'PARSE_FAILURE' && str_starts_with($finding[2], $path . ':'));
+    $parse = array_filter($findings, static fn(array $finding): bool => $finding[0] === 'E' && $finding[1] === 'PARSE_FAILURE' && aboutCase($finding, $path));
     if ($parse === []) {
         $problems[] = 'no PARSE_FAILURE about the case file';
     }
     $incomplete = array_values(array_filter($findings, static fn(array $finding): bool => $finding[0] === 'U' && $finding[1] === 'INCOMPLETE_VERIFICATION'));
     if (count($incomplete) !== 1) {
         $problems[] = 'the incomplete verification is not reported exactly once';
-    } elseif ($summary['executed'] !== null && preg_match('/did not run: (.+)$/', $incomplete[0][3], $names) === 1) {
-        if (count(explode(', ', trim($names[1], ". \t"))) !== 8 - $summary['executed']) {
+    } elseif ($incomplete[0][2] !== '-') {
+        $problems[] = 'the incomplete verification is not a run-level finding';
+    } elseif ($summary['executed'] !== null && preg_match('/\ARequired checks did not run: (.+)\.\z/', $incomplete[0][3], $names) === 1) {
+        $named = explode(', ', $names[1]);
+        $required = requiredChecks();
+        if (array_values(array_unique($named)) !== $named || array_diff($named, $required) !== [] || array_values(array_intersect($required, $named)) !== $named) {
+            $problems[] = 'the checks named as not run are not distinct required checks in the canonical order';
+        }
+        if (count($named) !== 8 - $summary['executed']) {
             $problems[] = 'the checks named as not run do not equal the checks not executed';
         }
     } else {
@@ -233,6 +263,22 @@ if (count($arguments) !== 4) {
     refuse('usage: qualify-composed-obligations.php <launcher> <phase 3 directory> <cases file> <output file>');
 }
 [$launcher, $phase3, $casesFile, $outputFile] = $arguments;
+// The report path is judged BEFORE anything else and before anything is removed (the lifecycle of scripts/evidence-output.php): an
+// unsafe path (a link, a directory, an input, the same file as an input) is refused with the file untouched; from a safe path on every
+// refusal removes the report of an earlier attempt, and the report is published only complete (a temporary file, moved into place).
+// The inputs are the launcher, the cases file, this script and every specimen of the Phase 3 directories.
+require_once __DIR__ . '/evidence-output.php';
+$protected = [$launcher, $casesFile, __FILE__, __DIR__ . '/evidence-output.php'];
+foreach (['probes', 'mixed'] as $set) {
+    foreach (['php', 'expect'] as $extension) {
+        array_push($protected, ...(glob($phase3 . '/' . $set . '/*.' . $extension) ?: []));
+    }
+}
+$refusedPath = prepareEvidenceOutput($outputFile, $protected);
+if ($refusedPath !== null) {
+    fwrite(STDERR, "REFUSED: $refusedPath (the file at that path was not changed by this tool)\n");
+    exit(2);
+}
 $launcher = (string) realpath($launcher);
 if ($launcher === '' || !is_file($launcher) || !is_executable($launcher)) {
     refuse('the launcher is not an executable file');
@@ -358,9 +404,9 @@ $summary = sprintf(
 );
 $report = implode("\n", $rows) . "\n" . $summary . "\n";
 echo $report;
-$written = @file_put_contents($outputFile, $report);
-if ($written !== strlen($report) || @file_get_contents($outputFile) !== $report) {
-    fwrite(STDERR, "FAIL: the report could not be written and read back: $outputFile\n");
+$writeError = writeEvidenceOutput($outputFile, $report);
+if ($writeError !== null) {
+    fwrite(STDERR, "FAIL: the report could not be written and read back: $writeError\n");
     exit(1);
 }
 exit($failures === 0 ? 0 : 1);
