@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\StrategyB;
 
 /**
- * `class_definition`: one multi-line attribute group on an anonymous class joined onto a single line (DEC-008 decision 2).
+ * `class_definition`: one multi-line attribute group on an anonymous class joined onto a single line (DEC-009 part 2, carried forward from DEC-008).
  *
  * The permitted edit is the whole join of one attribute group whose chain follows `new` and precedes `class` (other groups
  * and `readonly` may sit between), proven on the original and the rewrite together:

@@ -14,7 +14,7 @@ use Maatify\PerCsKit\Token\SourceTokenizer;
 /**
  * Regression inputs adapted from php-persistence at 670df1f651ac216070d1e18b2b62facac8d915a4,
  * tests/Regression/PerCodingStyleDeltaCheckTest.php (switch and case entries of its valid and invalid providers),
- * recorded with provenance. Only the source snippets are reused; expectations are decided by the DEC-008 contract and
+ * recorded with provenance. Only the source snippets are reused; expectations are decided by the DEC-009 contract (carried forward from DEC-008) and
  * PER-CS 3.1 section 5.2, not by that repository's policy. No donor file, namespace or dependency is used.
  */
 final class PersistenceSwitchInputsTest extends TestCase

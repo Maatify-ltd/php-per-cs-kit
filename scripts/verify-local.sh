@@ -60,9 +60,10 @@ step 'Whitespace'; bash scripts/check-whitespace.sh
 step 'Gate controls'; bash scripts/tests/test-verification-gates.sh
 step 'Local script controls'; bash scripts/tests/test-local-scripts.sh
 step 'Dependency lane controls'; bash scripts/tests/test-dependency-lanes.sh
-step 'PHP lint (source and tests)'; find src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
+step 'PHP lint (bin, source and tests)'; find bin src tests scripts -iname '*.php' -print0 | sort -z | xargs -0 -n1 php -l
 step 'Unit tests'; PER_CS_KIT_REQUIRE_NO_SKIPS=1 php tests/run.php | tail -n 2
 step 'Own-source report controls'; bash scripts/tests/test-own-source-report.sh
+step 'Own-source completeness guard controls'; bash scripts/tests/test-unverified-php-guard.sh
 step 'Evidence corpus utility controls'; bash scripts/tests/test-evidence-corpus.sh
 step 'Evidence cases utility controls'; bash scripts/tests/test-evidence-cases.sh
 step 'Evidence self-scan controls'; bash scripts/tests/test-evidence-self-scan.sh
@@ -80,17 +81,21 @@ step 'Dependency policy (before resolution)'; bash scripts/verify-dependency-pol
 step 'Dependency lane (resolve, platform requirements, audit, PHPStan max, unit tests)'
 bash scripts/verify-dependency-lane.sh "$( ((lowest)) && echo lowest || echo highest)"
 own_source=1
-step 'Own-source raw base-tool check (isolated tool root; not full PER-CS conformance)'
+step 'Own-source composed verification (per-cs-kit check over the maintained PHP, isolated tool root; not a Phase 5 qualification)'
 host_status=0
 bash scripts/check-own-source-host.sh "$minor" || host_status=$?
 case "$host_status" in
-  0) bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer ;;
+  0)
+    bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
+    step 'Route B distribution (isolated tool root, lowest and highest resolution)'
+    bash scripts/tests/test-distribution-route-b.sh
+    ;;
   3) own_source=0 ;;
   *) exit "$host_status" ;;
 esac
 
 if ((own_source == 0 || mutation == 0)); then
-  ((own_source == 0)) && printf '\nREDUCED RUN: the own-source raw base-tool check is UNQUALIFIED on PHP %s (the pinned base tool is not supported natively here; DEC-005 release gate). Run it on PHP 8.4 or 8.5; CI does the same.\n' "$minor"
+  ((own_source == 0)) && printf '\nREDUCED RUN: the own-source composed verification and the Route B install are UNQUALIFIED on PHP %s (the pinned base tool is not supported natively here; DEC-005 release gate). Run it on PHP 8.4 or 8.5; CI does the same.\n' "$minor"
   ((mutation == 0)) && printf '\nREDUCED RUN: the mutation controls are UNQUALIFIED on PHP %s (the pipe operator does not parse here, so the pipe mutants cannot be killed). Run them on PHP 8.5 or newer; CI does the same.\n' "$minor"
   printf 'Every other gate that applies on PHP %s passed. This is NOT full CI parity.\n' "$minor"
   exit 3

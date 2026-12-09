@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-// Mutation controls for the switch checker (P4-02), strategy B lanes and supplemental checks (P4-03): each mutant changes one real decision of the checker in a
+// Mutation controls for the switch checker (P4-02), strategy B lanes and supplemental checks (P4-03), the composed command (P4-04): each mutant changes one real decision of the checker in a
 // temporary copy of src/ and the unit suite must then FAIL, so that a decision nobody tests cannot silently regress.
 // The mutants sit at the boundaries the contract depends on, not at arbitrary lines. A mutant that survives, or a
 // replacement that no longer matches exactly once, fails this script (exit 1). The checkout is never modified.
 //
-// Every run (the baseline and each mutant) is the complete unit suite of a disposable copy of the whole tree (src/, tests/
+// Every run (the baseline and each mutant) is the complete unit suite of a disposable copy of the whole tree (src/, bin/, tests/
 // and the suite fixtures), started with a clean environment, so no source or test selection can be inherited from or
 // leaked to a real qualification run: the real runner reads no override at all. A mutant counts as killed only when
 // the suite finishes with exit status 1, discovers exactly the baseline's tests, skips none, and an ordinary assertion
@@ -143,6 +143,109 @@ $mutants = [
     ["src/Supplemental/SupplementalChecker.php", "...ArrayLayoutChecker::check(\$source),\n", "", "the array layout check is not run"],
     ["src/Supplemental/SupplementalChecker.php", "...EnumVisibilityChecker::check(\$source),\n", "", "the enum visibility check is not run"],
     ["src/Supplemental/SupplementalChecker.php", "...AttributeChecker::check(\$source),\n", "", "the attribute check is not run"],
+    ["src/Cli/ComposedVerification.php", "if (\$syntax->completed) {", "if (true) {", "a validation that could not judge is counted as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$classDefinition->completed) {", "if (true) {", "a class_definition lane that did not run is counted as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$basePreset->completed) {", "if (true) {", "a base-preset lane that did not run is counted as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$this->allCompleted([\$classDefinition, \$methodArguments, \$basePreset])) {", "if (true) {", "the token comparison is counted as executed although a lane did not run"],
+    ["src/Cli/ComposedVerification.php", "if (\$unparsable) {", "if (false) {", "the passes that need tokens run on a tree with an unparsable source"],
+    ["src/Cli/ComposedVerification.php", "\$one === \$two || ", "", "a repeated root is not refused"],
+    ["src/Cli/ComposedVerification.php", "\$one === '' || ", "", "the current directory as the first root does not overlap the others"],
+    ["src/Cli/ComposedVerification.php", "\$two === '' || ", "", "the current directory as a later root does not overlap the others"],
+    ["src/Cli/ComposedVerification.php", "str_starts_with(\$two, \$one . '/')", "false", "a root inside an earlier root is not refused"],
+    ["src/Cli/ComposedVerification.php", "str_starts_with(\$one, \$two . '/')", "false", "a root that contains a later root is not refused"],
+    ["src/Cli/ComposedVerification.php", "strtolower(pathinfo(\$path, PATHINFO_EXTENSION))", "pathinfo(\$path, PATHINFO_EXTENSION)", "an upper-case PHP-associated suffix is dropped silently"],
+    ["src/Cli/ComposedVerification.php", "!in_array(\$diagnostic->code, ['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true) && ", "", "a PHP-associated suffix stops the run instead of being reported beside it"],
+    ["src/Cli/ComposedVerification.php", "'PHP_SOURCE_NOT_SELECTED'], true) && !str_starts_with(\$diagnostic->code, 'RECORD_')", "'PHP_SOURCE_NOT_SELECTED'], true)", "a finding about the review records stops the run"],
+    ["src/Cli/ComposedVerification.php", "if (\$files === [] && \$diagnostics === []) {", "if (false) {", "no root at all is not reported as an empty inventory"],
+    ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output, self::OK)) {", "if (str_contains(\$output, self::OK)) {", "the words of success are accepted with a failing exit status"],
+    ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 0 && str_contains(\$output, self::OK)) {", "if (\$status === 0) {", "a zero exit status is accepted without PHP's own words"],
+    ["src/Cli/PhpSyntaxValidator.php", "if (\$status === 255 && preg_match(", "if (preg_match(", "a rejection is read from output with any exit status"],
+    ["src/Cli/Application.php", "return \$arguments === [] ? 2 : 0;", "return 0;", "a missing command exits successfully"],
+    ["src/Cli/Application.php", "if (str_starts_with(\$root, '/') || preg_match(", "if (preg_match(", "an absolute root is accepted"],
+    ["src/StrategyB/StrategyBLane.php", "return new LaneResult(\$lane, [\$run->failure], count(\$files), 0, 0, false);", "return new LaneResult(\$lane, [\$run->failure], count(\$files), 0, 0);", "a lane whose tool failed is reported as completed"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "str_contains(\$edit->before, \"\\n\") || ", "", "a brace edit that starts from a line break is claimed"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "|| \$original->closerOf(\$brace) !== \$brace + 1", "", "a brace edit before a non-empty body is claimed"],
+    ["src/Source/SourceInventory.php", "if (self::isUnselectedPhp(\$name, \$contents)) {", "if (false) {", "an identifiable PHP file outside the selected names is not listed for the caller"],
+    ["src/Source/SourceInventory.php", "(?:env[ \\t]+(?:-\\S+[ \\t]+)*)?php", "php", "a PHP interpreter named through env is not recognised"],
+    ["src/Source/SourceInventory.php", "php[0-9.]*(?:[ \\t]", "php(?:[ \\t]", "a versioned PHP interpreter is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:[ \\t][^\\r\\n]*)?(?:\\r?\\n|\\z)/'", "(?:[ \\t][^\\r\\n]*)?/'", "a different interpreter whose name starts with php is taken for PHP"],
+    ["src/Source/SourceInventory.php", "(?:[ \\t][^\\r\\n]*)?(?:\\r?\\n|\\z)/'", "(?:\\r?\\n|\\z)/'", "a PHP interpreter with options is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:\\xEF\\xBB\\xBF)?[ \\t\\r\\n]*<", "[ \\t\\r\\n]*<", "an opening tag after a byte order mark is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:\\xEF\\xBB\\xBF)?[ \\t\\r\\n]*<", "(?:\\xEF\\xBB\\xBF)?<", "an opening tag after leading whitespace is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:php(?=\\s|\\z)|=)/i'", "(?:php|=)/i'", "an opening-tag lookalike such as <?phpx is taken for PHP"],
+    ["src/Source/SourceInventory.php", "(?:php(?=\\s|\\z)|=)/i'", "php(?=\\s|\\z)/i'", "the short echo tag is not recognised"],
+    ["src/Source/SourceInventory.php", "(?:php(?=\\s|\\z)|=)/i'", "(?:php(?=\\s|\\z)|=)/'", "an upper-case opening tag is not recognised"],
+    ["src/Cli/ComposedVerification.php", "} elseif (isset(\$unselected[\$path])) {", "} elseif (false) {", "an identifiable PHP file outside the selected names is not reported"],
+    ["src/Cli/ComposedVerification.php", "\$unselected[self::join(\$prefix, \$path)] = true;", "\$unselected[\$path] = true;", "the root prefix is lost when the unselected PHP is matched to the reported path"],
+    ["src/Cli/ComposedVerification.php", "['PHP_SUFFIX_NOT_SELECTED', 'PHP_SOURCE_NOT_SELECTED'], true)", "['PHP_SUFFIX_NOT_SELECTED'], true)", "an unselected PHP file stops the run instead of being reported beside the checks"],
+    ["src/Source/SourceInventory.php", "if (!in_array(strtolower(pathinfo(\$name, PATHINFO_EXTENSION)), self::MARKUP_SUFFIXES, true)) {", "if (false) {", "a PHP example in prose or data is taken for maintained mixed source"],
+    ["src/Source/SourceInventory.php", "strtolower(pathinfo(\$name, PATHINFO_EXTENSION)), self::MARKUP_SUFFIXES", "pathinfo(\$name, PATHINFO_EXTENSION), self::MARKUP_SUFFIXES", "an upper-case markup suffix is not recognised"],
+    ["src/Source/SourceInventory.php", "[T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])) {\n                return true;", "[T_OPEN_TAG_WITH_ECHO])) {\n                return true;", "a markup template with a long PHP opening tag is not recognised"],
+    ["src/Source/SourceInventory.php", "[T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO])) {\n                return true;", "[T_OPEN_TAG])) {\n                return true;", "a markup template with only echo tags is not recognised"],
+    ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['htm', 'xhtml']", "an html template is not recognised"],
+    ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['html', 'xhtml']", "an htm template is not recognised"],
+    ["src/Source/SourceInventory.php", "['html', 'htm', 'xhtml']", "['html', 'htm']", "an xhtml template is not recognised"],
+    ["src/Source/SourceInventory.php", "return self::identifiesPhp(\$contents) || self::identifiesMixedPhp(\$name, \$contents);", "return self::identifiesMixedPhp(\$name, \$contents);", "a script that starts as PHP is no longer identified beside the templates"],
+    ["src/StrategyB/StrategyBLane.php", "\$completed = \$completed && \$finding->outcome !== Outcome::Error;", "\$completed = \$completed && true;", "an unparsable rewrite leaves its lane counted as complete"],
+    ["src/StrategyB/StrategyBLane.php", "        \$completed = true;\n        foreach (\$files as \$file) {", "        \$completed = false;\n        foreach (\$files as \$file) {", "a lane over files the tool did not change is never complete"],
+    ["src/Cli/ComposedVerification.php", "new VerificationReport([...\$recordDiagnostics, \$overlap], [])", "new VerificationReport([...\$recordDiagnostics, \$overlap], [RequiredChecks::SOURCE_INVENTORY])", "overlapping roots count the inventory as executed before any traversal"],
+    ["src/Cli/ComposedVerification.php", "\$this->traversalCompleted(\$diagnostics, \$recordDiagnostics) ? [RequiredChecks::SOURCE_INVENTORY] : []", "[RequiredChecks::SOURCE_INVENTORY]", "a refused entry still counts the inventory as executed"],
+    ["src/Cli/ComposedVerification.php", "if (\$diagnostic->outcome === Outcome::Error) {\n                return false;", "if (\$diagnostic->outcome !== Outcome::Error) {\n                return false;", "an empty traversal is taken for an incomplete one"],
+    ["src/Cli/ComposedVerification.php", "array_slice(\$diagnostics, count(\$recordDiagnostics))", "\$diagnostics", "a finding about the review records is read as a refused traversal"],
+    ["src/Cli/ComposedVerification.php", "new CheckRun(new VerificationReport(\$diagnostics, \$executed), 0, count(\$ignored), count(\$files))", "new CheckRun(new VerificationReport(\$diagnostics, \$executed), count(\$files), count(\$ignored), count(\$files))", "files captured by a run that stopped are counted as examined"],
+    ["src/Cli/Application.php", "            \$run->captured,\n", "            \$run->examined,\n", "the captured count prints the examined count"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$after, [T_COMMENT, T_DOC_COMMENT])) {", "if (\$original->isKind(\$after, [T_DOC_COMMENT])) {", "a line or block comment between the keyword and the name hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "if (\$original->isKind(\$after, [T_COMMENT, T_DOC_COMMENT])) {", "if (\$original->isKind(\$after, [T_COMMENT])) {", "a documentation comment between the keyword and the name hides a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "return \$original->isKind(\$after, T_STRING);", "return true;", "a keyword without a name token after it is identified as a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "return \$original->isKind(\$after, T_STRING);", "return !\$original->isChar(\$after, '{');", "an anonymous class that extends or implements is identified as a named declaration"],
+    ["src/StrategyB/EmptyClassBodyBrace.php", "for (\$after = \$keyword + 1;", "for (\$after = \$keyword;", "the name is looked for on the keyword itself"],
+    ["src/Cli/ComposedVerification.php", "if (SourceInventory::refusesRoot(\$root)) {", "if (false) {", "a root the inventory refuses is normalised and traversed instead"],
+    ["src/Source/SourceInventory.php", "return self::normalizeRoot(\$root) === null;", "return false;", "the root policy never refuses a root in the form given"],
+    ["src/Cli/ComposedVerification.php", "Outcome::Error, 'ROOT_PATH_REFUSED'", "Outcome::Unresolved, 'ROOT_PATH_REFUSED'", "a refused root is only unresolved"],
+    ["src/Report/OneLine.php", "return sprintf('\\u{%X}', ord(\$unit[1]));", "return \$unit;", "a C1 control is returned as it is"],
+    ["src/Report/OneLine.php", "return '\\u{2028}';", "return \$unit;", "the line separator U+2028 is returned as it is"],
+    ["src/Report/OneLine.php", "return '\\u{2029}';", "return \$unit;", "the paragraph separator U+2029 is returned as it is"],
+    ["src/Report/OneLine.php", "')|./s'", "')/s'", "a byte that is not valid UTF-8 is not matched"],
+    ["src/Report/OneLine.php", "if (preg_match('/\\A(?:' . self::UTF8_UNIT . ')\\z/s', \$unit) === 1) {", "if (true) {", "every matched unit is kept, invalid bytes included"],
+    ["src/Report/OneLine.php", "return sprintf('\\x%02X', ord(\$unit[0]));", "return \$unit;", "an invalid byte or a control character is returned as it is"],
+    ["src/Report/OneLine.php", "\\xED[\\x80-\\x9F][\\x80-\\xBF]", "\\xED[\\x80-\\xBF][\\x80-\\xBF]", "a UTF-16 surrogate is accepted as valid UTF-8"],
+    ["src/Report/OneLine.php", "'[\\x20-\\x7E]|[\\xC2-\\xDF]", "'[\\x20-\\x7F]|[\\xC2-\\xDF]", "DEL is accepted as a printable character"],
+    ["src/Report/VerificationReport.php", "OneLine::escape(\$diagnostic->path)", "\$diagnostic->path", "a path is printed raw"],
+    ["src/Report/VerificationReport.php", "OneLine::escape(\$diagnostic->message)", "\$diagnostic->message", "a message is printed raw"],
+    ["src/Cli/Application.php", "array_map(OneLine::escape(...), \$roots)", "\$roots", "the roots of the summary are printed raw"],
+    ["src/Cli/Application.php", "'per-cs-kit: ' . OneLine::escape(\$message)", "'per-cs-kit: ' . \$message", "a usage message is printed raw"],
+    ["src/Cli/Application.php", "PHP_BINARY, \$err)", "PHP_BINARY)", "the native application sends the tool detail nowhere"],
+    ["src/StrategyB/ProcessFixerRunner.php", "str_replace(\$path, '<workspace>', \$detail)", "str_replace(\$path, '', \$detail)", "the workspace path is dropped instead of named"],
+    ["src/StrategyB/ProcessFixerRunner.php", "strlen(\$detail) > 400", "strlen(\$detail) > 4000", "the note of a failure is not bounded"],
+    ["src/StrategyB/ProcessFixerRunner.php", "\$cut = 400;", "\$cut = 399;", "the note is cut at another length"],
+    ["src/StrategyB/ProcessFixerRunner.php", "(ord(\$detail[\$cut]) & 0xC0) === 0x80", "false", "the cut can fall inside a UTF-8 character"],
+    ["src/StrategyB/ProcessFixerRunner.php", "': ' . OneLine::escape(\$detail)", "': ' . \$detail", "the note is printed raw"],
+    ["src/Report/OneLine.php", "(?=x[0-9A-F]{2}|u\\{", "(?=y[0-9A-F]{2}|u\\{", "a literal introducer of a byte escape is left as it is, so it collides with the real escape"],
+    ["src/Report/OneLine.php", "u\\{[0-9A-F]+\\}))|(?:'", "u\\{[0-9A-F]+z\\}))|(?:'", "a literal introducer of a code point escape is left as it is"],
+    ["src/Report/OneLine.php", "return '\\x5C';", "return '\\\\';", "the escaped introducer is written as the plain backslash"],
+    ["src/Source/SourceInventory.php", "self::refusal('ENTRY_NAME_REFUSED', \$path,", "self::refusal('ENTRY_NAME_REFUSED', str_replace(\"\\n\", '\\x0A', \$path),", "a control name is pre-escaped and then escaped again by the report"],
+    ["src/StrategyB/ProcessFixerRunner.php", "SourceInventory::quietly(static fn(): string|false => file_get_contents(\$entry->getPathname()))", "file_get_contents(\$entry->getPathname())", "a rewritten file that cannot be read prints PHP's warning"],
+    ["src/StrategyB/ProcessFixerRunner.php", "if (\$output === false) {", "if (false) {", "an unreadable tool output is read as an empty success"],
+    ["src/Cli/Application.php", "SourceInventory::quietly(static fn(): string|false => file_get_contents(\$records))", "file_get_contents(\$records)", "an unreadable records file prints PHP's warning"],
+    ["src/Cli/ComposedVerification.php", "if (SourceInventory::refusesRoot(\$path)) {", "if (false) {", "a declaration refused as given is read as a path"],
+    ["src/Cli/ComposedVerification.php", "if (\$name !== '' && isset(\$selected[\$name])) {", "if (false) {", "a declared selected .php file is read as an unmatched declaration"],
+    ["src/Cli/ComposedVerification.php", "if (\$name !== '' && isset(\$unselected[\$name])) {", "if (false) {", "a declared unselected file is not reported as not examined"],
+    ["src/Cli/ComposedVerification.php", "} elseif (\$name === '' || !isset(\$refused[\$name])) {", "} else {", "an entry the inventory refused is reported a second time"],
+    ["src/Cli/ComposedVerification.php", "elseif (isset(\$declaredScope[\$path])) {", "elseif (false) {", "a declared file that no heuristic identifies is dropped silently"],
+    ["src/Cli/ComposedVerification.php", "\$names[] = self::normalize(\$path);", "\$names[] = \$path;", "an equivalent spelling of a declaration is another declaration"],
+    ["src/Cli/ComposedVerification.php", "Outcome::Error, 'PHP_SOURCE_DECLARATION_UNMATCHED'", "Outcome::Unresolved, 'PHP_SOURCE_DECLARATION_UNMATCHED'", "an unmatched declaration stops being an error"],
+    ["src/Cli/Application.php", "\$declared[] = substr(\$argument, 13);", "\$declared[] = substr(\$argument, 12);", "the option value is cut at the wrong place"],
+    ["src/Cli/Application.php", "->run(\$roots, \$ledger, \$recordDiagnostics, \$declared);", "->run(\$roots, \$ledger, \$recordDiagnostics);", "the declarations never reach the verification"],
+    ["src/Cli/Application.php", "str_starts_with(\$path, '/') ||", "false ||", "an absolute declaration is accepted"],
+    ["src/Cli/ComposedVerification.php", "\$names = array_values(array_unique(\$names, SORT_STRING));", "\$names = array_values(array_unique(\$names, SORT_NUMERIC));", "two different spellings of a numeric name are one identity"],
+    ["src/Cli/ComposedVerification.php", "\$diagnostic->outcome === Outcome::Error && \$diagnostic->path !== ''", "\$diagnostic->path !== ''", "a summary Unresolved finding of an empty root counts as a refusal of the declared entry"],
+    ["src/Cli/ComposedVerification.php", "\$diagnostic->path !== '' && !str_starts_with(\$diagnostic->code, 'RECORD_')", "\$diagnostic->path !== '' && true", "a finding about the review records counts as a refusal of the declared entry"],
+    ["src/Cli/ComposedVerification.php", "new VerificationReport([...\$recordDiagnostics, ...\$refused], [])", "new VerificationReport(\$refused, [])", "a refusal drops the findings about the records that were made before it"],
+    ["src/Cli/ComposedVerification.php", "\$name === '' ? '.' : \$name", "\$name", "an unmatched declared `.` is reported with the empty path of a run-level finding"],
+    ["src/Cli/ComposedVerification.php", ": '\"' . \$value . '\"';", ": json_encode(\$value, JSON_INVALID_UTF8_SUBSTITUTE);", "two different invalid bytes of a refused argument read the same"],
+    ["src/Report/VerificationReport.php", "(\$diagnostic->path === '-' ? '\\x2D' : OneLine::escape(\$diagnostic->path))", "OneLine::escape(\$diagnostic->path)", "a real path spelled `-` reads like the run-level location"],
+    ["src/Cli/PhpSyntaxValidator.php", "'-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), ", "", "the lint reads a short tag under another setting than the parser"],
+    ["src/StrategyB/ProcessFixerRunner.php", "'-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), ", "", "the base tool reads a short tag under another setting than the parser"],
 ];
 
 require $root . '/tests/bootstrap.php';
@@ -151,7 +254,7 @@ use Maatify\PerCsKit\Tests\MutationVerdict;
 
 $php = PHP_BINARY;
 $copy = static function (string $work) use ($root): void {
-    foreach (['src', 'tests', 'docs/evidence/phase-3/suite'] as $path) {
+    foreach (['src', 'bin', 'tests', 'docs/evidence/phase-3/suite'] as $path) {
         if (!is_dir($root . '/' . $path)) {
             fwrite(STDERR, "FAIL: missing $path\n");
             exit(1);
@@ -212,40 +315,82 @@ if ($status !== 0 || $baseline === null || $baseline[0] === 0 || $baseline[1] !=
 }
 $expected = $baseline[0];
 
+// The mutants are independent (each has its own disposable copy), so a small fixed number of them run at the same time; the
+// verdict of each is the same as when they run one after the other, and a run counts as a failure exactly as before.
+const MUTATION_PARALLELISM = 3;
+
 $bad = 0;
-foreach ($mutants as $number => [$file, $search, $replace, $why]) {
-    $work = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
-    if (!mkdir($work)) {
-        fwrite(STDERR, "FAIL: cannot create the disposable directory\n");
-        exit(1);
-    }
-    $copy($work);
-    $path = $work . '/' . $file;
-    $original = (string) file_get_contents($path);
-    if (substr_count($original, $search) !== 1) {
-        fwrite(STDERR, sprintf("FAIL mutant %d: the search text no longer matches exactly once in %s (%s)\n", $number + 1, $file, $why));
-        $bad++;
-        exec('rm -rf ' . escapeshellarg($work));
-        continue;
-    }
-    if (file_put_contents($path, str_replace($search, $replace, $original)) === false) {
-        fwrite(STDERR, "FAIL: cannot write mutant $number into $file\n");
-        exit(1);
-    }
-    [$status, $output] = $run($work);
+/** @var array<int, array{resource, string, string, string, string}> $running by mutant index: process, work directory, output file, mutated file, why */
+$running = [];
+$next = 0;
+$total = count($mutants);
+$settle = static function (int $number, string $work, string $outputFile, string $file, string $why, int $status) use ($expected, &$bad): void {
+    $output = (string) file_get_contents($outputFile);
+    @unlink($outputFile);
     exec('rm -rf ' . escapeshellarg($work));
     $verdict = MutationVerdict::classify($status, $output, $expected);
     if ($verdict === MutationVerdict::SURVIVED) {
         fwrite(STDERR, sprintf("FAIL mutant %d SURVIVED: %s (%s)\n", $number + 1, $why, $file));
         $bad++;
-        continue;
+
+        return;
     }
     if ($verdict === MutationVerdict::INVALID) {
         fwrite(STDERR, sprintf("FAIL mutant %d INVALID: the run is not an ordinary complete assertion failure (an ERROR, a crash, a wrong exit status, a short run or a skip), so it proves nothing (%s, %s)\n", $number + 1, $why, $file));
         $bad++;
-        continue;
+
+        return;
     }
     printf("KILLED mutant %d: %s\n", $number + 1, $why);
+};
+while ($next < $total || $running !== []) {
+    while ($next < $total && count($running) < MUTATION_PARALLELISM) {
+        $number = $next++;
+        [$file, $search, $replace, $why] = $mutants[$number];
+        $work = sys_get_temp_dir() . '/per-cs-kit-mutant-' . bin2hex(random_bytes(5));
+        if (!mkdir($work)) {
+            fwrite(STDERR, "FAIL: cannot create the disposable directory\n");
+            exit(1);
+        }
+        $copy($work);
+        $path = $work . '/' . $file;
+        $original = (string) file_get_contents($path);
+        if (substr_count($original, $search) !== 1) {
+            fwrite(STDERR, sprintf("FAIL mutant %d: the search text no longer matches exactly once in %s (%s)\n", $number + 1, $file, $why));
+            $bad++;
+            exec('rm -rf ' . escapeshellarg($work));
+            continue;
+        }
+        if (file_put_contents($path, str_replace($search, $replace, $original)) === false) {
+            fwrite(STDERR, "FAIL: cannot write mutant $number into $file\n");
+            exit(1);
+        }
+        $outputFile = $work . '.out';
+        $pipes = [];
+        $process = proc_open(
+            [$php, $work . '/tests/run.php'],
+            [1 => ['file', $outputFile, 'w'], 2 => ['redirect', 1]],
+            $pipes,
+            $work,
+            ['PATH' => (string) getenv('PATH'), 'PER_CS_KIT_REQUIRE_NO_SKIPS' => '1'],
+        );
+        if (!is_resource($process)) {
+            fwrite(STDERR, "FAIL: cannot start php for mutant $number\n");
+            exit(1);
+        }
+        $running[$number] = [$process, $work, $outputFile, $file, $why];
+    }
+    foreach ($running as $number => [$process, $work, $outputFile, $file, $why]) {
+        $state = proc_get_status($process);
+        if ($state['running']) {
+            continue;
+        }
+        $status = $state['exitcode'];
+        proc_close($process);
+        unset($running[$number]);
+        $settle($number, $work, $outputFile, $file, $why, $status);
+    }
+    usleep(100000);
 }
 
 printf("mutants: %d, killed: %d, survived, unmatched or invalid: %d\n", count($mutants), count($mutants) - $bad, $bad);

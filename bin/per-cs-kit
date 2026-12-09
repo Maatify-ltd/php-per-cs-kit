@@ -1,0 +1,14 @@
+#!/bin/sh
+# Launcher of the per-cs-kit command (the Composer binary `vendor/bin/per-cs-kit`). It runs bin/per-cs-kit.php with the
+# `php` found on PATH, which is the host that judges the sources: the command refuses a PHP that cannot parse them.
+self=$0
+while [ -h "$self" ]; do
+  directory=$(cd "$(dirname "$self")" && pwd)
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$directory/$target ;;
+  esac
+done
+directory=$(cd "$(dirname "$self")" && pwd)
+exec php "$directory/per-cs-kit.php" "$@"

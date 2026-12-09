@@ -11,7 +11,7 @@ namespace Maatify\PerCsKit\CaseFlow;
  * occurrence), reported as unresolved, or left to ordinary code review. The tests flag what they can establish; a
  * comment that none of them flags is not certified as unrelated or consistent.
  *
- * The tests, in the order a comment is judged (see DEC-008):
+ * The tests, in the order a comment is judged (see DEC-009, carried forward from DEC-008):
  *
  * - {@see FallThroughWording::mentionsFallThrough()}: the comment is a claim candidate. It says `no break` or a
  *   `fall through` form.

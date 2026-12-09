@@ -79,7 +79,7 @@ final class AttributeChecker
                     // After `new` the unclosed block is already reported by the anonymous class check.
                     $beforeRun = $tokens->lastCode(0, $index);
                     if ($beforeRun === null || $tokens->at($beforeRun)?->is(T_NEW) !== true) {
-                        $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_UNSUPPORTED', $source, $tokens->at($cursor)->line ?? $first->line, 'An attribute block is not closed.');
+                        $diagnostics[] = self::diagnostic(Outcome::Unresolved, 'ATTRIBUTE_UNSUPPORTED', $source, self::lineAt($tokens, $cursor, $first->line), 'An attribute block is not closed.');
                     }
 
                     break;
@@ -372,7 +372,7 @@ final class AttributeChecker
         foreach ($gaps as [$from, $to]) {
             for ($index = $from; $index < $to; $index++) {
                 if ($tokens->at($index)?->is(T_DOC_COMMENT) === true && ($only === null || in_array($index, $only, true))) {
-                    $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE', $source, $tokens->at($index)->line ?? 0, 'A docblock must come before the attributes, not between two attribute blocks or between them and the structure (PER-CS 3.1 section 12.2).');
+                    $diagnostics[] = self::diagnostic(Outcome::Violation, 'ATTRIBUTE_DOCBLOCK_AFTER_ATTRIBUTE', $source, self::lineAt($tokens, $index, 0), 'A docblock must come before the attributes, not between two attribute blocks or between them and the structure (PER-CS 3.1 section 12.2).');
                 }
             }
         }
@@ -622,6 +622,14 @@ final class AttributeChecker
         }
 
         return $cursor >= 0 && $tokens->at($cursor)?->is(T_DOC_COMMENT) === true ? $cursor : null;
+    }
+
+    /**
+     * Returns the line of the token at an index, or the fallback when there is none.
+     */
+    private static function lineAt(TokenList $tokens, int $index, int $fallback): int
+    {
+        return $tokens->at($index)->line ?? $fallback;
     }
 
     /**

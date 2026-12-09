@@ -1,0 +1,36 @@
+{
+  "name": "example/per-cs-kit-tool-root",
+  "description": "Isolated tool root for per-cs-kit (Route B, DEC-005). Not a dependency of the consuming project: Composer resolves only this root's dependencies, and the command never modifies the verified tree or resolves the consumer's dependencies.",
+  "type": "project",
+  "license": "proprietary",
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/Maatify-ltd/php-per-cs-kit"
+    }
+  ],
+  "require": {
+    "php": "^8.4",
+    "maatify/php-per-cs-kit": "*@dev"
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true,
+    "policy": {
+      "advisories": {
+        "block": true,
+        "audit": "fail"
+      },
+      "malware": {
+        "block": true,
+        "block-scope": "all",
+        "audit": "fail"
+      },
+      "abandoned": {
+        "audit": "fail"
+      }
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}

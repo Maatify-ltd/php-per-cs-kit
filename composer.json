@@ -1,6 +1,6 @@
 {
   "name": "maatify/php-per-cs-kit",
-  "description": "PHP-FIG PER Coding Style 3.1 verification kit (development; verification core only, no command yet).",
+  "description": "PHP-FIG PER Coding Style 3.1 verification command (development; the composed per-cs-kit check, not yet qualified or released).",
   "keywords": [
     "coding-style",
     "per-cs",
@@ -24,7 +24,8 @@
   },
   "require": {
     "php": "^8.4",
-    "ext-tokenizer": "*"
+    "ext-tokenizer": "*",
+    "friendsofphp/php-cs-fixer": "^3.95.32"
   },
   "require-dev": {
     "phpstan/phpstan": "^2.1"
@@ -34,6 +35,9 @@
       "Maatify\\PerCsKit\\": "src/"
     }
   },
+  "bin": [
+    "bin/per-cs-kit"
+  ],
   "scripts": {
     "verify:policy": "bash scripts/verify-dependency-policy.sh policy",
     "verify:audit": "bash scripts/verify-dependency-policy.sh audit",
@@ -49,11 +53,17 @@
     "verify:lane": "bash scripts/verify-dependency-lane.sh",
     "test:lanes": "bash scripts/tests/test-dependency-lanes.sh",
     "test:own-source-report": "bash scripts/tests/test-own-source-report.sh",
+    "test:unverified-php-guard": "bash scripts/tests/test-unverified-php-guard.sh",
     "test:evidence-corpus": "bash scripts/tests/test-evidence-corpus.sh",
     "test:evidence-cases": "bash scripts/tests/test-evidence-cases.sh",
     "test:evidence-self-scan": "bash scripts/tests/test-evidence-self-scan.sh",
-    "test:mutation": "php scripts/tests/mutation-switch-checker.php",
-    "test:runner-integrity": "php scripts/tests/verify-runner-ignores-overrides.php"
+    "test:mutation": [
+      "Composer\\Config::disableProcessTimeout",
+      "php scripts/tests/mutation-switch-checker.php"
+    ],
+    "test:runner-integrity": "php scripts/tests/verify-runner-ignores-overrides.php",
+    "test:composed-command": "bash scripts/tests/integration-composed-command.sh",
+    "verify:own-source": "bash scripts/verify-own-php-style.sh"
   },
   "config": {
     "optimize-autoloader": true,

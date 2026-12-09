@@ -1,10 +1,12 @@
 # php-per-cs-kit Package Reference
 
-Status: development placeholder. The package has no public or runtime API, no release, and no Release Artifact Verification (RAV) or Published Artifact Verification (PAV).
+Status: development. The package exposes one command and no runtime API. It has no release, no tag, and no Release Artifact Verification (RAV) or Published Artifact Verification (PAV).
 
-## Planned contract
+## Contract
 
-The kit will expose one composed, non-mutating command that verifies PHP source against PHP-FIG PER Coding Style 3.1 (see the [Roadmap](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1) for the planned scope). Its public command surface, exit codes, and supported PHP range are defined here when they are implemented and not before.
+The package exposes the Composer binary `per-cs-kit` (`vendor/bin/per-cs-kit`) with one command, `check`, which verifies PHP source against PHP-FIG PER Coding Style 3.1 without modifying it. The invocation, the exit statuses (0 verified, 8 violation, 3 incomplete or unresolved, 2 error or usage), the report format, the source selection, the host and syntax semantics and the limits are defined in the [command reference](docs/reference/per-cs-kit-check.md). The command is a development tool: it has no supported PHP range yet, native PHP 8.6 is not qualified, and a successful run is not a claim of full PER-CS 3.1 compliance until Phase 5 qualifies it (see the [Roadmap](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1)).
+
+Distribution: an isolated tool root (Route B, [DEC-005](docs/decisions/DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md)) is the primary route; the example manifest is [docs/examples/route-b-tool-root/composer.json](docs/examples/route-b-tool-root/composer.json). The package requires PHP `^8.4`, `ext-tokenizer` and `friendsofphp/php-cs-fixer` `^3.95.32`, a provisional range whose lower bound is the qualified baseline.
 
 ## Release verification
 

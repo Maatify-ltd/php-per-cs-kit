@@ -18,7 +18,7 @@
 [![Security Policy](https://img.shields.io/badge/Docs-Security_Policy-blue)](SECURITY.md)
 [![Contributing Guide](https://img.shields.io/badge/Docs-Contributing_Guide-blue)](CONTRIBUTING.md)
 
-A development-only verification kit for PHP-FIG PER Coding Style 3.1, under construction. Not installable yet: no release is published, and the only access is this source repository.
+A development-only verification command for PHP-FIG PER Coding Style 3.1, under construction. Not released and not qualified yet: no release is published, and the only access is this source repository.
 
 </div>
 
@@ -26,15 +26,26 @@ A development-only verification kit for PHP-FIG PER Coding Style 3.1, under cons
 
 ## Status
 
-This repository is in development. It contains the internal verification core (source inventory, token parsing and exact token comparison, the result model and the strategy A switch/case checker), its tests and static analysis, but no command, no installable package, and no release. Nothing here is published to a package registry. The remaining obligations are tracked in the [Phase 4 obligation ledger](docs/implementation/PHASE4_OBLIGATION_LEDGER.md).
+This repository is in development. It contains the composed command `per-cs-kit check` and the components it wires (source inventory, token parsing and exact token comparison, the strategy A switch/case checker, the strategy B lanes, the supplemental checks, real PHP syntax validation and the result model), with tests, static analysis and the repository's own verification. It is not released, has no tag and is not published, and Phase 5 (the suite, the host matrix and the external consumer harness) has not run.
 
-The planned kit is a development-only Composer package that checks PHP source against [PER Coding Style 3.1](https://www.php-fig.org/per/coding-style/) with one composed, non-mutating command for local and CI use. The scope, phases, and open decisions are tracked in [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1).
+The command checks PHP source against [PER Coding Style 3.1](https://www.php-fig.org/per/coding-style/) with one composed, non-mutating command for local and CI use. The scope, phases, and open decisions are tracked in [Roadmap #1](https://github.com/Maatify-ltd/php-per-cs-kit/issues/1).
 
-This repository makes no claim of PER Coding Style conformance or of a supported PHP range. The `require.php` constraint in [composer.json](composer.json) states the technical PHP compatibility Composer would admit, and it is not a support claim. Security qualification of the PHP interpreter is a separate CI gate.
+This repository makes no claim of full PER Coding Style conformance or of a supported PHP range. The `require.php` constraint in [composer.json](composer.json) states the technical PHP compatibility Composer would admit, and it is not a support claim; the base tool `friendsofphp/php-cs-fixer` runs natively on PHP 8.4 and 8.5 only, and native 8.6 is a release blocker ([DEC-005](docs/decisions/DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md)). Security qualification of PHP versions is separate and unchanged.
+
+## Usage
+
+Route B of [DEC-005](docs/decisions/DEC-005-distribution-model-base-tool-pin-and-php-host-matrix.md), an isolated tool root, is the primary way to run the command: the tool and its dependencies live in a directory of their own, and the isolated Composer resolves only the tool's dependencies: the command reads the files under the roots you choose, and it never modifies the verified tree or resolves the consuming project's dependencies (the install test proves the project's `composer.lock` unchanged). The example manifest [docs/examples/route-b-tool-root/composer.json](docs/examples/route-b-tool-root/composer.json) carries the exact dependency policy; `scripts/tests/test-distribution-route-b.sh` installs the kit that way, at the lowest and the highest resolution, and runs it on a scratch project.
+
+```bash
+composer install --working-dir=tools/per-cs-kit
+tools/per-cs-kit/vendor/bin/per-cs-kit check src tests
+```
+
+The exit status is 0 (verified), 8 (violation), 3 (incomplete or unresolved) or 2 (error or usage); the worst outcome wins and a partial run, an empty inventory or a lane that did not run is never a success. The invocation, the output, source selection, the host and syntax semantics and the limits are in the [command reference](docs/reference/per-cs-kit-check.md). Installing the kit as a `require-dev` dependency (route A) is optional and is not a qualified route.
 
 ## Public Runtime API
 
-None yet. The classes under `src/` are internal building blocks of the future command and are not a supported public API; no command exists, and none will report success before every required check exists. The canonical contract will be the [Package Reference](PHP_PER_CS_KIT_PACKAGE_REFERENCE.md), which currently records only that state.
+None. The only public surface is the command `per-cs-kit check` described in the [command reference](docs/reference/per-cs-kit-check.md) and the [Package Reference](PHP_PER_CS_KIT_PACKAGE_REFERENCE.md); the classes under `src/` are internal building blocks and are not a supported public API. The command changes no runtime code and no manifest of the project it verifies.
 
 ## Engineering standards
 

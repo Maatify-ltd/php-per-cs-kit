@@ -21,19 +21,24 @@ final class VerificationReportTest extends TestCase
         $all = RequiredChecks::all();
         $this->assertTrue(in_array(RequiredChecks::BASE_PRESET_LANE, $all, true));
         $this->assertTrue(in_array(RequiredChecks::PHP_SYNTAX_VALIDATION, $all, true));
-        $this->assertSame([], array_values(array_diff(RequiredChecks::implemented(), $all)));
+        $this->assertSame(8, count($all));
         $this->assertSame(count($all), count(array_unique($all)));
     }
 
-    public function testNoRunCanBeCompliantWhileAnyRequiredCheckIsUnimplemented(): void
+    public function testARunIsCompliantOnlyWhenEveryRequiredCheckExecutedAndNothingWasFound(): void
     {
-        // Tripwire: this must be removed deliberately, in the unit that implements the last required check.
-        $this->assertTrue(RequiredChecks::all() !== RequiredChecks::implemented());
-        $report = new VerificationReport([], RequiredChecks::implemented());
-        $this->assertSame(Outcome::Unresolved, $report->outcome());
-        $this->assertSame(3, $report->exitCode());
-        $this->assertSame('INCOMPLETE_VERIFICATION', $report->diagnostics()[0]->code);
-        $this->assertTrue(in_array(RequiredChecks::BASE_PRESET_LANE, $report->missingChecks(), true));
+        $report = new VerificationReport([], RequiredChecks::all());
+        $this->assertSame(Outcome::Accepted, $report->outcome());
+        $this->assertSame(0, $report->exitCode());
+        $this->assertSame([], $report->missingChecks());
+        $this->assertSame([], $report->diagnostics());
+        foreach (RequiredChecks::all() as $check) {
+            $partial = new VerificationReport([], array_values(array_diff(RequiredChecks::all(), [$check])));
+            $this->assertSame(Outcome::Unresolved, $partial->outcome(), $check);
+            $this->assertSame(3, $partial->exitCode(), $check);
+            $this->assertSame([$check], $partial->missingChecks(), $check);
+            $this->assertSame('INCOMPLETE_VERIFICATION', $partial->diagnostics()[0]->code, $check);
+        }
     }
 
     public function testEmptyExecutedListIsNotAcceptedEither(): void
@@ -43,9 +48,8 @@ final class VerificationReportTest extends TestCase
         $this->assertSame(RequiredChecks::all(), $report->missingChecks());
     }
 
-    public function testClaimingAnUnimplementedOrUnknownCheckAsExecutedIsRejected(): void
+    public function testClaimingAnUnknownCheckAsExecutedIsRejected(): void
     {
-        $this->expectInvalid(static fn(): VerificationReport => new VerificationReport([], [RequiredChecks::BASE_PRESET_LANE]));
         $this->expectInvalid(static fn(): VerificationReport => new VerificationReport([], ['made-up-check']));
     }
 

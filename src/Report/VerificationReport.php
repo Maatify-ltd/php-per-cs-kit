@@ -8,9 +8,9 @@ namespace Maatify\PerCsKit\Report;
  * Immutable, deterministic compliance verdict of a verification run.
  *
  * The set of required checks is the canonical {@see RequiredChecks::all()} and cannot be replaced by the caller. A
- * run is compliant only when it holds no diagnostic and every required check has been executed. A check that is
- * required but not yet implemented can never be reported as executed, so while any required check is missing the
- * verdict is {@see Outcome::Unresolved} with an explicit `INCOMPLETE_VERIFICATION` diagnostic. Partial aggregation
+ * run is compliant only when it holds no diagnostic and every required check has been executed. While any required
+ * check is missing the report adds an Unresolved `INCOMPLETE_VERIFICATION` diagnostic and the verdict is the worst outcome of all
+ * diagnostics (Error over Violation over Unresolved): it may be an Error or a Violation, never Accepted. Partial aggregation
  * without a verdict is {@see DiagnosticList}.
  */
 final readonly class VerificationReport
@@ -27,16 +27,16 @@ final readonly class VerificationReport
 
     /**
      * @param list<Diagnostic> $diagnostics Findings of the executed checks, in any order.
-     * @param list<string> $executedChecks Identifiers of the checks that ran to completion; each must be implemented.
+     * @param list<string> $executedChecks Identifiers of the checks that ran to completion; each must be a required check.
      *
-     * @throws \InvalidArgumentException When an identifier is unknown or names a required check that is not implemented.
+     * @throws \InvalidArgumentException When an identifier is unknown that is not a required check.
      */
     public function __construct(array $diagnostics, array $executedChecks)
     {
-        $implemented = RequiredChecks::implemented();
+        $required = RequiredChecks::all();
         foreach ($executedChecks as $check) {
-            if (!in_array($check, $implemented, true)) {
-                throw new \InvalidArgumentException(sprintf('"%s" is not an implemented required check and cannot be reported as executed.', $check));
+            if (!in_array($check, $required, true)) {
+                throw new \InvalidArgumentException(sprintf('"%s" is not a required check and cannot be reported as executed.', $check));
             }
         }
 
@@ -93,14 +93,17 @@ final readonly class VerificationReport
     /**
      * Renders the report as stable text, one line per diagnostic followed by a summary line.
      *
-     * The text depends only on the report content, never on time, locale or absolute paths.
+     * The text depends only on the report content, never on time, locale or absolute paths. Paths and messages are escaped by
+     * `OneLine`, so a name or a text that holds a line break, a control character or an invalid byte cannot add, split or
+     * forge a line.
      */
     public function render(): string
     {
         $lines = [];
         foreach ($this->diagnostics as $diagnostic) {
-            $location = $diagnostic->path === '' ? '-' : $diagnostic->path . ($diagnostic->line > 0 ? ':' . $diagnostic->line : '');
-            $lines[] = sprintf('%s %s %s %s', strtoupper($diagnostic->outcome->name), $diagnostic->code, $location, $diagnostic->message);
+            // `-` stands for a finding of the run as a whole (an empty path); a real path that is spelled `-` is written `\x2D`, so the two never read alike.
+            $location = $diagnostic->path === '' ? '-' : ($diagnostic->path === '-' ? '\x2D' : OneLine::escape($diagnostic->path)) . ($diagnostic->line > 0 ? ':' . $diagnostic->line : '');
+            $lines[] = sprintf('%s %s %s %s', strtoupper($diagnostic->outcome->name), $diagnostic->code, $location, OneLine::escape($diagnostic->message));
         }
         $lines[] = sprintf('RESULT %s exit=%d diagnostics=%d', strtoupper($this->outcome()->name), $this->exitCode(), count($this->diagnostics));
 

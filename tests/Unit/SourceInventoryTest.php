@@ -97,14 +97,14 @@ final class SourceInventoryTest extends TestCase
         $this->assertSame('NUL_BYTE_REFUSED', $result->diagnostics[0]->code);
     }
 
-    public function testControlCharacterInNameIsRefusedAndEscapedInTheReport(): void
+    public function testControlCharacterInNameIsRefusedAndKeptRawForTheSingleEscapeOfTheReport(): void
     {
         $root = $this->temporaryDirectory();
         file_put_contents("$root/a\nb.php", '<?php');
         file_put_contents("$root/c\td.txt", 'not php, still refused');
         $result = SourceInventory::collect($root);
         $this->assertSame(['ENTRY_NAME_REFUSED', 'ENTRY_NAME_REFUSED'], array_map(static fn($d) => $d->code, $result->diagnostics));
-        $this->assertSame('a\\x0Ab.php', $result->diagnostics[0]->path);
+        $this->assertSame("a\nb.php", $result->diagnostics[0]->path);
     }
 
     public function testOversizedFileIsRefused(): void
@@ -198,6 +198,79 @@ final class SourceInventoryTest extends TestCase
         file_put_contents("$root/sub/page.phtml", '<?php');
         $result = SourceInventory::collect($root);
         $this->assertSame(['sub/notes.txt', 'sub/page.phtml'], $result->ignored);
+    }
+
+    public function testAFileThatIsIdentifiablePhpButNotSelectedByNameIsListedForTheCaller(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/a.php", '<?php');
+        file_put_contents("$root/console", "#!/usr/bin/env php\n<?php\n\nbreak;\n");
+        file_put_contents("$root/direct", "#!/usr/bin/php\n<?php\n");
+        file_put_contents("$root/versioned", "#!/usr/local/bin/php8.4 -d display_errors=1\n<?php\n");
+        file_put_contents("$root/env-flags", "#!/usr/bin/env -S php -d memory_limit=-1\n<?php\n");
+        file_put_contents("$root/bare", "<?php\n\n\$x = 1;\n");
+        file_put_contents("$root/bom", "\xEF\xBB\xBF<?php\n");
+        file_put_contents("$root/leading", "\n \t<?php\n");
+        file_put_contents("$root/short-echo", "<?= 1 ?>\n");
+        file_put_contents("$root/upper-tag", "<?PHP\necho 1;\n");
+        file_put_contents("$root/shebang-only", "#!/usr/bin/env php\n");
+        file_put_contents("$root/page.phtml", '<?php echo 1;');
+        $result = SourceInventory::collect($root);
+        $this->assertSame(['bare', 'bom', 'console', 'direct', 'env-flags', 'leading', 'page.phtml', 'shebang-only', 'short-echo', 'upper-tag', 'versioned'], $result->unselectedPhp);
+        $this->assertSame(['bare', 'bom', 'console', 'direct', 'env-flags', 'leading', 'page.phtml', 'shebang-only', 'short-echo', 'upper-tag', 'versioned'], $result->ignored);
+        $this->assertSame(['a.php'], array_map(static fn($f) => $f->path, $result->files));
+    }
+
+    public function testOrdinaryFilesAndProseThatMentionPhpAreNotIdentifiedAsPhp(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/a.php", '<?php');
+        file_put_contents("$root/launcher", "#!/bin/sh\nexec php bin/tool.php \"\$@\"\n");
+        file_put_contents("$root/python", "#!/usr/bin/env python3\nprint('<?php')\n");
+        file_put_contents("$root/phpunit-runner", "#!/bin/sh\n# php is used below\n");
+        file_put_contents("$root/notes.md", "# Title\n\n```php\n<?php\necho 1;\n```\n");
+        file_put_contents("$root/config.json", '{"php": "<?php"}');
+        file_put_contents("$root/page.html", "<html><body><p>Use &lt;?php to open a block.</p></body></html>\n");
+        file_put_contents("$root/notes.htm", "<pre>&lt;?php echo 1;</pre>\n");
+        file_put_contents("$root/script.sh", "#!/bin/sh\nprintf '<?php\\necho 1;\\n' > out.txt\n");
+        file_put_contents("$root/xml", "<?xml version=\"1.0\"?>\n<a/>\n");
+        file_put_contents("$root/empty", '');
+        file_put_contents("$root/phpish", "#!/usr/bin/env phpsh\n");
+        file_put_contents("$root/prefixed", "<?phpx\n");
+        $result = SourceInventory::collect($root);
+        $this->assertSame([], $result->unselectedPhp);
+        $this->assertSame(['config.json', 'empty', 'launcher', 'notes.htm', 'notes.md', 'page.html', 'phpish', 'phpunit-runner', 'prefixed', 'python', 'script.sh', 'xml'], $result->ignored);
+    }
+
+    public function testAMarkupTemplateWithARealPhpBlockIsIdentifiedAsMixedPhp(): void
+    {
+        $root = $this->temporaryDirectory();
+        file_put_contents("$root/a.php", '<?php');
+        file_put_contents("$root/page.html", "<html>\n<?php break; ?>\n</html>\n");
+        file_put_contents("$root/UPPER.HTM", "<p><?= \$x ?></p>\n");
+        file_put_contents("$root/view.xhtml", "<div><?php echo 1;\n");
+        file_put_contents("$root/notes.md", "# Notes\n\n```php\n<?php\necho 1;\n```\n");
+        file_put_contents("$root/plain.html", "<html><body>no code</body></html>\n");
+        file_put_contents("$root/data.txt", "x <?php y\n");
+        $result = SourceInventory::collect($root);
+        $this->assertSame(['UPPER.HTM', 'page.html', 'view.xhtml'], $result->unselectedPhp);
+        $this->assertSame(['UPPER.HTM', 'data.txt', 'notes.md', 'page.html', 'plain.html', 'view.xhtml'], $result->ignored);
+        $this->assertTrue(SourceInventory::isUnselectedPhp('x.html', "<p><?php echo 1; ?></p>"));
+        $this->assertTrue(SourceInventory::isUnselectedPhp('console', "#!/usr/bin/env php\n"));
+        $this->assertTrue(!SourceInventory::isUnselectedPhp('x.md', "<p><?php echo 1; ?></p>"), 'only the markup suffixes make a real PHP block mean maintained mixed source');
+        $this->assertTrue(!SourceInventory::isUnselectedPhp('x.html', '<p>&lt;?php</p>'));
+    }
+
+    public function testTheNameAndContentPredicatesAreTheOnesTheInventoryUses(): void
+    {
+        $this->assertTrue(SourceInventory::isSelectedName('a.php'));
+        $this->assertTrue(SourceInventory::isSelectedName('dir/B.PHP'));
+        $this->assertTrue(!SourceInventory::isSelectedName('a.php.txt'));
+        $this->assertTrue(!SourceInventory::isSelectedName('php'));
+        $this->assertTrue(SourceInventory::identifiesPhp("#!/usr/bin/env php\n"));
+        $this->assertTrue(SourceInventory::identifiesPhp("<?php\n"));
+        $this->assertTrue(!SourceInventory::identifiesPhp("hello <?php\n"));
+        $this->assertTrue(!SourceInventory::identifiesPhp(''));
     }
 
     public function testSuffixSelectionIsCaseInsensitive(): void

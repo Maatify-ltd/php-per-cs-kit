@@ -1,13 +1,14 @@
 # PHP PER-CS Kit
 
-> A development-only verification kit for PHP-FIG PER Coding Style 3.1. It is unreleased and has no public or runtime API yet, so there is no supported consumer contract to rely on.
+> A development-only verification command for PHP-FIG PER Coding Style 3.1. It is unreleased and has no runtime API; its only public surface is the command `per-cs-kit check`, which is not yet qualified and does not establish full compliance.
 
 This file is a navigation aid for an AI consumer of the package. It does not define a contract. Visible in the repository does not mean supported: do not treat internals, tests, scripts, fixtures, contributor files, `AGENTS.md`, or the adopted engineering standards as a supported consumer contract. If the documentation below does not support a claim, do not infer it from the repository contents.
 
 ## Documentation
 
 - [README](README.md): overview, status, and license terms.
-- [Package Reference](PHP_PER_CS_KIT_PACKAGE_REFERENCE.md): the canonical contract, currently a placeholder.
+- [Package Reference](PHP_PER_CS_KIT_PACKAGE_REFERENCE.md): the canonical contract.
+- [Command reference](docs/reference/per-cs-kit-check.md): invocation, output, exit statuses, source selection, host and syntax semantics and limits of `per-cs-kit check`.
 
 ## Release information
 

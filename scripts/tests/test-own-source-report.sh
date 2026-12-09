@@ -51,11 +51,11 @@ status=0; report "$work/clean" || status=$?
 rm "$work/clean/src/link.php"
 
 for minor in 8.4 8.5; do
-  bash "$root/scripts/check-own-source-host.sh" "$minor" >/dev/null 2>&1 && ok "own-source raw check is supported on PHP $minor" || bad "own-source raw check refused on PHP $minor"
+  bash "$root/scripts/check-own-source-host.sh" "$minor" >/dev/null 2>&1 && ok "own-source verification is supported on PHP $minor" || bad "own-source raw check refused on PHP $minor"
 done
 for minor in 8.6 8.7 9.0; do
   status=0; bash "$root/scripts/check-own-source-host.sh" "$minor" >/dev/null 2>&1 || status=$?
-  [[ "$status" == 3 ]] && ok "own-source raw check is explicitly UNQUALIFIED (exit 3) on PHP $minor" || bad "PHP $minor gave status $status, expected 3"
+  [[ "$status" == 3 ]] && ok "own-source verification is explicitly UNQUALIFIED (exit 3) on PHP $minor" || bad "PHP $minor gave status $status, expected 3"
 done
 for minor in 8.3 7.4 junk 8.; do
   status=0; bash "$root/scripts/check-own-source-host.sh" "$minor" >/dev/null 2>&1 || status=$?

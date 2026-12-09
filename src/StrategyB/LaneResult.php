@@ -18,6 +18,7 @@ final readonly class LaneResult
      * @param int $examined Number of source files given to the tool.
      * @param int $changedFiles Number of files the tool rewrote.
      * @param int $acceptedEdits Number of changed gaps attributed to a permitted pattern.
+     * @param bool $completed Whether the lane ran to the end over every given file and could judge each change: false for a whole-lane failure and for any file whose edits could not be judged (an Error such as an unparsable rewrite); a violation is a completed negative judgement.
      */
     public function __construct(
         public FixerLane $lane,
@@ -25,6 +26,7 @@ final readonly class LaneResult
         public int $examined,
         public int $changedFiles,
         public int $acceptedEdits,
+        public bool $completed = true,
     ) {}
 
     /**

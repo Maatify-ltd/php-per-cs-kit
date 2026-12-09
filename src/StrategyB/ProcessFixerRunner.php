@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Maatify\PerCsKit\StrategyB;
 
 use Maatify\PerCsKit\Report\Diagnostic;
+use Maatify\PerCsKit\Report\OneLine;
 use Maatify\PerCsKit\Report\Outcome;
 use Maatify\PerCsKit\Source\SourceFile;
+use Maatify\PerCsKit\Source\SourceInventory;
 
 /**
  * Runs the real base tool in a disposable directory built from captured bytes.
@@ -31,9 +33,11 @@ final class ProcessFixerRunner implements FixerRunner
      * @param string $toolBinary Executable of the tool.
      * @param int $timeoutSeconds Longest time one tool invocation may take.
      * @param string|null $workspaceRoot Directory that holds the disposable workspace; the system temporary directory when null.
-     * @param string $phpBinary The PHP that runs the tool.
+     * @param string $phpBinary The PHP that runs the tool, started with the effective `short_open_tag` of the running PHP.
+     * @param (\Closure(string): void)|null $notice Receives the volatile detail of a failure (what the tool or the file system said)
+     *        as one escaped, bounded line. It is never part of a finding: the finding carries only the stable reason.
      */
-    public function __construct(string $toolBinary, private readonly int $timeoutSeconds = 300, ?string $workspaceRoot = null, private readonly string $phpBinary = PHP_BINARY)
+    public function __construct(string $toolBinary, private readonly int $timeoutSeconds = 300, ?string $workspaceRoot = null, private readonly string $phpBinary = PHP_BINARY, private readonly ?\Closure $notice = null)
     {
         // The tool runs with the disposable workspace as its working directory, so the path must not depend on the caller's.
         $this->toolBinary = realpath($toolBinary) ?: $toolBinary;
@@ -111,7 +115,7 @@ final class ProcessFixerRunner implements FixerRunner
             }
             $expected[$file->path] = true;
             $target = $workdir . '/copy/' . $file->path;
-            if ((!is_dir(dirname($target)) && !mkdir(dirname($target), 0700, true)) || file_put_contents($target, $file->contents) !== strlen($file->contents)) {
+            if (SourceInventory::quietly(static fn(): bool => is_dir(dirname($target)) || mkdir(dirname($target), 0700, true)) !== true || SourceInventory::quietly(static fn(): int|false => file_put_contents($target, $file->contents)) !== strlen($file->contents)) {
                 return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'A source copy cannot be written.', $file->path));
             }
         }
@@ -120,7 +124,7 @@ final class ProcessFixerRunner implements FixerRunner
             return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The copy root is not a real directory.'));
         }
         $config = $workdir . '/config.php';
-        if (file_put_contents($config, self::configuration($lane)) === false) {
+        if (SourceInventory::quietly(static fn(): int|false => file_put_contents($config, self::configuration($lane))) === false) {
             return FixerRunResult::failed($this->failure('STRATEGY_B_WORKSPACE_FAILED', 'The tool configuration cannot be written.'));
         }
 
@@ -171,7 +175,7 @@ final class ProcessFixerRunner implements FixerRunner
         $out = $workdir . '/' . $name . '.out';
         $err = $workdir . '/' . $name . '.err';
         $process = @proc_open(
-            [$this->phpBinary, $this->toolBinary, ...$arguments],
+            [$this->phpBinary, '-d', 'short_open_tag=' . (filter_var(ini_get('short_open_tag'), FILTER_VALIDATE_BOOLEAN) ? '1' : '0'), $this->toolBinary, ...$arguments],
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']],
             $pipes,
             $workdir,
@@ -198,12 +202,17 @@ final class ProcessFixerRunner implements FixerRunner
         }
         proc_close($process);
         if ($exit !== 0) {
-            $detail = trim((string) @file_get_contents($err));
+            $this->note(sprintf('base tool (%s) reported', $name), (string) @file_get_contents($err), $workdir);
 
-            return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).%s', $name, $exit, self::describeStatus($exit), $detail === '' ? '' : ' ' . substr($detail, 0, 400)));
+            return $this->failure('STRATEGY_B_TOOL_FAILED', sprintf('The base tool (%s) ended with exit status %d (%s).', $name, $exit, self::describeStatus($exit)));
         }
 
-        return (string) file_get_contents($out);
+        $output = SourceInventory::quietly(static fn(): string|false => file_get_contents($out));
+        if ($output === false) {
+            return $this->failure('STRATEGY_B_WORKSPACE_FAILED', sprintf('The output of the base tool (%s) cannot be read.', $name));
+        }
+
+        return $output;
     }
 
     /**
@@ -216,7 +225,9 @@ final class ProcessFixerRunner implements FixerRunner
         try {
             return $this->collect($copy, $paths);
         } catch (\Throwable $error) {
-            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read: ' . $error->getMessage()));
+            $this->note('the rewritten tree cannot be read', $error->getMessage(), dirname($copy));
+
+            return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_UNREADABLE', 'The rewritten tree cannot be read.'));
         }
     }
 
@@ -244,7 +255,7 @@ final class ProcessFixerRunner implements FixerRunner
             if (!$entry->isFile()) {
                 return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'The tool left an unsupported entry in the copy.', $relative));
             }
-            $bytes = file_get_contents($entry->getPathname());
+            $bytes = SourceInventory::quietly(static fn(): string|false => file_get_contents($entry->getPathname()));
             if ($bytes === false) {
                 return FixerRunResult::failed($this->failure('STRATEGY_B_TREE_CHANGED', 'A rewritten file cannot be read.', $relative));
             }
@@ -258,6 +269,30 @@ final class ProcessFixerRunner implements FixerRunner
         }
 
         return FixerRunResult::completed($found);
+    }
+
+    /**
+     * Hands the volatile detail of a failure to the notice, apart from the finding: the exact workspace path (as given and as
+     * resolved) is named `<workspace>`, at most 400 bytes are kept without cutting a valid UTF-8 character, and the line is
+     * escaped like every line of the report. Nothing happens without a notice; the finding is the same either way.
+     */
+    private function note(string $about, string $detail, string $workdir): void
+    {
+        if ($this->notice === null) {
+            return;
+        }
+        $detail = trim($detail);
+        foreach (array_unique(array_filter([$workdir, realpath($workdir) ?: ''], static fn(string $path): bool => $path !== '')) as $path) {
+            $detail = str_replace($path, '<workspace>', $detail);
+        }
+        if (strlen($detail) > 400) {
+            $cut = 400;
+            while ($cut > 0 && (ord($detail[$cut]) & 0xC0) === 0x80) {
+                $cut--;
+            }
+            $detail = substr($detail, 0, $cut);
+        }
+        ($this->notice)('per-cs-kit: note (not part of the report): ' . $about . ($detail === '' ? '' : ': ' . OneLine::escape($detail)) . "\n");
     }
 
     private static function describeStatus(int $exit): string

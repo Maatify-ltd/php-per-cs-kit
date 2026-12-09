@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Lane checks for the repository root, run inside the disposable workspace against the dependencies that this lane
 # resolved (lowest or highest), never against the checkout's own vendor/ (there is none):
-#   1. PHPStan level max over src/ and tests/ with phpstan.neon (zero errors, no baseline, no ignoreErrors).
+#   1. PHPStan level max over bin/, src/ and tests/ with phpstan.neon (zero errors, no baseline, no ignoreErrors).
 #   2. The complete unit suite. This is the qualification environment, so a skipped test (missing prerequisite) fails
 #      the run instead of passing silently.
 # Arguments: <workspace> <repository root> <lane>
@@ -11,7 +11,7 @@ workspace="${1:?workspace}" root="${2:?repository root}" lane="${3:?lane}"
 cd "$workspace"
 # The suite fixtures are test inputs of SuiteSwitchFixturesTest and are read from their evidence path, so that path is
 # carried into the workspace too (a byte-identical copy of the central suite, never edited).
-for path in src tests phpstan.neon docs/evidence/phase-3/suite; do
+for path in bin src tests phpstan.neon docs/evidence/phase-3/suite; do
   [[ -e "$root/$path" ]] || { echo "FAIL: missing repository path $path" >&2; exit 1; }
   mkdir -p "$workspace/$(dirname "$path")"
   cp -R "$root/$path" "$workspace/$path"
