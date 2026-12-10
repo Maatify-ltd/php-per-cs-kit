@@ -67,6 +67,7 @@ step 'Own-source completeness guard controls'; bash scripts/tests/test-unverifie
 step 'Evidence corpus utility controls'; bash scripts/tests/test-evidence-corpus.sh
 step 'Evidence cases utility controls'; bash scripts/tests/test-evidence-cases.sh
 step 'Evidence self-scan controls'; bash scripts/tests/test-evidence-self-scan.sh
+step 'Suite qualification evidence controls'; php scripts/tests/qualification-evidence-controls.php | tail -n 1
 step 'Runner integrity (inherited overrides are ignored)'; php scripts/tests/verify-runner-ignores-overrides.php
 step 'Mutation controls (switch checker)'
 mutation=1 mutation_status=0
@@ -89,6 +90,11 @@ case "$host_status" in
     bash scripts/verify-dependency-lane.sh highest tools/php-cs-fixer
     step 'Route B distribution (isolated tool root, lowest and highest resolution)'
     bash scripts/tests/test-distribution-route-b.sh
+    # The shared suite 2.0.0 and the displaced obligations through the installed command (the CI job suite-qualification): run-mode
+    # --strict FULL on PHP 8.5, the applicable PARTIAL on PHP 8.4 (not a release qualification). CI runs both resolutions on 8.5 and the
+    # highest on 8.4; this run uses the resolution selected by --lowest, like the dependency lane above.
+    step 'Composed suite qualification (shared suite 2.0.0 through the installed command)'
+    bash scripts/qualify-composed-suite.sh "$( ((lowest)) && echo lowest || echo highest)" --expect "$([[ "$minor" == 8.4 ]] && echo partial || echo full)"
     ;;
   3) own_source=0 ;;
   *) exit "$host_status" ;;

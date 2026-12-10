@@ -63,6 +63,8 @@
     ],
     "test:runner-integrity": "php scripts/tests/verify-runner-ignores-overrides.php",
     "test:composed-command": "bash scripts/tests/integration-composed-command.sh",
+    "test:qualification-evidence": "php scripts/tests/qualification-evidence-controls.php",
+    "verify:suite": "bash scripts/qualify-composed-suite.sh",
     "verify:own-source": "bash scripts/verify-own-php-style.sh"
   },
   "config": {

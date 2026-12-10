@@ -1,6 +1,6 @@
 # `per-cs-kit check` reference
 
-Status: development command. It is not released, not qualified on the host matrix and not a claim of full PER Coding Style 3.1 compliance for any consumer: Phase 5 qualifies the complete command ([ledger](../implementation/PHASE4_OBLIGATION_LEDGER.md)). Every statement below is checked by a test or a script named beside it.
+Status: development command. It is not released, not qualified on the full host matrix and not a claim of full PER Coding Style 3.1 compliance for any consumer: Phase 5 qualifies the complete command ([ledger](../implementation/PHASE4_OBLIGATION_LEDGER.md)); unit P5-01 recorded the run of the shared suite 2.0.0 and the displaced obligations through this command ([evidence](../evidence/phase-5/p5-01/README.md)), which is evidence for the cases it exercises and not a claim of full PER Coding Style 3.1 coverage. Every statement below is checked by a test or a script named beside it.
 
 ## Invocation
 
@@ -99,4 +99,4 @@ The PHP that runs the command is the host that judges syntax: the engine parser 
 
 ## Limits
 
-The command proves what its mechanical checks prove (`DEC-009`, carried forward from `DEC-008`): it does not judge the meaning of a comment, and an Unresolved result is not a defect finding. Not examined and not claimed: the layout inside an attribute's own arguments, spacing inside `#[` and before `]`, array indentation and the long `array(` form (those are the preset's), and the semantic contradictions that no closed test names. A green run is not a PER-CS 3.1 compliance claim until Phase 5 qualifies the command against the suite and external consumers.
+The command proves what its mechanical checks prove (`DEC-009`, carried forward from `DEC-008`): it does not judge the meaning of a comment, and an Unresolved result is not a defect finding. The layout inside an attribute's own arguments, the spacing inside `#[` and before `]`, array indentation and the long `array(` form are verified through the retained preset and the strategy B lane, and the Phase 5 unit P5-01 evidence ([§5.3](../evidence/phase-5/p5-01/README.md)) shows conforming shapes Accepted and nonconforming shapes rejected for their cause through this command; that evidence is for the shapes it lists, not for every possible shape (attribute arguments that contain nested arrays, closures or attributes, named and spread arguments in a split list, and comments inside an attribute are not examined). Semantic contradictions that no closed test names are not examined and not claimed. A green run is not a PER-CS 3.1 compliance claim until Phase 5 completes its qualification against the host matrix and external consumers.
